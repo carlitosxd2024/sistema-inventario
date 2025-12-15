@@ -54,3 +54,12 @@ Route::middleware(['auth', 'can:Ver usuarios'])->group(function () {
     Route::get('/admin/usuarios/{id}/edit', [App\Http\Controllers\UsuarioController::class, 'edit'])->name('admin.usuarios.edit');
     Route::put('/admin/usuarios/{id}', [App\Http\Controllers\UsuarioController::class, 'update'])->name('admin.usuarios.update');
 });
+
+//Ruta para Bodegas
+Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
+    Route::get('/admin/bodegas', [App\Http\Controllers\BodegaController::class, 'index'])->name('admin.bodegas.index');
+    Route::get('/admin/bodegas/create', [App\Http\Controllers\BodegaController::class, 'create'])->name('admin.bodegas.create');
+    Route::post('/admin/bodegas/create', [App\Http\Controllers\BodegaController::class, 'store'])->name('admin.bodegas.store');
+    Route::get('/admin/bodegas/{id}/edit', [App\Http\Controllers\BodegaController::class, 'edit'])->name('admin.bodegas.edit');
+    Route::put('/admin/bodegas/{id}', [App\Http\Controllers\BodegaController::class, 'update'])->name('admin.bodegas.update');
+});
