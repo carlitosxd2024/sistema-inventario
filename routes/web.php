@@ -2,16 +2,12 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
+use App\Http\Controllers\DepartamentoController;
 
 /*
 |--------------------------------------------------------------------------
 | Web Routes
 |--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
 */
 
 Route::get('/', function () {
@@ -24,9 +20,11 @@ Route::get('/register', function () {
     abort(403, 'Registro no permitido');
 })->name('register');
 
-Route::get('/home', [App\Http\Controllers\AdminController::class, 'index'])->name('admin.index.home')->middleware('auth');
-Route::get('/admin', [App\Http\Controllers\AdminController::class, 'index'])->name('admin.index')->middleware('auth');
-Route::post('/admin/usuarios/change', [App\Http\Controllers\UsuarioController::class, 'updatePassword'])->name('admin.usuarios.updatePassword')->middleware('auth');
+Route::middleware('auth')->group(function () {
+    Route::get('/home', [App\Http\Controllers\AdminController::class, 'index'])->name('admin.index.home');
+    Route::get('/admin', [App\Http\Controllers\AdminController::class, 'index'])->name('admin.index');
+    Route::post('/admin/usuarios/change', [App\Http\Controllers\UsuarioController::class, 'updatePassword'])->name('admin.usuarios.updatePassword');
+});
 
 //Ruta para Roles
 Route::middleware(['auth', 'can:Ver roles'])->group(function () {
@@ -44,6 +42,15 @@ Route::middleware(['auth', 'can:Ver permisos'])->group(function () {
     Route::get('/admin/permisos', [App\Http\Controllers\PermisoController::class, 'index'])->name('admin.permisos.index');
     Route::get('/admin/permisos/create', [App\Http\Controllers\PermisoController::class, 'create'])->name('admin.permisos.create');
     Route::post('/admin/permisos/create', [App\Http\Controllers\PermisoController::class, 'store'])->name('admin.permisos.store');
+});
+
+//Ruta para Departamentos
+Route::middleware(['auth', 'can:Ver departamentos'])->group(function () {
+    Route::get('/admin/departamentos', [App\Http\Controllers\DepartamentoController::class, 'index'])->name('admin.departamentos.index');
+    Route::get('/admin/departamentos/create', [App\Http\Controllers\DepartamentoController::class, 'create'])->name('admin.departamentos.create');
+    Route::post('/admin/departamentos/create', [App\Http\Controllers\DepartamentoController::class, 'store'])->name('admin.departamentos.store');
+    Route::get('/admin/departamentos/{departamento}/edit', [App\Http\Controllers\DepartamentoController::class, 'edit'])->name('admin.departamentos.edit');
+    Route::put('/admin/departamentos/{departamento}', [App\Http\Controllers\DepartamentoController::class, 'update'])->name('admin.departamentos.update');
 });
 
 //Ruta para Usuarios

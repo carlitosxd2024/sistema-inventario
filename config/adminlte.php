@@ -320,6 +320,12 @@ return [
             'can' => 'Ver permisos',
         ],
         [
+            'text' => 'Departamentos',
+            'url' => 'admin/departamentos',
+            'icon' => 'fas fa-building',
+            'can' => 'Ver departamentos',
+        ],
+        [
             'text' => 'Usuarios',
             'url' => 'admin/usuarios',
             'icon' => 'fas fa-fw fa-users',
