@@ -332,6 +332,12 @@ return [
             'can' => 'Ver usuarios',
         ],
         [
+            'text' => 'Unidades de medidas',
+            'url' => 'admin/unidad_medida',
+            'icon' => 'fas fa-ruler',
+            'can' => 'Ver unidades de medida',
+        ],
+        [
             'text' => 'Bodegas',
             'url' => 'admin/bodegas',
             'icon' => 'fas fa-warehouse',

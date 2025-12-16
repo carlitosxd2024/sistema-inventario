@@ -41,9 +41,9 @@
             <table id="departamentosTable" class="table table-bordered table-striped table-hover table-sm">
                 <thead class="thead-light">
                     <tr>
-                        <th class="no-export text-center">Nro</th>
-                        <th class="no-export text-center">Nombre</th>
-                        <th class="no-export text-center">Estado</th>
+                        <th class="text-center">Nro</th>
+                        <th class="text-center">Nombre</th>
+                        <th class="text-center">Estado</th>
                         <th class="no-export text-center">Acciones</th>
                     </tr>
                 </thead>
