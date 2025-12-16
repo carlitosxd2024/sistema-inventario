@@ -13,13 +13,14 @@ return new class extends Migration {
         Schema::create('bodegas', function (Blueprint $table) {
 
             $table->id();
-            $table->string('nombre');
+            $table->string('nombre')->unique();
             $table->string('direccion')->nullable();
             $table->integer('numero_perchas')->default(0);
             $table->integer('numero_zonas')->default(0);
             $table->boolean('estado')->default(1);
             $table->timestamps();
-            
+
+            $table->unique(['nombre', 'direccion']);
         });
     }
 

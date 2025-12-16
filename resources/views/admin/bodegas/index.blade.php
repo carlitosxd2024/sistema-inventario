@@ -40,9 +40,9 @@
                                     <td style="text-align: center">{{ $bodega->numero_zonas }}</td>
                                     <td style="text-align: center">
                                         @if ($bodega->estado == 1)
-                                            Activo
+                                            <span class="badge bg-success">Activo</span>
                                         @else
-                                            Inactivo
+                                            <span class="badge bg-secondary">Inactivo</span>
                                         @endif
                                     </td>
                                     <td style="text-align: center">
