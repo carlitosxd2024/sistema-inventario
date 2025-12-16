@@ -18,4 +18,9 @@ class Bodega extends Model
         'numero_zonas',
         'estado',
     ];
+
+    public function ubicaciones()
+    {
+        return $this->hasMany(Ubicacion::class);
+    }
 }
