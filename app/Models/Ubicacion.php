@@ -25,4 +25,10 @@ class Ubicacion extends Model
     {
         return $this->belongsTo(Bodega::class);
     }
+
+    // Una ubicación (percha) tiene muchos detalles de filas
+    public function subdivisiones()
+    {
+        return $this->hasMany(PerchaFila::class, 'ubicacion_id');
+    }
 }

@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class PerchaFila extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'ubicacion_id',
+        'nombre',
+        'descripcion',
+        'fila_inicio',
+        'fila_fin'
+    ];
+
+    // Relación con la Ubicación Padre (Percha)
+    public function percha()
+    {
+        return $this->belongsTo(Ubicacion::class, 'ubicacion_id');
+    }
+}

@@ -1,7 +1,9 @@
 @extends('adminlte::page')
 
 @section('content_header')
-    <h1><b>Editar Bodega</b></h1>
+    <h1 class="">
+        <i class="fas fa-edit"></i> <b>Editar Bodega</b>
+    </h1>
 @stop
 
 @section('content')
