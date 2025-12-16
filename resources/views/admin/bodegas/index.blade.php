@@ -48,8 +48,14 @@
                                     <td style="text-align: center">
                                         <div class="btn-group" role="group">
                                             <a href="{{ route('admin.bodegas.edit', $bodega->id) }}"
-                                                class="btn btn-success btn-sm" title="Editar"><i
+                                                class="btn btn-success btn-sm mr-1" title="Editar"><i
                                                     class="fas fa-pencil"></i></a>
+
+                                            <a href="{{ route('admin.bodegas.ubicaciones', $bodega->id) }}"
+                                                class="btn btn-info btn-sm" title="Configurar Ubicaciones">
+                                                <i class="fas fa-sitemap"></i>
+                                            </a>
+
                                         </div>
                                     </td>
                                 </tr>
@@ -100,7 +106,6 @@
             background-color: #28a745;
             border: none;
         }
-
     </style>
 @stop
 
