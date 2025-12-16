@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Departamento;
 use Illuminate\Http\Request;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
@@ -14,6 +15,7 @@ class UsuarioController extends Controller
     {
         $usuarios = User::all();
         return view('admin.usuarios.index', compact('usuarios'));
+
     }
 
     /**
@@ -22,7 +24,8 @@ class UsuarioController extends Controller
     public function create()
     {
         $roles = Role::whereNotIn('name', ['DOCENTE', 'REPRESENTANTE', 'ESTUDIANTE'])->get();
-        return view('admin.usuarios.create', compact('roles'));
+        $departamentos = Departamento::where('estado', 1)->get();
+        return view('admin.usuarios.create', compact('roles', 'departamentos'));
     }
 
 
@@ -35,6 +38,7 @@ class UsuarioController extends Controller
             'ci' => ['required', 'unique:users', new CedulaEcuatoriana()],
             'name' => ['required', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/u'],
             'roles' => ['required', 'array', 'min:1'],
+            'departamentos_id' => 'required|exists:departamentos,id',
             'roles.*' => ['string'],
             'email' => ['required', 'email'],
             'password' => 'required|confirmed',
@@ -52,6 +56,7 @@ class UsuarioController extends Controller
         $usuario->email = $request->email;
         $usuario->password = Hash::make($request->password);
         $usuario->estado = 1;
+        $usuario->departamentos_id = $request->departamentos_id;
         $usuario->save();
 
         // Asignar múltiples roles
@@ -69,8 +74,10 @@ class UsuarioController extends Controller
     public function edit($id)
     {
         $roles = Role::whereNotIn('name', ['DOCENTE', 'REPRESENTANTE', 'ESTUDIANTE'])->get();
+        $departamentos = Departamento::where('estado', 1)->get();
         $usuario = User::with('roles')->findOrFail($id);
-        return view('admin.usuarios.edit', compact('usuario', 'roles'));
+
+        return view('admin.usuarios.edit', compact('usuario', 'roles', 'departamentos'));
     }
 
     /**
@@ -82,6 +89,7 @@ class UsuarioController extends Controller
             'name' => ['required', 'regex:/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/u'],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => 'string|exists:roles,name',
+            'departamentos_id' => 'required|exists:departamentos,id',
             'email' => 'required|email',
             'password' => 'nullable|confirmed',
         ], [
@@ -101,6 +109,7 @@ class UsuarioController extends Controller
         if ($request->filled('password')) {
             $usuario->password = Hash::make($request->password);
         }
+        $usuario->departamentos_id = $request->departamentos_id;
 
         $usuario->save();
 
@@ -126,4 +135,6 @@ class UsuarioController extends Controller
 
         return redirect()->back()->with('status', '¡Contraseña actualizada correctamente!');
     }
+
+
 }

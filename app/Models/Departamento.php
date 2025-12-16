@@ -15,5 +15,10 @@ class Departamento extends Model
         'nombre',
         'estado'
     ];
+    public function usuarios()
+    {
+        return $this->hasMany(User::class);
+    }
+
 }
 

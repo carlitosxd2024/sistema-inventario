@@ -41,22 +41,22 @@
             <table id="departamentosTable" class="table table-bordered table-striped table-hover table-sm">
                 <thead class="thead-light">
                     <tr>
-                        <th>N°</th>
-                        <th>Nombre</th>
-                        <th>Estado</th>
+                        <th class="no-export text-center">Nro</th>
+                        <th class="no-export text-center">Nombre</th>
+                        <th class="no-export text-center">Estado</th>
                         <th class="no-export text-center">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($departamentos as $index => $departamento)
-                        <tr>
+                        <tr style="text-align: center">
                             <td>{{ $index + 1 }}</td>
                             <td>{{ $departamento->nombre }}</td>
                             <td>
                                 @if ($departamento->estado)
-                                    <span class="badge bg-success">Activo</span>
+                                    <span>Activo</span>
                                 @else
-                                    <span class="badge bg-secondary">Inactivo</span>
+                                    <span>Inactivo</span>
                                 @endif
                             </td>
                             <td class="text-center">
@@ -79,6 +79,11 @@
     <!-- DataTables CSS -->
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
     <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.bootstrap4.min.css">
+    <style>
+        .dt-buttons .btn {
+            margin-right: 8px;
+        }
+    </style>
 @stop
 
 @section('js')
