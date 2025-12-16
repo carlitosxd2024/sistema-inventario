@@ -25,7 +25,7 @@
                                 <th scope="col" style="text-align: center">Cédula</th>
                                 <th scope="col" style="text-align: center">Nombre del Usuario</th>
                                 <th scope="col" style="text-align: center">Rol</th>
-                                <th scope="col" style="text-align: center">Correo</th>
+                                <th scope="col" style="text-align: center">Departamento</th>
                                 <th scope="col" style="text-align: center">Estado</th>
                                 <th scope="col" style="text-align: center">Acciones</th>
                             </tr>
@@ -38,7 +38,7 @@
                                     <td>{{ $usuario->ci }}</td>
                                     <td>{{ $usuario->name }}</td>
                                     <td>{{ $usuario->roles->pluck('name')->implode(', ') }}</td>
-                                    <td>{{ $usuario->email }}</td>
+                                    <td>{{ $usuario->departamento->nombre ?? 'Sin departamento'}}</td>
                                     <td style="text-align: center">
                                         @if ($usuario->estado == 1)
                                             Activo

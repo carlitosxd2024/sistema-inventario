@@ -43,4 +43,9 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+    public function departamento()
+    {
+        return $this->belongsTo(Departamento::class, 'departamentos_id');
+    }
+
 }

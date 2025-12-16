@@ -132,6 +132,28 @@
                                     @enderror
                                 </div>
                             </div>
+
+                            <div class="form-group">
+                                <label for="">Seleccionar Departamento <span class="text-danger">*</span></label>
+                                <div class="input-group mb-3">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text"><i class="fas fa-building"></i></span>
+                                    </div>
+                                    <select id="select-departamento" name="departamentos_id" class="form-control">
+                                        <option value="">-- Seleccione un Departamento --</option>
+                                        @foreach ($departamentos as $departamento)
+                                            <option value="{{ $departamento->id }}"
+                                                {{ old('departamentos_id', $usuario->departamentos_id ?? '') == $departamento->id ? 'selected' : '' }}>
+                                                {{ $departamento->nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+
+                                </div>
+                                @error('departamento')
+                                    <small style="color: red">{{ $message }}</small>
+                                @enderror
+                            </div>
                         </div>
                         <h5><strong>Roles Seleccionados</strong></h5>
                         <div class="row">
@@ -154,7 +176,10 @@
                                     <small style="color: red" id="error-roles">{{ $message }}</small>
                                 @enderror
                             </div>
+
                         </div>
+
+
                         <hr>
                         <div class="row">
                             <div class="col-md-12">
