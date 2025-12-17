@@ -20,6 +20,7 @@ return new class extends Migration {
             $table->unsignedSmallInteger('fila_inicio');
             $table->unsignedSmallInteger('fila_fin');
             $table->boolean('estado')->default(true);
+            $table->unsignedBigInteger('id_auditoria')->nullable();
 
             $table->timestamps();
 

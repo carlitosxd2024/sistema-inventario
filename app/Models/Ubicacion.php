@@ -16,6 +16,7 @@ class Ubicacion extends Model
         'tipo',
         'capacidad_maxima',
         'estado',
+        'id_auditoria'
     ];
 
     /**

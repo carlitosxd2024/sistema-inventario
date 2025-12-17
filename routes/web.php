@@ -83,6 +83,7 @@ Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::post('/admin/bodegas/ubicaciones_sub_store', [App\Http\Controllers\BodegaController::class, 'ubicaciones_sub_store'])->name('admin.bodegas.ubicaciones_sub_store');
     Route::get('/admin/bodegas/{ubicacion}/get_subdivisiones', [App\Http\Controllers\BodegaController::class, 'getSubdivisiones'])->name('admin.bodegas.get_subdivisiones');
     Route::put('/admin/percha_filas/{perchaFila}', [App\Http\Controllers\BodegaController::class, 'updateSubdivision'])->name('admin.percha_filas.update');
+    Route::delete('/admin/percha_filas/{id}', [App\Http\Controllers\BodegaController::class, 'destroyPerchaFila'])->name('admin.percha_filas.destroy');
 
     Route::get('/admin/percha_cajones/por_sububicacion/{id}', [App\Http\Controllers\BodegaController::class, 'getCajonesBySububicacion'])->name('admin.percha_cajones.por_sububicacion');
     Route::post('/admin/bodegas/ubicaciones_subCajones_store', [App\Http\Controllers\BodegaController::class, 'subCajones_store'])->name('admin.bodegas.ubicaciones_subCajones_store');

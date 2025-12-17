@@ -27,6 +27,8 @@ return new class extends Migration {
 
             $table->boolean('estado')->default(true);
 
+            $table->unsignedBigInteger('id_auditoria')->nullable();
+
             $table->timestamps();
 
             $table->unique(['bodega_id', 'nombre_principal', 'tipo'], 'ubicacion_unique_per_bodega');

@@ -14,7 +14,9 @@ class PerchaFila extends Model
         'nombre',
         'descripcion',
         'fila_inicio',
-        'fila_fin'
+        'fila_fin',
+        'estado',
+        'id_auditoria'
     ];
 
     // Relación con la Ubicación Padre (Percha)

@@ -18,6 +18,7 @@ return new class extends Migration {
             $table->integer('numero_perchas')->default(0);
             $table->integer('numero_zonas')->default(0);
             $table->boolean('estado')->default(1);
+            $table->unsignedBigInteger('id_auditoria')->nullable();
             $table->timestamps();
 
             $table->unique(['nombre', 'direccion']);

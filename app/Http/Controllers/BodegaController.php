@@ -59,6 +59,7 @@ class BodegaController extends Controller
         $bodega->numero_perchas = $request->numero_perchas;
         $bodega->numero_zonas = $request->numero_zonas;
         $bodega->estado = $request->estado ?? 1; // por defecto Activo
+        $bodega->id_auditoria = auth()->id();
         $bodega->save();
 
         return redirect()->route('admin.bodegas.index')
@@ -92,7 +93,10 @@ class BodegaController extends Controller
             'numero_zonas.min' => 'El número de zonas no puede ser menor al actual (' . $bodega->numero_zonas . ').',
         ]);
 
-        $bodega->update($request->all());
+        $data = $request->all();
+        $data['id_auditoria'] = auth()->id();
+
+        $bodega->update($data);
 
         return redirect()->route('admin.bodegas.index')
             ->with('mensaje', 'Bodega actualizada correctamente')
@@ -147,6 +151,8 @@ class BodegaController extends Controller
             $validated['capacidad_maxima'] = 0;
         }
 
+        $validated['id_auditoria'] = auth()->id();
+
         try {
             Ubicacion::create($validated);
 
@@ -200,6 +206,8 @@ class BodegaController extends Controller
             $ubicacion->nombre_principal = $request->input('nombre_principal');
             $ubicacion->descripcion = $request->input('descripcion');
 
+            $ubicacion->id_auditoria = auth()->id();
+
             // Solo actualiza la capacidad si es percha
             if ($request->input('tipo') === 'percha') {
                 $ubicacion->capacidad_maxima = $request->input('capacidad_maxima');
@@ -232,7 +240,6 @@ class BodegaController extends Controller
 
         $padre = Ubicacion::findOrFail($request->ubicacion_id);
 
-        // 1. Validación de Capacidad de la Percha Padre
         if ($request->fila_fin > $padre->capacidad_maxima) {
             return redirect()->back()
                 ->withInput()
@@ -270,6 +277,7 @@ class BodegaController extends Controller
             'descripcion' => $request->descripcion,
             'fila_inicio' => $request->fila_inicio,
             'fila_fin' => $request->fila_fin,
+            'id_auditoria' => auth()->id(),
         ]);
 
         return redirect()->route('admin.bodegas.ubicaciones', ['id' => $padre->bodega_id])
@@ -282,8 +290,9 @@ class BodegaController extends Controller
             return response()->json(['error' => 'La ubicación no es una percha configurable.'], 400);
         }
 
-        // Recuperar todas las subdivisiones (hijas) de la percha padre
+        // Usamos withCount para que Laravel agregue automáticamente el campo 'cajones_count'
         $subdivisiones = PerchaFila::where('ubicacion_id', $ubicacion->id)
+            ->withCount('cajones')
             ->orderBy('fila_inicio')
             ->get(['id', 'nombre', 'descripcion', 'fila_inicio', 'fila_fin']);
 
@@ -303,8 +312,6 @@ class BodegaController extends Controller
     public function updateSubdivision(Request $request, PerchaFila $perchaFila)
     {
         $request->validate([
-            // El nombre debe ser único en relación al mismo 'ubicacion_id', 
-            // excluyendo el registro actual ($perchaFila->id)
             'nombre_edit' => 'required|string|max:100|unique:percha_filas,nombre,' . $perchaFila->id . ',id,ubicacion_id,' . $perchaFila->ubicacion_id,
             'descripcion_edit' => 'nullable|string|max:500',
         ], [
@@ -314,10 +321,35 @@ class BodegaController extends Controller
 
         $perchaFila->nombre = $request->input('nombre_edit');
         $perchaFila->descripcion = $request->input('descripcion_edit');
+        $perchaFila->id_auditoria = auth()->id();
         $perchaFila->save();
 
         return redirect()->route('admin.bodegas.ubicaciones', ['id' => $perchaFila->percha->bodega_id])
             ->with('success', 'Sub-ubicación "' . $perchaFila->nombre . '" actualizada correctamente.');
+    }
+
+    public function destroyPerchaFila($id)
+    {
+        try {
+            $perchaFila = PerchaFila::findOrFail($id);
+
+            if ($perchaFila->cajones()->count() > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se puede eliminar: Esta sub-ubicación ya tiene cajones configurados.'
+                ], 422);
+            }
+
+            $perchaFila->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Sub-ubicación eliminada correctamente.'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
     }
 
     public function getCajonesBySububicacion($id)
@@ -334,7 +366,6 @@ class BodegaController extends Controller
                 'fila_numero' => 'required|integer',
                 'nombre_cajon' => 'required|string|max:100',
                 'numero_subdivisiones' => 'required|integer|min:1|max:4',
-                // CAMBIO: quitamos 'required' y ponemos 'nullable'. Sigue siendo array si existe.
                 'nombres_sub' => 'nullable|array',
             ]);
 
@@ -348,9 +379,6 @@ class BodegaController extends Controller
                 return response()->json(['success' => false, 'message' => 'Ya existe un cajón con ese nombre en esta fila.'], 422);
             }
 
-            // LÓGICA DE NOMBRES:
-            // Si numero_subdivisiones es 1, ignoramos cualquier cosa que venga y guardamos array vacío.
-            // Si es > 1 y no enviaron nombres, guardamos array vacío para evitar errores.
             $nombresFinales = ($request->numero_subdivisiones > 1)
                 ? ($request->nombres_sub ?? [])
                 : [];
@@ -371,7 +399,6 @@ class BodegaController extends Controller
             ]);
 
         } catch (\Illuminate\Validation\ValidationException $e) {
-            // Capturamos errores de validación para enviarlos bonito al frontend
             return response()->json([
                 'success' => false,
                 'message' => 'Error de validación',
@@ -387,15 +414,13 @@ class BodegaController extends Controller
         try {
             $cajon = PerchaCajon::findOrFail($id);
 
-            // Si es 1 subdivisión, el array debe ir vacío
             $nombresSub = ($request->numero_subdivisiones > 1) ? $request->nombres_sub : [];
 
-            // Actualizamos el registro
             $cajon->update([
                 'nombre_cajon' => $request->nombre_cajon,
                 'numero_subdivisiones' => $request->numero_subdivisiones,
                 'nombres_subdivisiones' => $nombresSub,
-                'auditoria_id' => auth()->id(), // Registro de quién edita
+                'auditoria_id' => auth()->id(),
             ]);
 
             return response()->json([

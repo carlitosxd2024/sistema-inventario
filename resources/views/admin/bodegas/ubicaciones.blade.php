@@ -383,7 +383,6 @@
 
                             <h6 class="mt-4">Sub-ubicaciones Registradas</h6>
                             <div id="sububicaciones_list_container">
-                                {{-- Contenedor donde se cargarán las tarjetas de las sub-ubicaciones --}}
                                 <div class="alert alert-info text-center">
                                     Use el botón de configuración para cargar las subdivisiones de esta percha.
                                 </div>
@@ -469,7 +468,7 @@
                     </div>
                     <div class="modal-body">
                         <div class="form-group">
-                            <label>Nombre del Cajón (Ej: Pernos G8)</label>
+                            <label>Nombre del Cajón</label>
                             <input type="text" name="nombre_cajon" class="form-control" required
                                 placeholder="Escriba el nombre...">
                         </div>
@@ -565,7 +564,7 @@
                         text: `Ya has registrado el máximo de Perchas permitidas (${maxPerchas} de ${maxPerchas}) para esta bodega.`,
                         confirmButtonColor: '#dc3545',
                     });
-                    tipoSelect.val(''); // Limpia la selección
+                    tipoSelect.val('');
                     tipoSelect.trigger('change');
                     return false;
                 }
@@ -576,7 +575,7 @@
                         text: `Ya has registrado el máximo de Zonas permitidas (${maxZonas} de ${maxZonas}) para esta bodega.`,
                         confirmButtonColor: '#dc3545',
                     });
-                    tipoSelect.val(''); // Limpia la selección
+                    tipoSelect.val('');
                     tipoSelect.trigger('change');
                     return false;
                 }
@@ -642,9 +641,8 @@
                     cancelButtonColor: '#dc3545',
                     confirmButtonText: 'Sí, ¡Guardar!',
                     cancelButtonText: 'Cancelar',
-                    // Controlar el 'Escape'
                     allowOutsideClick: false,
-                    allowEscapeKey: true // Permitimos que SweetAlert maneje el escape
+                    allowEscapeKey: true
                 }).then((result) => {
                     if (result.isConfirmed) {
                         form.submit();
@@ -664,8 +662,6 @@
                 const modalEdit = $('#modalEditarUbicacion');
                 const formEdit = $('#formEditarUbicacion');
 
-                // Establecer la URL de acción del formulario (USANDO LA NUEVA RUTA NOMBRADA)
-                // Usamos la ruta nombrada: admin.ubicaciones.update
                 const updateUrl = '{{ route('admin.bodegas.ubicaciones_update', ['id' => ':id']) }}';
                 formEdit.attr('action', updateUrl.replace(':id', id));
 
@@ -712,9 +708,8 @@
                     cancelButtonColor: '#dc3545',
                     confirmButtonText: 'Sí, ¡Actualizar!',
                     cancelButtonText: 'Cancelar',
-                    // CLAVE: Evita que el modal de *edición* se cierre si el usuario cancela en SweetAlert
                     allowOutsideClick: false,
-                    allowEscapeKey: true // Permitimos que SweetAlert maneje el escape
+                    allowEscapeKey: true
                 }).then((result) => {
                     if (result.isConfirmed) {
                         formEdit.submit();
@@ -738,21 +733,17 @@
 
                 // Mostrar la información del Padre
                 $('#config_modal_title').text(`Configuración Detallada: ${nombre}`);
-                $('#config_percha_nombre').text(nombre); // Nombre de la Percha Padre
-                $('#config_percha_capacidad').text(capacidad); // Capacidad Total de Filas
-                $('#config_percha_max_fila').text(capacidad); // Valor máximo para el rango (1 a X)
+                $('#config_percha_nombre').text(nombre);
+                $('#config_percha_capacidad').text(capacidad);
+                $('#config_percha_max_fila').text(capacidad);
 
-                // Establecer el ID del padre en el formulario de creación de hijos
                 $('#hija_ubicacion_padre_id').val(id);
 
-                // Ajustar límites de filas en los inputs de rango
                 $('#hija_fila_inicio').attr('max', capacidad);
                 $('#hija_fila_fin').attr('max', capacidad);
 
-                // Resetear el formulario de creación de sub-ubicación (por si hubo errores anteriores)
                 formSububicacion[0].reset();
 
-                // Iniciar la carga de las sub-ubicaciones existentes (a través de AJAX)
                 cargarSububicaciones(id, capacidad);
             });
 
@@ -771,7 +762,7 @@
                     success: function(response) {
                         const subdivisiones = response.subdivisiones;
 
-                        // Mostrar las subdivisiones en tarjetas (Diseño Cool)
+                        // Mostrar las subdivisiones en tarjetas
                         let html_list = '';
                         let filas_asignadas = [];
 
@@ -779,6 +770,18 @@
                             // Rellenar las filas asignadas para el cálculo de disponibilidad
                             for (let i = sub.fila_inicio; i <= sub.fila_fin; i++) {
                                 filas_asignadas.push(i);
+                            }
+
+                            let btnEliminarHtml = '';
+                            if (sub.cajones_count === 0) {
+                                btnEliminarHtml = `
+                                    <button type="button" class="btn btn-sm btn-danger btn-delete-subdivision" 
+                                        data-id="${sub.id}" 
+                                        data-nombre="${sub.nombre}"
+                                        title="Eliminar Sub-ubicación">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                `;
                             }
 
                             html_list += `
@@ -795,10 +798,11 @@
                                                 data-id="${sub.id}"
                                                 data-nombre="${sub.nombre}"
                                                 data-descripcion="${sub.descripcion || ''}"
-                                                data-filas="${sub.fila_inicio} - ${sub.fila_fin}">
+                                                data-filas="${sub.fila_inicio} - ${sub.fila_fin}"
+                                                title="Editar Sub-ubicación">
                                                 <i class="fas fa-pen text-secondary"></i>
                                             </button>
-                                            {{-- Aquí iría el botón de eliminación --}}
+                                            ${btnEliminarHtml}
                                         </div>
                                     </div>
                                 </div>
@@ -881,7 +885,6 @@
                 const inicio = $('#hija_fila_inicio').val();
                 const fin = $('#hija_fila_fin').val();
 
-                // Si la validación pasa, mostramos la confirmación
                 Swal.fire({
                     title: '¿Confirmar Creación de Sub-ubicación?',
                     text: `Se creará la subdivisión "${nombreSub}" y se le asignarán las filas de la ${inicio} a la ${fin}.`,
@@ -895,7 +898,6 @@
                     allowEscapeKey: true
                 }).then((result) => {
                     if (result.isConfirmed) {
-                        // Si el usuario confirma, envía el formulario
                         formSububicacion.submit();
                         // Nota: El modal principal se cerrará tras el redirect de Laravel.
                     } else if (result.dismiss === Swal.DismissReason.cancel || result.dismiss ===
@@ -923,7 +925,6 @@
                     .replace(':id', id);
                 formEdit.attr('action', url_update);
 
-                // Llenar los campos básicos del modal
                 $('#edit_hija_nombre_actual').text(nombre);
                 $('#edit_hija_filas').text(filasStr);
                 $('#edit_hija_nombre').val(nombre);
@@ -1028,7 +1029,53 @@
                 });
             });
 
-            // 1. Abrir el modal del cajón desde el modal de edición
+            $(document).on('click', '.btn-delete-subdivision', function() {
+                const id = $(this).data('id');
+                const nombre = $(this).data('nombre');
+                const ubicacionId = $('#hija_ubicacion_padre_id').val();
+                const capacidad = $('#config_percha_max_fila').text();
+
+                Swal.fire({
+                    title: '¿Eliminar sub-ubicación?',
+                    text: `Se eliminará "${nombre}". Esta acción no se puede deshacer.`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Sí, eliminar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const url = "{{ route('admin.percha_filas.destroy', ':id') }}".replace(
+                            ':id', id);
+
+                        $.ajax({
+                            url: url,
+                            method: 'DELETE',
+                            data: {
+                                _token: '{{ csrf_token() }}'
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire('¡Eliminado!', response.message,
+                                        'success');
+    
+                                        debugger;
+                                    cargarSububicaciones(ubicacionId, capacidad);
+                                } else {
+                                    Swal.fire('Error', response.message, 'error');
+                                }
+                            },
+                            error: function(xhr) {
+                                Swal.fire('Error', 'Hubo un problema al eliminar.',
+                                    'error');
+                            }
+                        });
+                    }
+                });
+            });
+
+            // Abrir el modal del cajón desde el modal de edición
             $(document).on('click', '.btn-abrir-modal-cajon', function() {
                 const fila = $(this).data('fila');
                 const subid = $(this).data('subid');
@@ -1044,7 +1091,7 @@
                 $('#modalConfigurarCajon').modal('show');
             });
 
-            // 2. Generar inputs dinámicos según el número de subdivisiones
+            // Generar inputs dinámicos según el número de subdivisiones
             $('#select_subdivisiones').on('change', function() {
                 const cantidad = parseInt($(this).val());
                 const contenedor = $('#contenedor_nombres_sub');
@@ -1052,21 +1099,29 @@
 
                 if (cantidad > 1) {
                     for (let i = 1; i <= cantidad; i++) {
+
+                        const letra = String.fromCharCode(64 + i);
+
                         contenedor.append(`
-                            <div class="form-group mb-2">
-                                    <label class="small font-weight-bold text-success">Nombre de la división ${i}</label>
-                                    <input type="text" name="nombres_sub[]" class="form-control form-control-sm" required placeholder="Contenido de la parte ${i}...">
+                            <div class="form-group mb-2 animate__animated animate__fadeIn">
+                                <label class="small font-weight-bold text-success">Nombre Subdivisión ${letra}</label>
+                                <div class="input-group input-group-sm">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text bg-success text-white font-weight-bold border-success">${letra} -</span>
+                                    </div>
+                                    <input type="text" name="nombres_sub[]" class="form-control" 
+                                        required placeholder="Ej: Contenido de la parte ${letra}...">
                                 </div>
+                            </div>
                         `);
+
                     }
                 }
             });
 
-            // ENVÍO DEL FORMULARIO DE CAJÓN POR AJAX
             $('#formCrearCajon').on('submit', function(e) {
                 e.preventDefault();
 
-                // 1. Mensaje de Confirmación
                 Swal.fire({
                     title: '¿Deseas guardar este cajón?',
                     text: "Se registrará en la fila seleccionada.",
@@ -1098,7 +1153,7 @@
                                     form[0].reset();
                                     $('#contenedor_nombres_sub').empty();
 
-                                    // 2. Renderizar el nuevo cajón con todos sus botones
+                                    // Renderizar el nuevo cajón con todos sus botones
                                     const filaActual = response.cajon.fila_numero;
                                     const infoContenedor = $(
                                         `#info_cajon_fila_${filaActual}`);
@@ -1126,7 +1181,7 @@
                                         </div>
                                     `);
 
-                                    // Opcional: Cerrar el modal de creación si ya terminó
+                                    // Cerrar el modal de creación si ya terminó
                                     $('#modalConfigurarCajon').modal('hide');
                                 }
                             },
@@ -1209,23 +1264,29 @@
             function ajustarInputsSubdivisionesEdit(cantidadDeseada) {
                 const contenedor = $('#edit_contenedor_nombres_sub');
 
-                // 1. Contar cuántos inputs hay actualmente
+                // Contar cuántos inputs hay actualmente
                 const cantidadActual = contenedor.find('.form-group').length;
 
                 if (cantidadDeseada > 1) {
                     if (cantidadDeseada > cantidadActual) {
-                        // AÑADIR: Solo agregamos los que faltan
+                        // Solo agregamos los que faltan
                         for (let i = cantidadActual; i < cantidadDeseada; i++) {
+                            const letra = String.fromCharCode(65 + i); // 65 es 'A'
                             contenedor.append(`
-                    <div class="form-group mb-2 animate__animated animate__fadeIn">
-                        <label class="small text-muted">Nombre Subdivisión ${i + 1}</label>
-                        <input type="text" name="nombres_sub[]" class="form-control" 
-                               value="" required placeholder="Ej. Lado ${String.fromCharCode(65 + i)}">
-                    </div>
-                `);
+                                <div class="form-group mb-2 animate__animated animate__fadeIn">
+                                    <label class="small text-muted font-weight-bold">Subdivisión ${letra}</label>
+                                    <div class="input-group input-group-sm">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text bg-primary text-white font-weight-bold border-primary">${letra} -</span>
+                                        </div>
+                                        <input type="text" name="nombres_sub[]" class="form-control" 
+                                            value="" required placeholder="Nombre para sección ${letra}...">
+                                    </div>
+                                </div>
+                            `);
                         }
                     } else if (cantidadDeseada < cantidadActual) {
-                        // QUITAR: Eliminamos los últimos de abajo hacia arriba
+                        // Eliminamos los últimos de abajo hacia arriba
                         for (let i = cantidadActual; i > cantidadDeseada; i--) {
                             contenedor.find('.form-group').last().remove();
                         }
@@ -1236,7 +1297,6 @@
                 }
             }
 
-            // Evento cuando cambias el select manualmente
             $(document).on('change', '#edit_select_subdivisiones', function() {
                 const nuevaCantidad = parseInt($(this).val());
                 ajustarInputsSubdivisionesEdit(nuevaCantidad);
@@ -1249,7 +1309,7 @@
                 const url_update = "{{ route('admin.percha_cajones.update', ':id') }}".replace(':id', d
                     .id);
 
-                // 3. Asignamos la URL final al formulario
+                // Asignamos la URL final al formulario
                 $('#formEditarCajon').attr('action', url_update);
                 $('#edit_input_nombre').val(d.nombre);
                 $('#edit_select_subdivisiones').val(d.subdivisiones);
@@ -1261,20 +1321,25 @@
                 if (d.subdivisiones > 1) {
                     const nombresArr = d.nombres_sub;
                     nombresArr.forEach((nombre, i) => {
+                        const letra = String.fromCharCode(65 + i);
                         contenedor.append(`
-                <div class="form-group mb-2">
-                    <label class="small text-muted">Nombre Subdivisión ${i + 1}</label>
-                    <input type="text" name="nombres_sub[]" class="form-control" 
-                           value="${nombre}" required>
-                </div>
-            `);
+                            <div class="form-group mb-2">
+                                <label class="small text-muted font-weight-bold">Subdivisión ${letra}</label>
+                                <div class="input-group input-group-sm">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text bg-primary text-white font-weight-bold border-primary">${letra} -</span>
+                                    </div>
+                                    <input type="text" name="nombres_sub[]" class="form-control" 
+                                        value="${nombre}" required>
+                                </div>
+                            </div>
+                        `);
                     });
                 }
 
                 $('#modalEditarCajon').modal('show');
             });
 
-            // 2. ENVIAR ACTUALIZACIÓN POR AJAX
             $('#formEditarCajon').on('submit', function(e) {
                 e.preventDefault();
                 const form = $(this);
@@ -1294,7 +1359,7 @@
                     if (result.isConfirmed) {
                         $.ajax({
                             url: form.attr('action'),
-                            method: 'POST', // El @method('PUT') en el HTML hace la magia
+                            method: 'POST',
                             data: form.serialize(),
                             success: function(response) {
                                 if (response.success) {
