@@ -17,7 +17,7 @@
             </div>
 
             <div class="card-body">
-                <form action="{{ route('admin.departamentos.store') }}" method="POST">
+                <form action="{{ route('admin.departamentos.store') }}" method="POST" novalidate>
                     @csrf
 
                     <div class="row">

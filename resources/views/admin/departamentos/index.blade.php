@@ -54,9 +54,9 @@
                             <td>{{ $departamento->nombre }}</td>
                             <td>
                                 @if ($departamento->estado)
-                                    <span>Activo</span>
+                                    <span class="badge bg-success">Activo</span>
                                 @else
-                                    <span>Inactivo</span>
+                                    <span class="badge bg-secondary">Inactivo</span>
                                 @endif
                             </td>
                             <td class="text-center">

@@ -40,6 +40,7 @@ class UnidadMedidaController extends Controller
 
 
         ]);
+        
         //validacion de los registros
         Unidad_medida::create(
             [
@@ -83,16 +84,13 @@ class UnidadMedidaController extends Controller
         //validacion de los campos
 
         $request->validate([
-            'nombre' => 'required|string|max:255|unique:unidad_medida,nombre',
-            'abreviatura' => 'required|string|max:255|unique:unidad_medida,abreviatura',
+            'nombre' => 'required|string|max:255|unique:unidad_medida,nombre,'. $unidad_medida->id,
+            'abreviatura' => 'required|string|max:255|unique:unidad_medida,abreviatura,'. $unidad_medida->id,
             'estado' => 'required|boolean',
-
-
-
 
         ]);
         //validacion de los registros
-        Unidad_medida::update(
+        $unidad_medida->update(
             [
 
                 'nombre' => $request->nombre,

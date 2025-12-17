@@ -17,7 +17,7 @@
             </div>
 
             <div class="card-body">
-                <form action="{{ route('admin.unidad_medida.store') }}" method="POST">
+                <form action="{{ route('admin.unidad_medida.store') }}" method="POST" novalidate>
                     @csrf
 
                     <div class="row">
@@ -30,8 +30,8 @@
                                     <span class="text-danger">*</span>
                                 </label>
                                 <input type="text" name="nombre" id="unidad_medida"
-                                    class="form-control solo-letras  @error('nombre') is-invalid @enderror"
-                                    value="{{ old('nombre') }}" placeholder="Ej: Kilogramos.." required>
+                                    class="form-control uppercase-save  @error('nombre') is-invalid @enderror"
+                                    value="{{ old('nombre') }}" placeholder="Ej: KILOGRAMOS.." required>
                                 @error('nombre')
                                     <span class="invalid-feedback"><i class="fas fa-exclamation-circle"></i>
                                         {{ $message }}</span>
@@ -39,13 +39,13 @@
 
 
                             </div>
-                            <label for="nombre" class="form-label fw-bold">
+                            <label for="abreviatura" class="form-label fw-bold">
                                 <i class="fas fa-calendar-alt text-primary"></i> Abreviatura
                                 <span class="text-danger">*</span>
                             </label>
                             <input type="text" name="abreviatura" id="unidad_medida"
-                                class="form-control solo-letras  @error('nombre') is-invalid @enderror"
-                                value="{{ old('abreviatura') }}" placeholder="Ej: Kg.." required>
+                                class="form-control uppercase-save  @error('abreviatura') is-invalid @enderror"
+                                value="{{ old('abreviatura') }}" placeholder="Ej: KG.." required>
                             @error('abreviatura')
                                 <span class="invalid-feedback"><i class="fas fa-exclamation-circle"></i>
                                     {{ $message }}</span>
@@ -133,13 +133,5 @@
     </style>
 @stop
 @section('js')
-    <script>
-        const camposSoloLetras = document.querySelectorAll('.solo-letras');
-
-        camposSoloLetras.forEach(campo => {
-            campo.addEventListener('input', function() {
-                this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑ\s]/g, '');
-            });
-        });
-    </script>
+   
 @stop

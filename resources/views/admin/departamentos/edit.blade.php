@@ -18,7 +18,7 @@
                 </h3>
             </div>
 
-            <form action="{{ route('admin.departamentos.update', $departamento) }}" method="POST" autocomplete="off">
+            <form action="{{ route('admin.departamentos.update', $departamento) }}" method="POST" autocomplete="off" novalidate>
                 @csrf
                 @method('PUT')
 

@@ -1,7 +1,7 @@
 @extends('adminlte::page')
 
 @section('content_header')
-    <h1><b>Editar rol</b></h1>
+    <h1><i class="fas fa-edit"></i><b>Editar rol</b></h1>
 @stop
 
 @section('content')

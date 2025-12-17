@@ -56,9 +56,9 @@
                             <td>{{ $unidad_medida->abreviatura }}</td>
                             <td>
                                 @if ($unidad_medida->estado)
-                                    <span>Activo</span>
+                                    <span class="badge bg-success">Activo</span>
                                 @else
-                                    <span>Inactivo</span>
+                                    <span class="badge bg-secondary">Inactivo</span>
                                 @endif
                             </td>
                             <td class="text-center">

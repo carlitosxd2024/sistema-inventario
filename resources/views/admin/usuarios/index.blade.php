@@ -41,9 +41,9 @@
                                     <td>{{ $usuario->departamento->nombre ?? 'Sin departamento'}}</td>
                                     <td style="text-align: center">
                                         @if ($usuario->estado == 1)
-                                            Activo
+                                            <span class="badge bg-success">Activo</span>
                                         @else
-                                            Desactivado
+                                            <span class="badge bg-secondary">Desactivado</span>
                                         @endif
                                     </td>
                                     <td style="text-align: center">
