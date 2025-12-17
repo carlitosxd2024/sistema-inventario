@@ -399,41 +399,142 @@
     </div>
 
     {{-- MODAL PARA EDITAR SUB-UBICACIÓN (Hija) --}}
-    <div class="modal fade" id="modalEditarSububicacion" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog" role="document">
+    <div class="modal fade" id="modalEditarSububicacion" tabindex="-1" role="dialog" data-backdrop="static"
+        data-keyboard="false" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document"> {{-- modal-lg para más espacio --}}
             <div class="modal-content">
-                {{-- El action del formulario se establecerá dinámicamente con JS --}}
                 <form id="formEditarSububicacion" method="post">
                     @csrf
                     @method('PUT')
 
                     <div class="modal-header bg-warning">
-                        <h5 class="modal-title">Editar Sub-ubicación: <span id="edit_hija_nombre_actual"></span></h5>
+                        <h5 class="modal-title font-weight-bold">
+                            <i class="fas fa-edit"></i> Editar: <span id="edit_hija_nombre_actual"></span>
+                        </h5>
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                             <span aria-hidden="true">&times;</span>
                         </button>
                     </div>
+
                     <div class="modal-body">
-                        <div class="alert alert-warning">
-                            **Nota:** Las filas asignadas (<span id="edit_hija_filas"></span>) son **inmutables**. Para
-                            reordenar, debe eliminar y crear.
+                        <div class="row">
+                            <div class="col-md-5 border-right">
+                                <h6 class="text-uppercase text-muted font-weight-bold mb-3">Información General</h6>
+                                <div class="form-group">
+                                    <label>Nombre Sub-ubicación</label>
+                                    <input type="text" class="form-control" name="nombre_edit" id="edit_hija_nombre"
+                                        required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Descripción</label>
+                                    <textarea class="form-control" name="descripcion_edit" id="edit_hija_descripcion" rows="2"></textarea>
+                                </div>
+                                <div class="alert alert-info py-2">
+                                    <small><i class="fas fa-info-circle"></i> Filas asignadas: <b
+                                            id="edit_hija_filas"></b> (Inmutables)</small>
+                                </div>
+                                <button type="submit" class="btn btn-warning btn-block font-weight-bold">
+                                    ACTUALIZAR DATOS
+                                </button>
+                            </div>
+
+                            <div class="col-md-7">
+                                <h6 class="text-uppercase text-muted font-weight-bold mb-3">Contenido por Fila</h6>
+                                <div id="contenedor_filas_cajones" class="pr-2"
+                                    style="max-height: 400px; overflow-y: auto;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalConfigurarCajon" tabindex="-1" role="dialog" data-backdrop="static"
+        data-keyboard="false" aria-hidden="true" style="background: rgba(0,0,0,0.5);">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content border-success">
+                <form id="formCrearCajon" action="{{ route('admin.bodegas.ubicaciones_subCajones_store') }}"
+                    method="post">
+                    @csrf
+                    <input type="hidden" name="percha_fila_id" id="cajon_sub_id">
+                    <input type="hidden" name="fila_numero" id="cajon_fila_num">
+
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title"><i class="fas fa-archive"></i> Nuevo Cajón - Fila <span
+                                id="span_fila_num"></span></h5>
+                        <button type="button" class="close text-white"
+                            onclick="$('#modalConfigurarCajon').modal('hide')"><span>&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>Nombre del Cajón (Ej: Pernos G8)</label>
+                            <input type="text" name="nombre_cajon" class="form-control" required
+                                placeholder="Escriba el nombre...">
                         </div>
 
                         <div class="form-group">
-                            <label>Nombre de la Sub-ubicación <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control" name="nombre_edit" id="edit_hija_nombre"
+                            <label>¿Cuántas subdivisiones tiene? (Max 4)</label>
+
+                            <select name="numero_subdivisiones" id="select_subdivisiones" class="form-control" required>
+                                <option value="1">1 (Sin división)</option>
+                                <option value="2">2 Divisiones</option>
+                                <option value="3">3 Divisiones</option>
+                                <option value="4">4 Divisiones</option>
+                            </select>
+                        </div>
+
+                        <hr>
+                        <div id="contenedor_nombres_sub">
+                            <div class="form-group">
+                                <label class="small font-weight-bold">Nombre de la división 1</label>
+                                <input type="text" name="nombres_sub[]" class="form-control form-control-sm" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-success btn-block">GUARDAR CAJÓN</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEditarCajon" tabindex="-1" role="dialog" data-backdrop="static"
+        data-keyboard="false">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content border-primary">
+                <form id="formEditarCajon" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title"><i class="fas fa-edit"></i> Editar Cajón</h5>
+                        <button type="button" class="close text-white"
+                            data-dismiss="modal"><span>&times;</span></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>Nombre del Cajón</label>
+                            <input type="text" name="nombre_cajon" id="edit_input_nombre" class="form-control"
                                 required>
                         </div>
-
                         <div class="form-group">
-                            <label>Descripción (Opcional)</label>
-                            <textarea class="form-control" name="descripcion_edit" id="edit_hija_descripcion"></textarea>
+                            <label>¿Cuántas subdivisiones?</label>
+                            <select name="numero_subdivisiones" id="edit_select_subdivisiones" class="form-control"
+                                required>
+                                <option value="1">1 (Sin división)</option>
+                                <option value="2">2 Divisiones</option>
+                                <option value="3">3 Divisiones</option>
+                                <option value="4">4 Divisiones</option>
+                            </select>
                         </div>
-
+                        <hr>
+                        <div id="edit_contenedor_nombres_sub"></div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-warning">Guardar Cambios</button>
+                        <button type="submit" class="btn btn-primary">ACTUALIZAR DATOS</button>
                     </div>
                 </form>
             </div>
@@ -815,19 +916,95 @@
                 const id = btn.data('id');
                 const nombre = btn.data('nombre');
                 const descripcion = btn.data('descripcion');
-                const filas = btn.data('filas');
+                const filasStr = btn.data('filas'); // Ejemplo: "1 - 3"
 
                 const formEdit = $('#formEditarSububicacion');
-
                 const url_update = '{{ route('admin.percha_filas.update', ['perchaFila' => ':id']) }}'
                     .replace(':id', id);
                 formEdit.attr('action', url_update);
 
-                // Llenar los campos del modal
-                $('#edit_hija_nombre_actual').text(nombre); // Mostrar nombre actual en el título
-                $('#edit_hija_filas').text(filas); // Mostrar rango de filas
+                // Llenar los campos básicos del modal
+                $('#edit_hija_nombre_actual').text(nombre);
+                $('#edit_hija_filas').text(filasStr);
                 $('#edit_hija_nombre').val(nombre);
                 $('#edit_hija_descripcion').val(descripcion);
+
+                // Extraer el rango de filas (de "1 - 3" obtenemos inicio=1 y fin=3)
+                const partes = filasStr.split(' - ');
+                const inicio = parseInt(partes[0]);
+                const fin = parseInt(partes[1]);
+
+                // Limpiar el contenedor de filas y prepararlo
+                const contenedor = $('#contenedor_filas_cajones');
+                contenedor.empty().append(
+                    '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Cargando filas...</div>'
+                );
+
+                // Generar el HTML de las filas dinámicamente
+                let html_filas = '';
+                for (let i = inicio; i <= fin; i++) {
+                    html_filas += `
+                        <div class="card mb-2 border-left-info shadow-sm bg-light">
+                            <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="badge badge-info shadow-sm" style="font-size: 0.9rem;">Fila ${i}</div>
+                                    <div class="mt-1" id="info_cajon_fila_${i}">
+                                        <small class="text-muted"><i class="fas fa-box-open"></i> Sin cajón asignado</small>
+                                    </div>
+                                </div>
+                                <div>
+                                    <button type="button" 
+                                            class="btn btn-sm btn-success btn-abrir-modal-cajon" 
+                                            data-fila="${i}" 
+                                            data-subid="${id}"
+                                            title="Configurar Cajón en Fila ${i}">
+                                        <i class="fas fa-plus"></i> <i class="fas fa-archive"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Inyectar el HTML y podrías llamar aquí a un AJAX para traer cajones existentes
+                contenedor.html(html_filas);
+
+                const url_get_cajones = "{{ route('admin.percha_cajones.por_sububicacion', ':id') }}"
+                    .replace(':id', id);
+                // Consultar cajones existentes mediante AJAX
+                $.get(url_get_cajones, function(cajones) {
+                    cajones.forEach(cajon => {
+                        const infoContenedor = $(`#info_cajon_fila_${cajon.fila_numero}`);
+
+                        // Si es el primer cajón de la fila, limpiamos el texto "Sin cajón asignado"
+                        if (infoContenedor.find('.text-muted').length > 0) infoContenedor
+                            .empty();
+
+                        // Insertamos el badge con botones de acción (Editar/Borrar)
+                        infoContenedor.append(`
+                            <div class="badge badge-light border text-dark mr-1 mb-1 p-2 d-inline-flex align-items-center shadow-sm" id="cajon_item_${cajon.id}">
+                                <i class="fas fa-archive text-success mr-2"></i>
+                                <span class="mr-2">${cajon.nombre_cajon} (${cajon.numero_subdivisiones})</span>
+                                <div class="btn-group">
+                                    <button type="button" 
+                                        class="btn btn-xs btn-outline-primary btn-edit-cajon-data" 
+                                        data-id="${cajon.id}" 
+                                        data-nombre="${cajon.nombre_cajon}" 
+                                        data-subdivisiones="${cajon.numero_subdivisiones}"
+                                        data-nombres_sub='${JSON.stringify(cajon.nombres_subdivisiones)}' 
+                                        title="Editar contenido">
+                                        <i class="fas fa-pen fa-xs"></i>
+                                    </button>                                                                                              
+                                    <button type="button" class="btn btn-xs btn-outline-danger btn-delete-cajon" data-id="${cajon.id}" title="Eliminar cajón">
+                                        <i class="fas fa-trash fa-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `);
+                    });
+                }).fail(function() {
+                    Swal.fire('Error', 'No se pudieron cargar los cajones.', 'error');
+                });
             });
 
             $('#formEditarSububicacion').on('submit', function(e) {
@@ -847,6 +1024,310 @@
                 }).then((result) => {
                     if (result.isConfirmed) {
                         form.off('submit').submit(); // Desactiva el manejador y envía el formulario
+                    }
+                });
+            });
+
+            // 1. Abrir el modal del cajón desde el modal de edición
+            $(document).on('click', '.btn-abrir-modal-cajon', function() {
+                const fila = $(this).data('fila');
+                const subid = $(this).data('subid');
+
+                $('#cajon_fila_num').val(fila);
+                $('#span_fila_num').text(fila);
+                $('#cajon_sub_id').val(subid);
+
+                // Resetear el select a 1 y limpiar el contenedor
+                $('#select_subdivisiones').val(1);
+                $('#contenedor_nombres_sub').empty();
+
+                $('#modalConfigurarCajon').modal('show');
+            });
+
+            // 2. Generar inputs dinámicos según el número de subdivisiones
+            $('#select_subdivisiones').on('change', function() {
+                const cantidad = parseInt($(this).val());
+                const contenedor = $('#contenedor_nombres_sub');
+                contenedor.empty();
+
+                if (cantidad > 1) {
+                    for (let i = 1; i <= cantidad; i++) {
+                        contenedor.append(`
+                            <div class="form-group mb-2">
+                                    <label class="small font-weight-bold text-success">Nombre de la división ${i}</label>
+                                    <input type="text" name="nombres_sub[]" class="form-control form-control-sm" required placeholder="Contenido de la parte ${i}...">
+                                </div>
+                        `);
+                    }
+                }
+            });
+
+            // ENVÍO DEL FORMULARIO DE CAJÓN POR AJAX
+            $('#formCrearCajon').on('submit', function(e) {
+                e.preventDefault();
+
+                // 1. Mensaje de Confirmación
+                Swal.fire({
+                    title: '¿Deseas guardar este cajón?',
+                    text: "Se registrará en la fila seleccionada.",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#28a745',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sí, guardar',
+                    cancelButtonText: 'No, cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const form = $(this);
+                        const formData = form.serialize();
+
+                        $.ajax({
+                            url: form.attr('action'),
+                            method: 'POST',
+                            data: formData,
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: '¡Guardado!',
+                                        timer: 1500,
+                                        showConfirmButton: false
+                                    });
+
+                                    // Limpiar formulario
+                                    form[0].reset();
+                                    $('#contenedor_nombres_sub').empty();
+
+                                    // 2. Renderizar el nuevo cajón con todos sus botones
+                                    const filaActual = response.cajon.fila_numero;
+                                    const infoContenedor = $(
+                                        `#info_cajon_fila_${filaActual}`);
+
+                                    if (infoContenedor.find('.text-muted').length > 0)
+                                        infoContenedor.empty();
+
+                                    // Inyectamos el HTML completo (Badge + Botones)
+                                    infoContenedor.append(`
+                                            <div class="badge badge-light border text-dark mr-1 mb-1 p-2 d-inline-flex align-items-center shadow-sm" id="cajon_item_${response.cajon.id}">
+                                            <i class="fas fa-archive text-success mr-2"></i>
+                                            <span class="mr-2"><b>${response.cajon.nombre_cajon}</b> (${response.cajon.numero_subdivisiones})</span>
+                                            <div class="btn-group">
+                                                <button type="button" class="btn btn-xs btn-outline-primary btn-edit-cajon-data" 
+                                                        data-id="${response.cajon.id}" 
+                                                        data-nombre="${response.cajon.nombre_cajon}"
+                                                        data-subdivisiones="${response.cajon.numero_subdivisiones}"
+                                                        data-nombres_sub='${JSON.stringify(response.cajon.nombres_subdivisiones)}'>
+                                                    <i class="fas fa-pen fa-xs"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-xs btn-outline-danger btn-delete-cajon" data-id="${response.cajon.id}">
+                                                    <i class="fas fa-trash fa-xs"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    `);
+
+                                    // Opcional: Cerrar el modal de creación si ya terminó
+                                    $('#modalConfigurarCajon').modal('hide');
+                                }
+                            },
+                            error: function(xhr) {
+                                Swal.fire('Error', xhr.responseJSON.message ||
+                                    'Error al guardar', 'error');
+                            }
+                        });
+                    }
+                });
+            });
+
+            $(document).on('click', '.btn-delete-cajon', function() {
+                const btn = $(this);
+                const id = btn.data('id');
+                // Buscamos el div del badge para borrarlo de la vista luego
+                const itemCajon = $(`#cajon_item_${id}`);
+                const contenedorPadre = itemCajon.parent(); // El div info_cajon_fila_X
+
+                const url_get_delete_cajones = "{{ route('admin.percha_cajones.destroy', ':id') }}"
+                    .replace(':id', id);
+
+                Swal.fire({
+                    title: '¿Estás seguro?',
+                    text: "¡No podrás revertir esto! El cajón y sus subdivisiones se eliminarán.",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sí, eliminarlo',
+                    cancelButtonText: 'Cancelar',
+                    allowEscapeKey: false,
+                    allowOutsideClick: false
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: url_get_delete_cajones,
+                            method: 'DELETE',
+                            data: {
+                                "_token": "{{ csrf_token() }}",
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    // Efecto visual de desvanecimiento antes de quitarlo
+                                    itemCajon.fadeOut(300, function() {
+                                        $(this).remove();
+
+                                        // Si ya no quedan cajones en esa fila, mostrar el texto de "Sin cajón"
+                                        if (contenedorPadre.children()
+                                            .length === 0) {
+                                            contenedorPadre.html(
+                                                '<small class="text-muted"><i class="fas fa-box-open"></i> Sin cajón asignado</small>'
+                                            );
+                                        }
+                                    });
+
+                                    Swal.fire({
+                                        title: '¡Eliminado!',
+                                        text: response.message,
+                                        icon: 'success',
+                                        timer: 1500,
+                                        showConfirmButton: false
+                                    });
+                                }
+                            },
+                            error: function(xhr) {
+                                Swal.fire('Error',
+                                    'Hubo un problema al eliminar el registro.',
+                                    'error');
+                            }
+                        });
+                    } else if (result.dismiss === Swal.DismissReason.cancel || result.dismiss ===
+                        Swal.DismissReason.esc) {
+                        // Si cancela, no cerramos el modal de configuración.
+                    }
+                });
+            });
+
+            // Función inteligente para añadir o quitar inputs sin borrar los datos existentes
+            function ajustarInputsSubdivisionesEdit(cantidadDeseada) {
+                const contenedor = $('#edit_contenedor_nombres_sub');
+
+                // 1. Contar cuántos inputs hay actualmente
+                const cantidadActual = contenedor.find('.form-group').length;
+
+                if (cantidadDeseada > 1) {
+                    if (cantidadDeseada > cantidadActual) {
+                        // AÑADIR: Solo agregamos los que faltan
+                        for (let i = cantidadActual; i < cantidadDeseada; i++) {
+                            contenedor.append(`
+                    <div class="form-group mb-2 animate__animated animate__fadeIn">
+                        <label class="small text-muted">Nombre Subdivisión ${i + 1}</label>
+                        <input type="text" name="nombres_sub[]" class="form-control" 
+                               value="" required placeholder="Ej. Lado ${String.fromCharCode(65 + i)}">
+                    </div>
+                `);
+                        }
+                    } else if (cantidadDeseada < cantidadActual) {
+                        // QUITAR: Eliminamos los últimos de abajo hacia arriba
+                        for (let i = cantidadActual; i > cantidadDeseada; i--) {
+                            contenedor.find('.form-group').last().remove();
+                        }
+                    }
+                } else {
+                    // Si elige 1, vaciamos todo porque no se necesitan nombres de sub-divisiones
+                    contenedor.empty();
+                }
+            }
+
+            // Evento cuando cambias el select manualmente
+            $(document).on('change', '#edit_select_subdivisiones', function() {
+                const nuevaCantidad = parseInt($(this).val());
+                ajustarInputsSubdivisionesEdit(nuevaCantidad);
+            });
+
+            // Ajuste al abrir el modal para CARGA INICIAL
+            $(document).on('click', '.btn-edit-cajon-data', function() {
+                const d = $(this).data();
+
+                const url_update = "{{ route('admin.percha_cajones.update', ':id') }}".replace(':id', d
+                    .id);
+
+                // 3. Asignamos la URL final al formulario
+                $('#formEditarCajon').attr('action', url_update);
+                $('#edit_input_nombre').val(d.nombre);
+                $('#edit_select_subdivisiones').val(d.subdivisiones);
+
+                // En la carga inicial, sí vaciamos y llenamos con lo que viene de la BD
+                const contenedor = $('#edit_contenedor_nombres_sub');
+                contenedor.empty();
+
+                if (d.subdivisiones > 1) {
+                    const nombresArr = d.nombres_sub;
+                    nombresArr.forEach((nombre, i) => {
+                        contenedor.append(`
+                <div class="form-group mb-2">
+                    <label class="small text-muted">Nombre Subdivisión ${i + 1}</label>
+                    <input type="text" name="nombres_sub[]" class="form-control" 
+                           value="${nombre}" required>
+                </div>
+            `);
+                    });
+                }
+
+                $('#modalEditarCajon').modal('show');
+            });
+
+            // 2. ENVIAR ACTUALIZACIÓN POR AJAX
+            $('#formEditarCajon').on('submit', function(e) {
+                e.preventDefault();
+                const form = $(this);
+
+                Swal.fire({
+                    title: '¿Estás seguro de actualizar?',
+                    text: "Los cambios se aplicarán al cajón seleccionado.",
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#007bff',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sí, actualizar',
+                    cancelButtonText: 'Cancelar',
+                    allowEscapeKey: false,
+                    allowOutsideClick: false
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: form.attr('action'),
+                            method: 'POST', // El @method('PUT') en el HTML hace la magia
+                            data: form.serialize(),
+                            success: function(response) {
+                                if (response.success) {
+                                    Swal.fire({
+                                        icon: 'success',
+                                        title: response.message,
+                                        timer: 1500,
+                                        showConfirmButton: false
+                                    });
+
+                                    $('#modalEditarCajon').modal('hide');
+
+                                    // Actualización visual del Badge
+                                    const badge = $(`#cajon_item_${response.cajon.id}`);
+                                    badge.find('span.mr-2').html(
+                                        `<b>${response.cajon.nombre_cajon}</b> (${response.cajon.numero_subdivisiones})`
+                                    );
+
+                                    // Actualizar los DATA del botón para futuras ediciones
+                                    const btnEdit = badge.find('.btn-edit-cajon-data');
+                                    btnEdit.data('nombre', response.cajon.nombre_cajon);
+                                    btnEdit.data('subdivisiones', response.cajon
+                                        .numero_subdivisiones);
+                                    btnEdit.data('nombres_sub', response.cajon
+                                        .nombres_subdivisiones);
+                                }
+                            },
+                            error: function(xhr) {
+                                let errorMsg = xhr.responseJSON ? xhr.responseJSON
+                                    .message : 'No se pudo actualizar';
+                                Swal.fire('Error', errorMsg, 'error');
+                            }
+                        });
                     }
                 });
             });

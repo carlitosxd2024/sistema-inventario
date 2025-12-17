@@ -22,4 +22,10 @@ class PerchaFila extends Model
     {
         return $this->belongsTo(Ubicacion::class, 'ubicacion_id');
     }
+
+    // Una sub-ubicación puede tener muchos cajones en sus filas
+    public function cajones()
+    {
+        return $this->hasMany(PerchaCajon::class, 'percha_fila_id');
+    }
 }

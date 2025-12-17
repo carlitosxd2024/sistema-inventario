@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bodega;
+use App\Models\PerchaCajon;
 use App\Models\PerchaFila;
 use App\Models\Ubicacion;
 use Illuminate\Validation\Rule;
@@ -317,5 +318,115 @@ class BodegaController extends Controller
 
         return redirect()->route('admin.bodegas.ubicaciones', ['id' => $perchaFila->percha->bodega_id])
             ->with('success', 'Sub-ubicación "' . $perchaFila->nombre . '" actualizada correctamente.');
+    }
+
+    public function getCajonesBySububicacion($id)
+    {
+        $cajones = PerchaCajon::where('percha_fila_id', $id)->get();
+        return response()->json($cajones);
+    }
+
+    public function subCajones_store(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'percha_fila_id' => 'required|exists:percha_filas,id',
+                'fila_numero' => 'required|integer',
+                'nombre_cajon' => 'required|string|max:100',
+                'numero_subdivisiones' => 'required|integer|min:1|max:4',
+                // CAMBIO: quitamos 'required' y ponemos 'nullable'. Sigue siendo array si existe.
+                'nombres_sub' => 'nullable|array',
+            ]);
+
+            // Verificamos manualmente la unicidad
+            $existe = PerchaCajon::where('percha_fila_id', $request->percha_fila_id)
+                ->where('fila_numero', $request->fila_numero)
+                ->where('nombre_cajon', $request->nombre_cajon)
+                ->exists();
+
+            if ($existe) {
+                return response()->json(['success' => false, 'message' => 'Ya existe un cajón con ese nombre en esta fila.'], 422);
+            }
+
+            // LÓGICA DE NOMBRES:
+            // Si numero_subdivisiones es 1, ignoramos cualquier cosa que venga y guardamos array vacío.
+            // Si es > 1 y no enviaron nombres, guardamos array vacío para evitar errores.
+            $nombresFinales = ($request->numero_subdivisiones > 1)
+                ? ($request->nombres_sub ?? [])
+                : [];
+
+            $cajon = new PerchaCajon();
+            $cajon->percha_fila_id = $request->percha_fila_id;
+            $cajon->fila_numero = $request->fila_numero;
+            $cajon->nombre_cajon = $request->nombre_cajon;
+            $cajon->numero_subdivisiones = $request->numero_subdivisiones;
+            $cajon->nombres_subdivisiones = $nombresFinales; // Guardamos el array procesado
+            $cajon->id_auditoria = auth()->id();
+            $cajon->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cajón registrado con éxito.',
+                'cajon' => $cajon
+            ]);
+
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // Capturamos errores de validación para enviarlos bonito al frontend
+            return response()->json([
+                'success' => false,
+                'message' => 'Error de validación',
+                'errors' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function updateCajon(Request $request, $id)
+    {
+        try {
+            $cajon = PerchaCajon::findOrFail($id);
+
+            // Si es 1 subdivisión, el array debe ir vacío
+            $nombresSub = ($request->numero_subdivisiones > 1) ? $request->nombres_sub : [];
+
+            // Actualizamos el registro
+            $cajon->update([
+                'nombre_cajon' => $request->nombre_cajon,
+                'numero_subdivisiones' => $request->numero_subdivisiones,
+                'nombres_subdivisiones' => $nombresSub,
+                'auditoria_id' => auth()->id(), // Registro de quién edita
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cajón actualizado correctamente.',
+                'cajon' => $cajon
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error en el servidor: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function destroyCajon($id)
+    {
+        try {
+            $cajon = PerchaCajon::findOrFail($id);
+            $cajon->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Cajón eliminado correctamente.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No se pudo eliminar el cajón.'
+            ], 500);
+        }
     }
 }
