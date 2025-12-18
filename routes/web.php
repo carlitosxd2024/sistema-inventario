@@ -69,6 +69,15 @@ Route::middleware(['auth', 'can:Ver unidades de medida'])->group(function () {
     Route::get('/admin/unidad_medida/{unidad_medida}/edit', [App\Http\Controllers\UnidadMedidaController::class, 'edit'])->name('admin.unidad_medida.edit');
     Route::put('/admin/unidad_medida/{unidad_medida}', [App\Http\Controllers\UnidadMedidaController::class, 'update'])->name('admin.unidad_medida.update');
 });
+
+//ruta para items
+Route::middleware(['auth', 'can:Ver items'])->group(function () {
+    Route::get('/admin/Item', [App\Http\Controllers\ItemController::class, 'index'])->name('admin.Item.index');
+    Route::get('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'create'])->name('admin.Item.create');
+    Route::post('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'store'])->name('admin.Item.store');
+    Route::get('/admin/Item/{Item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
+    Route::put('/admin/Item/{Item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
+});
 //Ruta para Bodegas
 Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::get('/admin/bodegas', [App\Http\Controllers\BodegaController::class, 'index'])->name('admin.bodegas.index');

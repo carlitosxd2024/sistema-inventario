@@ -15,4 +15,9 @@ class Unidad_medida extends Model
         'abreviatura',
         'estado'
     ];
+    public function Item()
+    {
+        return $this->hasMany(Item::class);
+    }
+    
 }

@@ -332,6 +332,12 @@ return [
             'can' => 'Ver usuarios',
         ],
         [
+            'text' => 'Items',
+            'url' => 'admin/Item',
+            'icon' => 'fas fa-box',
+            'can' => 'Ver items',
+        ],
+        [
             'text' => 'Unidades de medidas',
             'url' => 'admin/unidad_medida',
             'icon' => 'fas fa-ruler',

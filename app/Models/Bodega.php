@@ -23,4 +23,8 @@ class Bodega extends Model
     {
         return $this->hasMany(Ubicacion::class);
     }
+    public function items()
+    {
+        return $this->hasMany(Item::class);
+    }
 }
