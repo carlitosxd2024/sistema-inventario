@@ -61,6 +61,7 @@ Route::middleware(['auth', 'can:Ver usuarios'])->group(function () {
     Route::get('/admin/usuarios/{id}/edit', [App\Http\Controllers\UsuarioController::class, 'edit'])->name('admin.usuarios.edit');
     Route::put('/admin/usuarios/{id}', [App\Http\Controllers\UsuarioController::class, 'update'])->name('admin.usuarios.update');
 });
+
 //Ruta para Unidades de medida
 Route::middleware(['auth', 'can:Ver unidades de medida'])->group(function () {
     Route::get('/admin/unidad_medida', [App\Http\Controllers\UnidadMedidaController::class, 'index'])->name('admin.unidad_medida.index');
@@ -78,6 +79,7 @@ Route::middleware(['auth', 'can:Ver items'])->group(function () {
     Route::get('/admin/Item/{Item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
     Route::put('/admin/Item/{Item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
 });
+
 //Ruta para Bodegas
 Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::get('/admin/bodegas', [App\Http\Controllers\BodegaController::class, 'index'])->name('admin.bodegas.index');
@@ -98,4 +100,10 @@ Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::post('/admin/bodegas/ubicaciones_subCajones_store', [App\Http\Controllers\BodegaController::class, 'subCajones_store'])->name('admin.bodegas.ubicaciones_subCajones_store');
     Route::put('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'updateCajon'])->name('admin.percha_cajones.update');
     Route::delete('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'destroyCajon'])->name('admin.percha_cajones.destroy');
+});
+
+//Ruta para Solicitudes Temporales
+Route::middleware(['auth', 'can:Ver solicitud temporal'])->group(function () {
+    Route::get('admin/solicitudes/temporal', [App\Http\Controllers\SolicitudTemporalController::class, 'create'])->name('admin.temporal.create');
+    Route::post('admin/solicitudes/temporal/store', [App\Http\Controllers\SolicitudTemporalController::class, 'store'])->name('admin.temporal.store');
 });

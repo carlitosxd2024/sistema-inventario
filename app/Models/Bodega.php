@@ -27,4 +27,8 @@ class Bodega extends Model
     {
         return $this->hasMany(Item::class);
     }
+    public function solicitudesTemporales()
+    {
+        return $this->hasMany(SolicitudTemporal::class, 'bodega_id');
+    }
 }

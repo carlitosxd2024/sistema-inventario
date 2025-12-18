@@ -48,4 +48,9 @@ class User extends Authenticatable
         return $this->belongsTo(Departamento::class, 'departamentos_id');
     }
 
+    public function solicitudesTemporales()
+    {
+        return $this->hasMany(SolicitudTemporal::class);
+    }
+
 }
