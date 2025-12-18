@@ -29,6 +29,7 @@
                                         </div>
                                         <input type="text" class="form-control" name="nombre" id="nombre"
                                             value="{{ old('nombre', $bodega->nombre) }}" placeholder="Escriba aquí..."
+                                            {{ $bodega->nombre == 'BODEGA MATRIZ' ? 'readonly' : '' }}
                                             required>
                                     </div>
                                     @error('nombre')

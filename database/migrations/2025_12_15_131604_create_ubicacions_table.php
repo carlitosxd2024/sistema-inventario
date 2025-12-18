@@ -27,7 +27,7 @@ return new class extends Migration {
 
             $table->boolean('estado')->default(true);
 
-            $table->unsignedBigInteger('id_auditoria')->nullable();
+            $table->foreignId('id_auditoria')->nullable()->constrained('users')->onDelete('set null');
 
             $table->timestamps();
 

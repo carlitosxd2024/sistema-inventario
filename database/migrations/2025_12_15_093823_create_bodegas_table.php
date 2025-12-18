@@ -18,7 +18,7 @@ return new class extends Migration {
             $table->integer('numero_perchas')->default(0);
             $table->integer('numero_zonas')->default(0);
             $table->boolean('estado')->default(1);
-            $table->unsignedBigInteger('id_auditoria')->nullable();
+            $table->foreignId('id_auditoria')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
 
             $table->unique(['nombre', 'direccion']);

@@ -94,6 +94,11 @@ class BodegaController extends Controller
         ]);
 
         $data = $request->all();
+
+        if ($bodega->nombre == 'BODEGA MATRIZ') {
+            $data['nombre'] = $bodega->nombre;
+        }
+
         $data['id_auditoria'] = auth()->id();
 
         $bodega->update($data);
