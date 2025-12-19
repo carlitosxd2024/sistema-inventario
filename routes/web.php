@@ -107,3 +107,10 @@ Route::middleware(['auth', 'can:Ver solicitud temporal'])->group(function () {
     Route::get('admin/solicitudes/temporal', [App\Http\Controllers\SolicitudTemporalController::class, 'create'])->name('admin.temporal.create');
     Route::post('admin/solicitudes/temporal/store', [App\Http\Controllers\SolicitudTemporalController::class, 'store'])->name('admin.temporal.store');
 });
+
+//Ruta para Consultar Solicitudes
+Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
+    Route::get('admin/solicitudes/index', [App\Http\Controllers\ConsultaSolicitudController::class, 'index'])->name('admin.solicitudes.index');
+    Route::post('admin/solicitudes/consulta', [App\Http\Controllers\ConsultaSolicitudController::class, 'buscar'])->name('admin.solicitudes.consulta');
+    Route::post('admin/solicitudes/procesar', [App\Http\Controllers\ConsultaSolicitudController::class, 'procesar'])->name('admin.solicitudes.procesar');
+});

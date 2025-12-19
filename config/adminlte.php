@@ -371,6 +371,13 @@ return [
             ],
         ],
 
+        [
+            'text' => 'Consulta de Solicitudes',
+            'url' => 'admin/solicitudes/index',
+            'icon' => 'fas fa-search',
+            'can'  => 'Ver solicitudes',
+        ],
+
     ],
 
     /*

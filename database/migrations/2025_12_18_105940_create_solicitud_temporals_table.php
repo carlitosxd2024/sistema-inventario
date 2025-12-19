@@ -19,7 +19,7 @@ return new class extends Migration {
             $table->date('fecha_inicio');
             $table->date('fecha_fin');
             $table->text('descripcion');
-            $table->enum('estado', ['Pendiente', 'Aprobado', 'Finalizado'])->default('Pendiente');
+            $table->enum('estado', ['Pendiente', 'Recibido', 'Entregado'])->default('Pendiente');
             $table->foreignId('id_auditoria')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
 
