@@ -132,6 +132,24 @@
         </div>
         <div class="clearfix"></div>
     </div>
+    <br>
+    <br>
+    <div class="seccion-firmas">
+        <div class="firma-box">
+            <div class="firma-linea"></div>
+            <strong>Entregada Por:</strong><br>
+            Responsable Bodega<br>
+        </div>
+
+        <div class="espaciador">&nbsp;</div>
+
+        <div class="firma-box">
+            <div class="firma-linea"></div>
+            <strong>Recibí conforme:</strong><br>
+            Responsable Area<br>
+        </div>
+        <div class="clearfix"></div>
+    </div>
 
     <div style="position: fixed; bottom: 0; font-size: 9px; color: #999; text-align: center; width: 100%;">
         Este documento es un registro oficial del sistema de inventarios.

@@ -40,4 +40,8 @@ class Item extends Model
     {
         return $this->belongsTo(SolicitudAutorizacion::class);
     }
+    public function solicitudesCompra()
+    {
+        return $this->hasMany(SolicitudCompra::class);
+    }
 }

@@ -357,10 +357,10 @@ return [
             'icon' => 'fas fa-file-import',
             'submenu' => [
                 [
-                    'text' => 'Entrada de Productos',
-                    'url' => 'admin/solicitudes/entradas',
+                    'text' => 'Compra de Productos',
+                    'url' => 'admin/solicitudes/solicitud_compras',
                     'icon' => 'fas fa-arrow-right',
-                    // 'can' => 'Ver entradas de productos',
+                    'can' => 'Ver solicitud compras',
                 ],
                 [
                     'text' => 'Bodega Temporal',
