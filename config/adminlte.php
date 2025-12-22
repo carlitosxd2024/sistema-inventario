@@ -352,6 +352,32 @@ return [
 
         ['header' => 'PROCESOS DEL SISTEMA'],
 
+        [
+            'text' => 'Solicitudes',
+            'icon' => 'fas fa-file-import',
+            'submenu' => [
+                [
+                    'text' => 'Entrada de Productos',
+                    'url' => 'admin/solicitudes/entradas',
+                    'icon' => 'fas fa-arrow-right',
+                    // 'can' => 'Ver entradas de productos',
+                ],
+                [
+                    'text' => 'Bodega Temporal',
+                    'url' => 'admin/solicitudes/temporal',
+                    'icon' => 'fas fa-clock',
+                    'can' => 'Ver solicitud temporal',
+                ],
+            ],
+        ],
+
+        [
+            'text' => 'Consulta de Solicitudes',
+            'url' => 'admin/solicitudes/index',
+            'icon' => 'fas fa-search',
+            'can'  => 'Ver solicitudes',
+        ],
+
     ],
 
     /*
