@@ -7,25 +7,6 @@
 
 @section('content')
 
-    <div class="row">
-        {{-- Tarjetas de estadísticas --}}
-        <div class="col-md-3">
-            <div class="small-box bg-primary">
-                <div class="inner">
-                    <h3>{{ $departamentos->count() }}</h3>
-                    <p>Departamento</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-fw fa-calendar-alt"></i>
-                </div>
-                <a href="#" class="small-box-footer">
-                    Más info <i class="fas fa-arrow-circle-right"></i>
-                </a>
-            </div>
-        </div>
-
-        {{-- Puedes agregar más tarjetas aquí --}}
-    </div>
 
     {{-- Tabla de Departamentos --}}
     <div class="card card-outline card-success mt-4">

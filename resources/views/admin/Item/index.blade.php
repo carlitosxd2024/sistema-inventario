@@ -7,25 +7,7 @@
 
 @section('content')
 
-    <div class="row">
-        {{-- Tarjetas de estadísticas --}}
-        <div class="col-md-3">
-            <div class="small-box bg-primary">
-                <div class="inner">
-                    <h3>{{ $items->count() }}</h3>
-                    <p>Items</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-fw fa-calendar-alt"></i>
-                </div>
-                <a href="#" class="small-box-footer">
-                    Más info <i class="fas fa-arrow-circle-right"></i>
-                </a>
-            </div>
-        </div>
-
-        {{-- Puedes agregar más tarjetas aquí --}}
-    </div>
+  
 
     {{-- Tabla de Unidades de medida --}}
     <div class="card card-outline card-success mt-4">
@@ -45,32 +27,50 @@
                         <th class="text-center">Código</th>
                         <th class="text-center">Nombre</th>
                         <th class="text-center">Categoría</th>
+                        <th class="text-center">Modelo</th>
                         <th class="text-center">Marca</th>
+                        <th class="text-center">Serie</th>
                         <th class="text-center">Precio</th>
-                        <th class="text-center">Unidad de medida</th>
                         <th class="text-center">Cantidad</th>
+                        <th class="text-center">Unidad de medida</th>
+                        <th class="text-center">Bodega</th>
                         <th class="text-center">Estado</th>
-                        <th class="no-export">Acciones</th>
+                        <th class="text-center no-export">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($items as $item)
                         <tr>
-                            <td>{{ $item->codigo }}</td>
-                            <td>{{ $item->nombre }}</td>
-                            <td>{{ $item->categoria }}</td>
-                            <td>{{ $item->marca }}</td>
-                            <td>${{ number_format($item->precio, 2) }}</td>
-                            <td>{{ $usuario->unidad_medida->nombre ?? '' }}</td>
-                            <td>{{ $item->cantidad }}</td>
-                            <td>
+                            <td class="text-center">{{ $item->codigo }}</td>
+                            <td class="text-center">{{ $item->nombre }}</td>
+                            <td class="text-center">{{ $item->categoria }}</td>
+                            <td class="text-center">{{ $item->modelo }}</td>
+                            <td class="text-center">{{ $item->marca }}</td>
+                            <td class="text-center">{{ $item->serie }}</td>
+                            <td class="text-center">${{ number_format($item->precio, 2) }}</td>
+                            <td class="text-center">{{ $item->cantidad }}</td>
+                            <td class="text-center">
+                                {{ $item->unidad_medida
+                                    ? $item->unidad_medida->nombre . ' (' . $item->unidad_medida->abreviatura . ')'
+                                    : 'Sin unidad de medida' }}
+                            </td>
+                            <td class="text-center">{{ $item->bodegas->nombre ?? 'Sin bodegas asignadas' }}</td>
+
+                            <td class="text-center">
                                 @if ($item->estado)
                                     <span class="badge badge-success">Activo</span>
                                 @else
-                                    <span class="badge badge-danger">Inactivo</span>
+                                    <span class="badge badge-secondary">Inactivo</span>
                                 @endif
                             </td>
-
+                            <td class="text-center">
+                                <div class="btn-group" role="group">
+                                    <a href="{{ route('admin.Item.edit', $item->id) }}" class="btn btn-success btn-sm"
+                                        title="Editar">
+                                        <i class="fas fa-pencil-alt"></i>
+                                    </a>
+                                </div>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -110,10 +110,10 @@
                 ordering: false,
                 language: {
                     emptyTable: "No hay información",
-                    info: "Mostrando _START_ a _END_ de _TOTAL_ unidades",
-                    infoEmpty: "Mostrando 0 a 0 de 0 unidades",
-                    infoFiltered: "(Filtrado de _MAX_ total unidades)",
-                    lengthMenu: "Mostrar _MENU_ unidades",
+                    info: "Mostrando _START_ a _END_ de _TOTAL_ items",
+                    infoEmpty: "Mostrando 0 a 0 de 0 items",
+                    infoFiltered: "(Filtrado de _MAX_ total items)",
+                    lengthMenu: "Mostrar _MENU_ items",
                     search: "Buscar:",
                     zeroRecords: "Sin resultados encontrados",
                     paginate: {
@@ -128,8 +128,8 @@
                         extend: 'excelHtml5',
                         text: '<i class="fas fa-file-excel"></i> Excel',
                         className: 'btn btn-success btn-sm',
-                        filename: 'ReporteUnidades_medida',
-                        title: 'Listado de Unidades de medidas',
+                        filename: 'ReporteItems',
+                        title: 'Listado de Items',
                         exportOptions: {
                             columns: ':not(.no-export)'
                         }
@@ -138,8 +138,8 @@
                         extend: 'pdfHtml5',
                         text: '<i class="fas fa-file-pdf"></i> PDF',
                         className: 'btn btn-danger btn-sm',
-                        filename: 'ReporteUnidades_medida',
-                        title: 'Listado de Unidades de medidas',
+                        filename: 'ReporteItems',
+                        title: 'Listado de Items',
 
                         exportOptions: {
                             columns: ':not(.no-export)'

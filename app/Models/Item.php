@@ -16,22 +16,28 @@ class Item extends Model
         'categoria',
         'modelo',
         'marca',
-        'proveedor',
+        'serie',
         'descripcion',
         'precio',
         'cantidad',
+        'devolucion',
+        'autorizaciones',
         'unidad_medida_id',
-        'estado'
+        'estado',
+        'bodegas_id',
+        'id_auditoria'
 
     ];
-    public function unidadMedida()
+    public function unidad_medida()
     {
         return $this->belongsTo(Unidad_medida::class, 'unidad_medida_id');
     }
-    public function bodega()
+    public function bodegas()
     {
-        return $this->belongsTo(Bodega::class, 'bodega_id');
+        return $this->belongsTo(Bodega::class, 'bodegas_id');
     }
-
-
+    public function SolicitudAutorizacion()
+    {
+        return $this->belongsTo(SolicitudAutorizacion::class);
+    }
 }

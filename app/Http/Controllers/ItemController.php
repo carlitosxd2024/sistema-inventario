@@ -6,6 +6,14 @@ use App\Models\Bodega;
 use App\Models\Item;
 use App\Models\Unidad_medida;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use App\Models\SolicitudAutorizacion;
+use App\Models\User;
+use App\Notifications\SolicitudAutorizacionNotification;
+use Spatie\Permission\Models\Role;
 
 class ItemController extends Controller
 {
@@ -16,6 +24,7 @@ class ItemController extends Controller
     {
         $items = Item::all();
         return view('admin.Item.index', compact('items'));
+
     }
 
     /**
@@ -23,10 +32,18 @@ class ItemController extends Controller
      */
     public function create()
     {
-        $unidades_medida = Unidad_medida::where('estado', 1)->get();
-        $bodegas = Bodega::where('estado', 1)->get();
-        $proximoId = Item::max('id') + 1;
-        return view('admin.Item.create', compact('unidades_medida', 'bodegas','proximoId'));
+        $unidad_medida = Unidad_medida::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        $bodegas = Bodega::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        // Generar el próximo código de forma segura
+        $proximoId = $this->generarProximoCodigo();
+
+        return view('admin.Item.create', compact('unidad_medida', 'bodegas', 'proximoId'));
     }
 
     /**
@@ -34,41 +51,87 @@ class ItemController extends Controller
      */
     public function store(Request $request)
     {
-        // Validación de los campos
-        $request->validate([
-            'codigo' => 'required|string|max:50|unique:items,codigo',
-            'nombre' => 'required|string|max:255',
-            'categoria' => 'required|string|max:255',
-            'modelo' => 'required|string|max:255',
-            'marca' => 'required|string|max:255',
-            'proveedor' => 'required|string|max:255',
-            'descripcion' => 'required|string',
-            'precio' => 'required|numeric|min:0',
-            'cantidad' => 'required|integer|min:0',
-            'unidad_medida_id' => 'nullable|exists:unidad_medida,id',
-            'bodega_id' => 'nullable|exists:bodegas,id',
-            'estado' => 'nullable|boolean',
+        // Validación mejorada con mensajes personalizados
+        $validated = $request->validate([
+            'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9\s\-\_áéíóúÁÉÍÓÚñÑ]+$/'],
+            'categoria' => ['required', 'string', 'max:255'],
+            'modelo' => ['required', 'string', 'max:255'],
+            'marca' => ['required', 'string', 'max:255'],
+            'serie' => ['required', 'string', 'max:50', 'unique:items,serie', 'regex:/^[a-zA-Z0-9\-]+$/'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
+            'precio' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
+            'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
+            'unidad_medida_id' => ['required', 'exists:unidad_medida,id'],
+            'bodegas_id' => ['required', 'exists:bodegas,id'],
+            'estado' => ['required', 'in:0,1'],
+            'devolucion' => ['nullable', 'boolean'],
+            'autorizaciones' => ['nullable', 'boolean'],
+        ], [
+            'nombre.required' => 'El nombre es obligatorio.',
+            'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
+            'serie.unique' => 'La serie ya está registrada en el sistema.',
+            'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
+            'precio.max' => 'El precio no puede exceder 9,999,999.99',
+            'cantidad.max' => 'La cantidad no puede exceder 999,999 unidades.',
         ]);
 
-        // Creación del registro
-        Item::create([
-            'codigo' => $request->codigo,
-            'nombre' => $request->nombre,
-            'categoria' => $request->categoria,
-            'modelo' => $request->modelo,
-            'marca' => $request->marca,
-            'proveedor' => $request->proveedor,
-            'descripcion' => $request->descripcion,
-            'precio' => $request->precio,
-            'cantidad' => $request->cantidad,
-            'unidad_medida_id' => $request->unidad_medida_id,
-            'bodega_id' => $request->bodega_id,
-            'estado' => $request->has('estado') ? 1 : 0,
-        ]);
+        try {
+            DB::beginTransaction();
 
-        return redirect()
-            ->route('admin.Item.index')
-            ->with('success', 'Item creado correctamente.');
+            // Generar código de forma segura
+            $proximoId = $this->generarProximoCodigo();
+
+            // Sanitizar datos
+            $data = [
+                'codigo' => $proximoId,
+                'nombre' => strip_tags(trim($validated['nombre'])),
+                'categoria' => strip_tags(trim($validated['categoria'])),
+                'modelo' => strip_tags(trim($validated['modelo'])),
+                'marca' => strip_tags(trim($validated['marca'])),
+                'serie' => strtoupper(strip_tags(trim($validated['serie']))),
+                'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
+                'precio' => round($validated['precio'], 2),
+                'cantidad' => (int) $validated['cantidad'],
+                'unidad_medida_id' => (int) $validated['unidad_medida_id'],
+                'bodegas_id' => (int) $validated['bodegas_id'],
+                'estado' => (int) $validated['estado'],
+                'devolucion' => isset($validated['devolucion']) && $validated['devolucion'] ? 1 : 0,
+                'autorizaciones' => isset($validated['autorizaciones']) && $validated['autorizaciones'] ? 1 : 0,
+                'id_auditoria' => Auth::id(),
+            ];
+
+            $item = Item::create($data);
+
+            DB::commit();
+
+            // Log de auditoría
+            Log::info('Item creado', [
+                'user_id' => Auth::id(),
+                'item_id' => $item->id,
+                'codigo' => $item->codigo,
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()
+                ->route('admin.Item.index')
+                ->with('mensaje', 'Item registrado correctamente')
+                ->with('icono', 'success');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Error al crear item', [
+                'user_id' => Auth::id(),
+                'error' => $e->getMessage(),
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('mensaje', 'Error al registrar el item. Por favor, intente nuevamente.')
+                ->with('icono', 'error');
+        }
     }
 
     /**
@@ -76,6 +139,7 @@ class ItemController extends Controller
      */
     public function show(Item $item)
     {
+        $item->load(['unidadMedida', 'bodega', 'auditoriaUsuario']);
         return view('admin.Item.show', compact('item'));
     }
 
@@ -84,8 +148,17 @@ class ItemController extends Controller
      */
     public function edit(Item $item)
     {
-        $unidades_medida = Unidad_medida::where('estado', 1)->get();
-        return view('admin.Item.edit', compact('item', 'unidades_medida', 'bodegas'));
+        $unidad_medida = Unidad_medida::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        $bodegas = Bodega::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+        $autorizado = SolicitudAutorizacion::where('item_id', $item->id)
+            ->where('estado', 'APROBADO')
+            ->exists();
+        return view('admin.Item.edit', compact('item', 'unidad_medida', 'bodegas', 'autorizado'));
     }
 
     /**
@@ -93,46 +166,105 @@ class ItemController extends Controller
      */
     public function update(Request $request, Item $item)
     {
-        // Validación de los campos
-        $request->validate([
-            'codigo' => 'required|string|max:50|unique:items,codigo,' . $item->id,
-            'nombre' => 'required|string|max:255',
-            'categoria' => 'required|string|max:255',
-            'modelo' => 'required|string|max:255',
-            'marca' => 'required|string|max:255',
-            'proveedor' => 'required|string|max:255',
-            'descripcion' => 'required|string',
-            'precio' => 'required|numeric|min:0',
-            'cantidad' => 'required|integer|min:0',
-            'unidad_medida_id' => 'nullable|exists:unidad_medida,id',
-            'bodega_id' => 'nullable|exists:bodegas,id',
-            'estado' => 'nullable|boolean',
+        // Validación mejorada
+        $validated = $request->validate([
+            'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9\s\-\_áéíóúÁÉÍÓÚñÑ]+$/'],
+            'categoria' => ['required', 'string', 'max:255'],
+            'modelo' => ['required', 'string', 'max:255'],
+            'marca' => ['required', 'string', 'max:255'],
+            'serie' => ['required', 'string', 'max:50', Rule::unique('items', 'serie')->ignore($item->id), 'regex:/^[a-zA-Z0-9\-]+$/'],
+            'descripcion' => ['nullable', 'string', 'max:1000'],
+            'precio' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
+            'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
+            'unidad_medida_id' => ['required', 'exists:unidad_medida,id'],
+            'bodegas_id' => ['required', 'exists:bodegas,id'],
+            'estado' => ['required', 'in:0,1'],
+            'devolucion' => ['nullable', 'boolean'],
+            'autorizaciones' => ['nullable', 'boolean'],
+        ], [
+            'nombre.required' => 'El nombre es obligatorio.',
+            'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
+            'serie.unique' => 'La serie ya está registrada en el sistema.',
+            'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
         ]);
 
-        // Actualización del registro
-        $item->update([
-            'codigo' => $request->codigo,
-            'nombre' => $request->nombre,
-            'categoria' => $request->categoria,
-            'modelo' => $request->modelo,
-            'marca' => $request->marca,
-            'proveedor' => $request->proveedor,
-            'descripcion' => $request->descripcion,
-            'precio' => $request->precio,
-            'cantidad' => $request->cantidad,
-            'unidad_medida_id' => $request->unidad_medida_id,
-            'bodega_id' => $request->bodega_id,
-            'estado' => $request->has('estado') ? 1 : 0,
-        ]);
+        try {
+            DB::beginTransaction();
 
-        return redirect()
-            ->route('items.index')
-            ->with('success', 'Item actualizado correctamente.');
+            // Sanitizar datos
+            $data = [
+                'nombre' => strip_tags(trim($validated['nombre'])),
+                'categoria' => strip_tags(trim($validated['categoria'])),
+                'modelo' => strip_tags(trim($validated['modelo'])),
+                'marca' => strip_tags(trim($validated['marca'])),
+                'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
+                'precio' => round($validated['precio'], 2),
+                'cantidad' => (int) $validated['cantidad'],
+                'estado' => (int) $validated['estado'],
+                'devolucion' => isset($validated['devolucion']) && $validated['devolucion'] ? 1 : 0,
+                'autorizaciones' => isset($validated['autorizaciones']) && $validated['autorizaciones'] ? 1 : 0,
+                'id_auditoria' => Auth::id(),
+            ];
+
+            $item->update($data);
+
+            DB::commit();
+
+            // Log de auditoría
+            Log::info('Item actualizado', [
+                'user_id' => Auth::id(),
+                'item_id' => $item->id,
+                'codigo' => $item->codigo,
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()
+                ->route('admin.Item.index')
+                ->with('mensaje', 'Item actualizado correctamente')
+                ->with('icono', 'success');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Error al actualizar item', [
+                'user_id' => Auth::id(),
+                'item_id' => $item->id,
+                'error' => $e->getMessage(),
+                'ip' => $request->ip(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('mensaje', 'Error al actualizar el item. Por favor, intente nuevamente.')
+                ->with('icono', 'error');
+        }
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
+    public function solicitarAutorizacion(Request $request, Item $item)
+    {
+        $request->validate([
+            'observacion' => 'required|string|min:5',
+        ]);
+
+        $solicitud = SolicitudAutorizacion::create([
+            'item_id' => $item->id,
+            'user_id' => Auth::id(),
+            'observacion' => $request->observacion,
+            'estado' => 'PENDIENTE', // 👈 AQUÍ MISMO
+        ]);
+
+        $gerentes = User::role('GERENCIA')->get(); // 👈 CORRECTO
+
+        foreach ($gerentes as $gerente) {
+            $gerente->notify(new SolicitudAutorizacionNotification($solicitud));
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Solicitud enviada correctamente'
+        ]);
+    }
     public function destroy(Item $item)
     {
 
@@ -143,16 +275,58 @@ class ItemController extends Controller
      */
     public function cambiarEstado($id)
     {
-        $item = Item::findOrFail($id);
-        $item->estado = !$item->estado;
-        $item->save();
+        try {
+            $item = Item::findOrFail($id);
+            $estadoAnterior = $item->estado;
+            $item->estado = !$item->estado;
+            $item->id_auditoria = Auth::id();
+            $item->save();
 
-        $mensaje = $item->estado
-            ? 'Item activado correctamente.'
-            : 'Item desactivado correctamente.';
+            $mensaje = $item->estado
+                ? 'Item activado correctamente.'
+                : 'Item desactivado correctamente.';
 
-        return redirect()
-            ->route('items.index')
-            ->with('success', $mensaje);
+            Log::info('Estado de item cambiado', [
+                'user_id' => Auth::id(),
+                'item_id' => $item->id,
+                'estado_anterior' => $estadoAnterior,
+                'estado_nuevo' => $item->estado,
+            ]);
+
+            return redirect()
+                ->route('admin.Item.index')
+                ->with('mensaje', $mensaje)
+                ->with('icono', 'success');
+
+        } catch (\Exception $e) {
+            Log::error('Error al cambiar estado de item', [
+                'user_id' => Auth::id(),
+                'item_id' => $id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->with('mensaje', 'Error al cambiar el estado del item.')
+                ->with('icono', 'error');
+        }
+    }
+
+    /**
+     * Genera el próximo código de forma segura con bloqueo de tabla
+     */
+    private function generarProximoCodigo(): string
+    {
+        // Lock para evitar race conditions
+        $ultimoCodigo = DB::table('items')
+            ->lockForUpdate()
+            ->max('codigo');
+
+        if ($ultimoCodigo) {
+            $numeroSiguiente = intval($ultimoCodigo) + 1;
+            return str_pad($numeroSiguiente, 4, '0', STR_PAD_LEFT);
+        }
+
+        return '0001';
     }
 }

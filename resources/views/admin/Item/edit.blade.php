@@ -1,171 +1,492 @@
+{{-- resources/views/admin/item/edit.blade.php --}}
 @extends('adminlte::page')
 
 @section('title', 'Editar Item')
 
 @section('content_header')
-    <h1>Editar Item</h1>
+    <h1><i class="fas fa-edit"></i> <b>Editar Item</b></h1>
+    <hr>
 @stop
 
 @section('content')
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Formulario de Edición</h3>
+    @if (session('mensaje'))
+        <div class="alert alert-{{ session('icono') }} alert-dismissible fade show" role="alert">
+            <strong>{{ session('mensaje') }}</strong>
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
         </div>
-        <form action="{{ route('items.update', $item->id) }}" method="POST">
+    @endif
+
+    <div class="card card-outline card-success">
+        <div class="card-header bg-success text-white">
+            <h4 class="card-title mb-0">
+                Formulario de Edición de Items
+            </h4>
+        </div>
+
+        <form action="{{ route('admin.Item.update', $item->id) }}" method="POST" id="formItemEdit">
             @csrf
             @method('PUT')
+
             <div class="card-body">
-                @if ($errors->any())
-                    <div class="alert alert-danger">
-                        <ul class="mb-0">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
 
+                {{-- Datos generales --}}
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="codigo">Código <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('codigo') is-invalid @enderror" id="codigo"
-                                name="codigo" value="{{ old('codigo', $item->codigo) }}" required>
-                            @error('codigo')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
+                            <label>Código <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-hashtag"></i></span>
+                                </div>
+                                <input type="text" name="codigo" class="form-control" value="{{ $item->codigo }}"
+                                    readonly>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="nombre">Nombre <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('nombre') is-invalid @enderror" id="nombre"
-                                name="nombre" value="{{ old('nombre', $item->nombre) }}" required>
+                            <label>Nombre <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-tag"></i></span>
+                                </div>
+                                <input type="text" name="nombre"
+                                    class="form-control @error('nombre') is-invalid @enderror"
+                                    value="{{ old('nombre', $item->nombre) }}" required maxlength="255">
+
+                            </div>
                             @error('nombre')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
-                </div>
 
-                <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="categoria">Categoría <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('categoria') is-invalid @enderror"
-                                id="categoria" name="categoria" value="{{ old('categoria', $item->categoria) }}" required>
+                            <label>Categoría <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-folder"></i></span>
+                                </div>
+                                <input type="text" name="categoria"
+                                    class="form-control @error('categoria') is-invalid @enderror"
+                                    value="{{ old('categoria', $item->categoria) }}" required maxlength="255">
+                            </div>
                             @error('categoria')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="modelo">Modelo <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('modelo') is-invalid @enderror" id="modelo"
-                                name="modelo" value="{{ old('modelo', $item->modelo) }}" required>
-                            @error('modelo')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
                 </div>
 
+                {{-- Marca, Modelo y Serie --}}
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="marca">Marca <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('marca') is-invalid @enderror" id="marca"
-                                name="marca" value="{{ old('marca', $item->marca) }}" required>
+                            <label>Marca <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-copyright"></i></span>
+                                </div>
+                                <input type="text" name="marca"
+                                    class="form-control @error('marca') is-invalid @enderror"
+                                    value="{{ old('marca', $item->marca) }}" required maxlength="255">
+                            </div>
                             @error('marca')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-4">
                         <div class="form-group">
-                            <label for="proveedor">Proveedor <span class="text-danger">*</span></label>
-                            <input type="text" class="form-control @error('proveedor') is-invalid @enderror"
-                                id="proveedor" name="proveedor" value="{{ old('proveedor', $item->proveedor) }}" required>
-                            @error('proveedor')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                            <label>Serie <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                                </div>
+                                <input type="text" name="serie"
+                                    class="form-control @error('serie') is-invalid @enderror"
+                                    value="{{ old('serie', $item->serie) }}" required maxlength="50">
+                            </div>
+                            @error('serie')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Modelo <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-cube"></i></span>
+                                </div>
+                                <input type="text" name="modelo"
+                                    class="form-control @error('modelo') is-invalid @enderror"
+                                    value="{{ old('modelo', $item->modelo) }}" required maxlength="255">
+                            </div>
+                            @error('modelo')
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
                 </div>
 
+                {{-- Cantidad, Unidad de medida y Precio --}}
                 <div class="row">
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label for="precio">Precio <span class="text-danger">*</span></label>
-                            <input type="number" step="0.01" class="form-control @error('precio') is-invalid @enderror"
-                                id="precio" name="precio" value="{{ old('precio', $item->precio) }}" required>
-                            @error('precio')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
-
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label for="cantidad">Cantidad <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control @error('cantidad') is-invalid @enderror"
-                                id="cantidad" name="cantidad" value="{{ old('cantidad', $item->cantidad) }}" required>
+                            <label>Cantidad <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-boxes"></i></span>
+                                </div>
+                                <input type="number" name="cantidad"
+                                    class="form-control @error('cantidad') is-invalid @enderror"
+                                    value="{{ old('cantidad', $item->cantidad) }}" min="0" max="999999"
+                                    required>
+                            </div>
                             @error('cantidad')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label for="unidad_medida_id">Unidad de Medida</label>
-                            <select class="form-control @error('unidad_medida_id') is-invalid @enderror"
-                                id="unidad_medida_id" name="unidad_medida_id">
-                                <option value="">Seleccione...</option>
-                                @foreach ($unidades_medida as $unidad)
-                                    <option value="{{ $unidad->id }}"
-                                        {{ old('unidad_medida_id', $item->unidad_medida_id) == $unidad->id ? 'selected' : '' }}>
-                                        {{ $unidad->nombre }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <label>Unidad de medida <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <select name="unidad_medida_id"
+                                    class="form-control @error('unidad_medida_id') is-invalid @enderror" required>
+                                    <option value="">-- Seleccione la unidad de medida --</option>
+                                    @foreach ($unidad_medida as $unidad)
+                                        <option value="{{ $unidad->id }}"
+                                            {{ old('unidad_medida_id', $item->unidad_medida_id) == $unidad->id ? 'selected' : '' }}>
+                                            {{ $unidad->nombre }} ({{ $unidad->abreviatura }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
                             @error('unidad_medida_id')
-                                <span class="invalid-feedback">{{ $message }}</span>
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    {{-- Precio --}}
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Precio <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
+                                </div>
+                                <input type="number" step="0.01" name="precio"
+                                    class="form-control @error('precio') is-invalid @enderror"
+                                    value="{{ old('precio', $item->precio) }}" min="0" max="9999999.99" required>
+                            </div>
+                            @error('precio')
+                                <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label for="descripcion">Descripción <span class="text-danger">*</span></label>
-                    <textarea class="form-control @error('descripcion') is-invalid @enderror" id="descripcion" name="descripcion"
-                        rows="3" required>{{ old('descripcion', $item->descripcion) }}</textarea>
-                    @error('descripcion')
-                        <span class="invalid-feedback">{{ $message }}</span>
-                    @enderror
+                {{-- Estado, Bodega y Devolución --}}
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Estado <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-toggle-on"></i></span>
+                                </div>
+                                <select name="estado" class="form-control @error('estado') is-invalid @enderror"
+                                    required>
+                                    <option value="">-- Seleccione el estado --</option>
+                                    <option value="1" {{ old('estado', $item->estado) == 1 ? 'selected' : '' }}>
+                                        Activo</option>
+                                    <option value="0" {{ old('estado', $item->estado) == 0 ? 'selected' : '' }}>
+                                        Inactivo</option>
+                                </select>
+                            </div>
+                            @error('estado')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    {{-- Bodega --}}
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Bodega <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-warehouse"></i></span>
+                                </div>
+                                <input class="form-control"
+                                    value="{{ $bodegas->where('id', $item->bodegas_id)->first()->nombre ?? 'N/A' }}"
+                                    readonly>
+                                <input type="hidden" name="bodegas_id" value="{{ $item->bodegas_id }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Devolución --}}
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label>Devolución</label>
+                            <div class="input-group d-flex justify-content-between">
+
+                                {{-- Checkbox Devolución --}}
+                                <div class="custom-control custom-checkbox ml-3 mt-2">
+                                    <input type="checkbox" class="custom-control-input" id="devolucion"
+                                        name="devolucion" value="1"
+                                        {{ old('devolucion', $item->devolucion) ? 'checked' : '' }}>
+                                    <label class="custom-control-label" for="devolucion">
+                                        <i class="fas fa-undo-alt text-success"></i>
+                                        Devolución
+                                    </label>
+                                </div>
+
+                                {{-- Checkbox Autorización --}}
+                                <div class="custom-control custom-checkbox ml-3 mt-2">
+                                    <input type="checkbox" class="custom-control-input" id="autorizaciones"
+                                        name="autorizaciones" value="1"
+                                        {{ old('autorizacion', $item->autorizaciones ?? false) ? 'checked' : '' }}>
+                                    <label class="custom-control-label" for="autorizaciones">
+                                        <i class="fas fa-user-shield text-primary"></i>
+                                        Autorización
+                                    </label>
+                                </div>
+
+                            </div>
+
+                            @error('devolucion')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
                 </div>
 
-                <div class="form-group">
-                    <div class="custom-control custom-switch">
-                        <input type="checkbox" class="custom-control-input" id="estado" name="estado"
-                            value="1" {{ old('estado', $item->estado) ? 'checked' : '' }}>
-                        <label class="custom-control-label" for="estado">Estado (Activo/Inactivo)</label>
+                {{-- Descripción --}}
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="form-group">
+                            <label>Descripción</label>
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text"><i class="fas fa-align-left"></i></span>
+                                </div>
+                                <textarea name="descripcion" class="form-control @error('descripcion') is-invalid @enderror" rows="3"
+                                    maxlength="1000">{{ old('descripcion', $item->descripcion) }}</textarea>
+                            </div>
+                            @error('descripcion')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
                     </div>
+                    {{-- Botón pedir autorización --}}
+
+                    <div class="col-md-3 d-flex align-items-start">
+                        <button type="button" id="btnPedirAutorizacion" class="btn btn-primary mt-4 w-100"
+                            data-toggle="modal" data-target="#modalAutorizacion">
+                            <i class="fas fa-user-shield"></i> Pedir autorización
+                        </button>
+                    </div>
+
                 </div>
+
             </div>
 
             <div class="card-footer">
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-save"></i> Actualizar
-                </button>
-                <a href="{{ route('items.index') }}" class="btn btn-secondary">
-                    <i class="fas fa-times"></i> Cancelar
+                <a href="{{ route('admin.Item.index') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Volver
                 </a>
+                @if ($autorizado)
+                    <button class="btn btn-primary">Actualizar</button>
+                @else
+                    <div class="alert alert-warning">
+                        Este item requiere autorización de Gerencia.
+                    </div>
+                @endif
+
             </div>
         </form>
     </div>
+    {{-- Modal Pedir Autorización --}}
+    <div class="modal fade" id="modalAutorizacion" tabindex="-1" role="dialog"
+        aria-labelledby="modalAutorizacionLabel" aria-hidden="true">
+        <div class="modal-dialog modal-md modal-dialog-centered" role="document">
+            <div class="modal-content">
+
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="modalAutorizacionLabel">
+                        <i class="fas fa-user-shield"></i> Solicitud de autorización
+                    </h5>
+                    <button type="button" class="close text-white" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+
+                <form id="formAutorizacion">
+                    <div class="modal-body">
+
+                        <div class="form-group">
+                            <label>Observación <span class="text-danger">*</span></label>
+                            <textarea class="form-control" name="observacion" id="observacion" rows="4" style="resize: none;"
+                                placeholder="Ingrese el motivo de la solicitud..." required></textarea>
+                            <small class="text-muted">
+                                Este campo es obligatorio para solicitar autorización.
+                            </small>
+                        </div>
+
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane"></i> Enviar petición
+                        </button>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+
+@stop
+
+@section('css')
+    {{-- Select2 CSS --}}
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap4-theme@1.0.0/dist/css/select2-bootstrap4.min.css"
+        rel="stylesheet" />
+
+    <style>
+        .select2-results__options {
+            max-height: 200px !important;
+        }
+
+        .custom-control-label {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .is-invalid {
+            border-color: #dc3545 !important;
+        }
+    </style>
+@stop
+
+@section('js')
+    {{-- Select2 JS --}}
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Select2 para unidad de medida
+            $('select[name="unidad_medida_id"]').select2({
+                theme: 'bootstrap4',
+                placeholder: '-- Seleccione la unidad de medida --',
+                allowClear: true,
+                width: '100%',
+                language: {
+                    noResults: function() {
+                        return "No se encontraron resultados";
+                    },
+                    searching: function() {
+                        return "Buscando...";
+                    }
+                }
+            });
+
+            // Validación del formulario
+            $('#formItemEdit').on('submit', function(e) {
+                let valid = true;
+                const requiredFields = $(this).find('[required]');
+
+                requiredFields.each(function() {
+                    if (!$(this).val()) {
+                        $(this).addClass('is-invalid');
+                        valid = false;
+                    } else {
+                        $(this).removeClass('is-invalid');
+                    }
+                });
+
+                if (!valid) {
+                    e.preventDefault();
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Campos incompletos',
+                        text: 'Por favor, complete todos los campos obligatorios.',
+                    });
+                }
+            });
+
+            // Remover clase is-invalid al escribir
+            $('input, select, textarea').on('input change', function() {
+                $(this).removeClass('is-invalid');
+            });
+
+            // Confirmar si checkbox de devolución está marcado
+            $('#devolucion').on('change', function() {
+                if ($(this).is(':checked')) {
+                    Swal.fire({
+                        icon: 'info',
+                        title: 'Item marcado como devolución',
+                        text: 'Este item será actualizado como una devolución.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+                }
+            });
+            // Bloquear todos los inputs por defecto
+            $('#formItemEdit')
+                .find('input, select, textarea, button[type="submit"]')
+                .prop('disabled', true);
+
+            // Habilitar SOLO el botón de pedir autorización
+            $('#btnPedirAutorizacion').prop('disabled', false);
+
+            // Validación solicitud de autorización
+            $('#formAutorizacion').on('submit', function(e) {
+                e.preventDefault();
+
+                let observacion = $('#observacion').val().trim();
+
+                if (!observacion) {
+                    Swal.fire('Error', 'La observación es obligatoria', 'warning');
+                    return;
+                }
+
+                $.ajax({
+                    url: "{{ route('admin.Item.solicitar.autorizacion', $item->id) }}",
+                    method: 'POST',
+                    data: {
+                        _token: "{{ csrf_token() }}",
+                        observacion: observacion
+                    },
+                    success: function(response) {
+                        Swal.fire('Éxito', response.message, 'success');
+                        $('#modalAutorizacion').modal('hide');
+                        $('#observacion').val('');
+                    },
+                    error: function() {
+                        Swal.fire('Error', 'No se pudo enviar la solicitud', 'error');
+                    }
+                });
+            });
+
+
+        });
+    </script>
 @stop

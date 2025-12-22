@@ -17,13 +17,14 @@ return new class extends Migration {
             $table->string('categoria');
             $table->string('modelo');
             $table->string('marca');
-            $table->string('proveedor');
+            $table->string('serie')->unique();
             $table->string('descripcion');
             $table->float('precio');
             $table->integer('cantidad');
             $table->foreignId('unidad_medida_id')->nullable()->constrained('unidad_medida')->onDelete('set null');
             $table->boolean('estado');
             $table->foreignId('bodegas_id')->nullable()->constrained('bodegas')->onDelete('set null');
+            $table->foreignId('id_auditoria')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
         });
     }

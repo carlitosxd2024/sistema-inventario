@@ -7,22 +7,7 @@
 
 @section('content')
 
-    <div class="row">
-        {{-- Tarjetas de estadísticas --}}
-        <div class="col-md-3">
-            <div class="small-box bg-primary">
-                <div class="inner">
-                    <h3>{{ $unidad_medida->count() }}</h3>
-                    <p>Unidades de medidas</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-fw fa-calendar-alt"></i>
-                </div>
-                <a href="#" class="small-box-footer">
-                    Más info <i class="fas fa-arrow-circle-right"></i>
-                </a>
-            </div>
-        </div>
+   
 
         {{-- Puedes agregar más tarjetas aquí --}}
     </div>

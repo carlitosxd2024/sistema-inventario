@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\DepartamentoController;
+use App\Http\Controllers\Solicitud;
+use App\Http\Controllers\SolicitudAutorizacionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -75,8 +77,16 @@ Route::middleware(['auth', 'can:Ver items'])->group(function () {
     Route::get('/admin/Item', [App\Http\Controllers\ItemController::class, 'index'])->name('admin.Item.index');
     Route::get('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'create'])->name('admin.Item.create');
     Route::post('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'store'])->name('admin.Item.store');
-    Route::get('/admin/Item/{Item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
-    Route::put('/admin/Item/{Item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
+    Route::get('/admin/Item/{item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
+    Route::put('/admin/Item/{item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
+    // routes/web.php
+    Route::post(
+        'admin/item/{item}/solicitar-autorizacion',
+        [App\Http\Controllers\ItemController::class, 'solicitarAutorizacion']
+    )->name('admin.Item.solicitar.autorizacion');
+
+
+
 });
 //Ruta para Bodegas
 Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
@@ -98,4 +108,29 @@ Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::post('/admin/bodegas/ubicaciones_subCajones_store', [App\Http\Controllers\BodegaController::class, 'subCajones_store'])->name('admin.bodegas.ubicaciones_subCajones_store');
     Route::put('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'updateCajon'])->name('admin.percha_cajones.update');
     Route::delete('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'destroyCajon'])->name('admin.percha_cajones.destroy');
+});
+
+// ============================================
+// RUTAS DE NOTIFICACIONES Y APROBACIONES
+// ============================================
+Route::middleware('auth')->group(function () {
+
+    // Marcar todas las notificaciones como leídas
+    Route::get('/notifications/read', function () {
+        auth()->user()->unreadNotifications->markAsRead();
+        return back()->with('mensaje', 'Notificaciones marcadas como leídas')->with('icono', 'success');
+    })->name('notifications.read');
+
+    // Marcar una notificación específica como leída
+    Route::post('/notifications/{id}/read', function ($id) {
+        $notification = auth()->user()->notifications()->findOrFail($id);
+        $notification->markAsRead();
+        return response()->json(['success' => true]);
+    })->name('notifications.mark-read');
+
+    // ⭐ APROBAR SOLICITUD (SOLO GERENCIA) ⭐
+    Route::post(
+        '/admin/solicitud-autorizacion/{id}/aprobar',
+        [SolicitudAutorizacionController::class, 'aprobar']
+    )->middleware('auth')->name('admin.solicitud.aprobar.test');
 });
