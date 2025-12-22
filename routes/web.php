@@ -110,27 +110,17 @@ Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::delete('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'destroyCajon'])->name('admin.percha_cajones.destroy');
 });
 
-// ============================================
-// RUTAS DE NOTIFICACIONES Y APROBACIONES
-// ============================================
-Route::middleware('auth')->group(function () {
+//Ruta para notificaciones
+Route::get('/notifications/read', function () {
+    auth()->user()->unreadNotifications->markAsRead();
+    return back();
+})->name('notifications.read');
 
-    // Marcar todas las notificaciones como leídas
-    Route::get('/notifications/read', function () {
-        auth()->user()->unreadNotifications->markAsRead();
-        return back()->with('mensaje', 'Notificaciones marcadas como leídas')->with('icono', 'success');
-    })->name('notifications.read');
 
-    // Marcar una notificación específica como leída
-    Route::post('/notifications/{id}/read', function ($id) {
-        $notification = auth()->user()->notifications()->findOrFail($id);
-        $notification->markAsRead();
-        return response()->json(['success' => true]);
-    })->name('notifications.mark-read');
 
-    // ⭐ APROBAR SOLICITUD (SOLO GERENCIA) ⭐
-    Route::post(
-        '/admin/solicitud-autorizacion/{id}/aprobar',
-        [SolicitudAutorizacionController::class, 'aprobar']
-    )->middleware('auth')->name('admin.solicitud.aprobar.test');
-});
+// En routes/web.php
+Route::post('/admin/solicitud-autorizacion/{id}/aprobar', [App\Http\Controllers\SolicitudAutorizacionController::class, 'aprobar'])
+    ->name('admin.solicitud.aprobar')
+    ->middleware(['auth', 'role:GERENCIA']);
+
+
