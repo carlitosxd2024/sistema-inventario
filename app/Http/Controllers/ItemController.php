@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bodega;
 use App\Models\Item;
+use App\Models\Inventario; // AÑADIR ESTA LÍNEA
 use App\Models\Categoria;
 use App\Models\Marca;
 use App\Models\Unidad_medida;
@@ -119,6 +120,15 @@ class ItemController extends Controller
             ];
 
             $item = Item::create($data);
+
+            // ========== GUARDAR EN INVENTARIOS AUTOMÁTICAMENTE ==========
+            Inventario::create([
+                'bodega_id' => $validated['bodegas_id'],
+                'item_id' => $item->id,
+                'id_auditoria' => Auth::id(),
+                'estado' => (int) $validated['estado']
+            ]);
+            // ==========================================================
 
             DB::commit();
 
@@ -246,6 +256,26 @@ class ItemController extends Controller
 
             $item->update($data);
 
+            // ========== ACTUALIZAR EN INVENTARIOS ==========
+            $inventario = Inventario::where('item_id', $item->id)->first();
+            
+            if ($inventario) {
+                // Si existe, actualizar
+                $inventario->update([
+                    'estado' => (int) $validated['estado'],
+                    'id_auditoria' => Auth::id()
+                ]);
+            } else {
+                // Si no existe, crear uno nuevo
+                Inventario::create([
+                    'bodega_id' => $item->bodegas_id,
+                    'item_id' => $item->id,
+                    'id_auditoria' => Auth::id(),
+                    'estado' => (int) $validated['estado']
+                ]);
+            }
+            // ===============================================
+
             SolicitudAutorizacion::where('item_id', $item->id)
                 ->where('estado', 'APROBADO')
                 ->delete();
@@ -321,7 +351,35 @@ class ItemController extends Controller
 
     public function destroy(Item $item)
     {
+        try {
+            DB::beginTransaction();
 
+            // ========== ELIMINAR DE INVENTARIOS ==========
+            Inventario::where('item_id', $item->id)->delete();
+            // =============================================
+
+            $item->delete();
+
+            DB::commit();
+
+            return redirect()
+                ->route('admin.Item.index')
+                ->with('mensaje', 'Item eliminado correctamente')
+                ->with('icono', 'success');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Error al eliminar item', [
+                'item_id' => $item->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return redirect()
+                ->back()
+                ->with('mensaje', 'Error al eliminar el item.')
+                ->with('icono', 'error');
+        }
     }
 
     /**
@@ -330,11 +388,20 @@ class ItemController extends Controller
     public function cambiarEstado($id)
     {
         try {
+            DB::beginTransaction();
+
             $item = Item::findOrFail($id);
             $estadoAnterior = $item->estado;
             $item->estado = !$item->estado;
             $item->id_auditoria = Auth::id();
             $item->save();
+
+            // ========== ACTUALIZAR ESTADO EN INVENTARIOS ==========
+            Inventario::where('item_id', $item->id)->update([
+                'estado' => $item->estado,
+                'id_auditoria' => Auth::id()
+            ]);
+            // =====================================================
 
             $mensaje = $item->estado
                 ? 'Item activado correctamente.'
@@ -347,12 +414,16 @@ class ItemController extends Controller
                 'estado_nuevo' => $item->estado,
             ]);
 
+            DB::commit();
+
             return redirect()
                 ->route('admin.Item.index')
                 ->with('mensaje', $mensaje)
                 ->with('icono', 'success');
 
         } catch (\Exception $e) {
+            DB::rollBack();
+
             Log::error('Error al cambiar estado de item', [
                 'user_id' => Auth::id(),
                 'item_id' => $id,
