@@ -50,6 +50,27 @@
 
                     <div class="col-md-4">
                         <div class="form-group">
+                            <label>Categoría <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <select name="categoria_id" class="form-control @error('categoria_id') is-invalid @enderror"
+                                    required>
+                                    <option value="">-- Seleccione la categoría --</option>
+                                    @foreach ($categorias as $categoria)
+                                        <option value="{{ $categoria->id }}"
+                                            {{ old('categoria_id') == $categoria->id ? 'selected' : '' }}>
+                                            {{ $categoria->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @error('categoria_id')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
                             <label>Nombre <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <div class="input-group-prepend">
@@ -64,23 +85,6 @@
                             @enderror
                         </div>
                     </div>
-
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label>Categoría <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-folder"></i></span>
-                                </div>
-                                <input type="text" name="categoria"
-                                    class="form-control @error('categoria') is-invalid @enderror" placeholder="Categoría"
-                                    value="{{ old('categoria') }}" required maxlength="255">
-                            </div>
-                            @error('categoria')
-                                <span class="text-danger small">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
                 </div>
 
                 {{-- Marca, Modelo y Serie --}}
@@ -89,14 +93,18 @@
                         <div class="form-group">
                             <label>Marca <span class="text-danger">*</span></label>
                             <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-copyright"></i></span>
-                                </div>
-                                <input type="text" name="marca"
-                                    class="form-control @error('marca') is-invalid @enderror"
-                                    placeholder="Marca del producto" value="{{ old('marca') }}" required maxlength="255">
+                                <select name="marca_id" class="form-control @error('marca_id') is-invalid @enderror"
+                                    required>
+                                    <option value="">-- Seleccione la marca --</option>
+                                    @foreach ($marcas as $marca)
+                                        <option value="{{ $marca->id }}"
+                                            {{ old('marca_id') == $marca->id ? 'selected' : '' }}>
+                                            {{ $marca->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
-                            @error('marca')
+                            @error('marca_id')
                                 <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
@@ -254,7 +262,8 @@
                                 {{-- Autorización --}}
                                 <div class="custom-control custom-checkbox">
                                     <input type="checkbox" class="custom-control-input" id="autorizaciones"
-                                        name="autorizaciones" value="1" {{ old('autorizaciones') ? 'checked' : '' }}>
+                                        name="autorizaciones" value="1"
+                                        {{ old('autorizaciones') ? 'checked' : '' }}>
                                     <label class="custom-control-label" for="autorizaciones">
                                         <i class="fas fa-user-shield text-success"></i>
                                         Autorización
@@ -328,6 +337,38 @@
 
     <script>
         $(document).ready(function() {
+            // Select2 para categoría
+            $('select[name="categoria_id"]').select2({
+                theme: 'bootstrap4',
+                placeholder: '-- Seleccione la categoría --',
+                allowClear: true,
+                width: '100%',
+                language: {
+                    noResults: function() {
+                        return "No se encontraron resultados";
+                    },
+                    searching: function() {
+                        return "Buscando...";
+                    }
+                }
+            });
+
+            // Select2 para marca
+            $('select[name="marca_id"]').select2({
+                theme: 'bootstrap4',
+                placeholder: '-- Seleccione la marca --',
+                allowClear: true,
+                width: '100%',
+                language: {
+                    noResults: function() {
+                        return "No se encontraron resultados";
+                    },
+                    searching: function() {
+                        return "Buscando...";
+                    }
+                }
+            });
+
             // Select2 para unidad de medida
             $('select[name="unidad_medida_id"]').select2({
                 theme: 'bootstrap4',

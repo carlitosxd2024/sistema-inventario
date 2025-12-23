@@ -344,6 +344,18 @@ return [
             'can' => 'Ver unidades de medida',
         ],
         [
+            'text' => 'Categorias',
+            'url' => 'admin/categorias',
+            'icon' => 'fas fa-tags',
+            'can' => 'Ver categorias',
+        ],
+        [
+            'text' => 'Marcas',
+            'url' => 'admin/marcas',
+            'icon' => 'fas fa-trademark',
+            'can' => 'Ver marcas',
+        ],
+        [
             'text' => 'Bodegas',
             'url' => 'admin/bodegas',
             'icon' => 'fas fa-warehouse',
@@ -375,7 +387,7 @@ return [
             'text' => 'Consulta de Solicitudes',
             'url' => 'admin/solicitudes/index',
             'icon' => 'fas fa-search',
-            'can'  => 'Ver solicitudes',
+            'can' => 'Ver solicitudes',
         ],
 
     ],

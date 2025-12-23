@@ -44,20 +44,10 @@
                     </span>
 
                     @forelse(auth()->user()->unreadNotifications->take(5) as $notification)
-                        <a href="#" class="dropdown-item abrir-solicitud"
-                            data-notification-id="{{ $notification->id }}"
-                            data-solicitud-id="{{ $notification->data['solicitud_id'] }}"
-                            data-observacion="{{ $notification->data['observacion'] ?? 'Sin observaciones' }}"
-                            data-mensaje="{{ $notification->data['mensaje'] ?? 'Nueva notificación' }}"
-                            data-solicitante="{{ $notification->data['solicitado_por'] ?? 'Usuario' }}"
-                            data-fecha="{{ $notification->created_at->diffForHumans() }}">
-
-                            <i class="fas fa-info-circle mr-2 text-primary"></i>
-                            {{ $notification->data['mensaje'] ?? 'Nueva notificación' }}
-
-                            <span class="float-right text-muted text-sm">
-                                {{ $notification->created_at->diffForHumans() }}
-                            </span>
+                        <a href="{{ route('admin.solicitudes.ver', $notification->data['solicitud_id']) }}"
+                            class="dropdown-item">
+                            <i class="fas fa-bell mr-2"></i>
+                            {{ $notification->data['mensaje'] }}
                         </a>
                         <div class="dropdown-divider"></div>
                     @empty

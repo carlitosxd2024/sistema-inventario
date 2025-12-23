@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Bodega;
 use App\Models\Item;
+use App\Models\Categoria;
+use App\Models\Marca;
 use App\Models\Unidad_medida;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,10 +42,19 @@ class ItemController extends Controller
             ->orderBy('nombre')
             ->get();
 
+        // Obtener categorías y marcas únicas de items existentes
+        $categorias = Categoria::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        $marcas = Marca::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
         // Generar el próximo código de forma segura
         $proximoId = $this->generarProximoCodigo();
 
-        return view('admin.Item.create', compact('unidad_medida', 'bodegas', 'proximoId'));
+        return view('admin.Item.create', compact('unidad_medida', 'bodegas', 'proximoId', 'categorias', 'marcas'));
     }
 
     /**
@@ -54,10 +65,16 @@ class ItemController extends Controller
         // Validación mejorada con mensajes personalizados
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9\s\-\_áéíóúÁÉÍÓÚñÑ]+$/'],
-            'categoria' => ['required', 'string', 'max:255'],
+            'categoria_id' => ['required', 'exists:categorias,id'],
             'modelo' => ['required', 'string', 'max:255'],
-            'marca' => ['required', 'string', 'max:255'],
-            'serie' => ['required', 'string', 'max:50', 'unique:items,serie', 'regex:/^[a-zA-Z0-9\-]+$/'],
+            'marca_id' => ['required', 'exists:marcas,id'],
+            'serie' => [
+                'required',
+                'string',
+                'max:50',
+                'regex:/^[a-zA-Z0-9\-]+$/',
+                Rule::unique('items', 'serie')
+            ],
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'precio' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
@@ -69,7 +86,8 @@ class ItemController extends Controller
         ], [
             'nombre.required' => 'El nombre es obligatorio.',
             'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
-            'serie.unique' => 'La serie ya está registrada en el sistema.',
+            'serie.required' => 'La serie es obligatoria.',
+            'serie.unique' => 'Esta serie ya está registrada en el sistema. Por favor, ingrese una serie diferente.',
             'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
             'precio.max' => 'El precio no puede exceder 9,999,999.99',
             'cantidad.max' => 'La cantidad no puede exceder 999,999 unidades.',
@@ -85,9 +103,9 @@ class ItemController extends Controller
             $data = [
                 'codigo' => $proximoId,
                 'nombre' => strip_tags(trim($validated['nombre'])),
-                'categoria' => strip_tags(trim($validated['categoria'])),
+                'categoria_id' => $validated['categoria_id'],
+                'marca_id' => $validated['marca_id'],
                 'modelo' => strip_tags(trim($validated['modelo'])),
-                'marca' => strip_tags(trim($validated['marca'])),
                 'serie' => strtoupper(strip_tags(trim($validated['serie']))),
                 'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
                 'precio' => round($validated['precio'], 2),
@@ -148,6 +166,10 @@ class ItemController extends Controller
      */
     public function edit(Item $item)
     {
+        $pendiente = SolicitudAutorizacion::where('item_id', $item->id)
+            ->where('estado', 'PENDIENTE')
+            ->exists();
+
         $unidad_medida = Unidad_medida::where('estado', 1)
             ->orderBy('nombre')
             ->get();
@@ -155,10 +177,21 @@ class ItemController extends Controller
         $bodegas = Bodega::where('estado', 1)
             ->orderBy('nombre')
             ->get();
+
+        // Obtener categorías y marcas únicas de items existentes
+        $categorias = Categoria::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        $marcas = Marca::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
         $autorizado = SolicitudAutorizacion::where('item_id', $item->id)
             ->where('estado', 'APROBADO')
             ->exists();
-        return view('admin.Item.edit', compact('item', 'unidad_medida', 'bodegas', 'autorizado'));
+
+        return view('admin.Item.edit', compact('item', 'unidad_medida', 'bodegas', 'autorizado', 'categorias', 'marcas','pendiente'));
     }
 
     /**
@@ -169,22 +202,27 @@ class ItemController extends Controller
         // Validación mejorada
         $validated = $request->validate([
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9\s\-\_áéíóúÁÉÍÓÚñÑ]+$/'],
-            'categoria' => ['required', 'string', 'max:255'],
+            'categoria_id' => ['required', 'exists:categorias,id'],
             'modelo' => ['required', 'string', 'max:255'],
-            'marca' => ['required', 'string', 'max:255'],
-            'serie' => ['required', 'string', 'max:50', Rule::unique('items', 'serie')->ignore($item->id), 'regex:/^[a-zA-Z0-9\-]+$/'],
+            'marca_id' => ['required', 'exists:marcas,id'],
+            'serie' => [
+                'required',
+                'string',
+                'max:50',
+                'regex:/^[a-zA-Z0-9\-]+$/',
+                Rule::unique('items', 'serie')->ignore($item->id)
+            ],
             'descripcion' => ['nullable', 'string', 'max:1000'],
-            'precio' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
             'unidad_medida_id' => ['required', 'exists:unidad_medida,id'],
-            'bodegas_id' => ['required', 'exists:bodegas,id'],
             'estado' => ['required', 'in:0,1'],
             'devolucion' => ['nullable', 'boolean'],
             'autorizaciones' => ['nullable', 'boolean'],
         ], [
             'nombre.required' => 'El nombre es obligatorio.',
             'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
-            'serie.unique' => 'La serie ya está registrada en el sistema.',
+            'serie.required' => 'La serie es obligatoria.',
+            'serie.unique' => 'Esta serie ya está registrada en el sistema. Por favor, ingrese una serie diferente.',
             'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
         ]);
 
@@ -194,11 +232,11 @@ class ItemController extends Controller
             // Sanitizar datos
             $data = [
                 'nombre' => strip_tags(trim($validated['nombre'])),
-                'categoria' => strip_tags(trim($validated['categoria'])),
+                'categoria_id' => $validated['categoria_id'],
+                'marca_id' => $validated['marca_id'],
                 'modelo' => strip_tags(trim($validated['modelo'])),
-                'marca' => strip_tags(trim($validated['marca'])),
+                'serie' => strtoupper(strip_tags(trim($validated['serie']))),
                 'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
-                'precio' => round($validated['precio'], 2),
                 'cantidad' => (int) $validated['cantidad'],
                 'estado' => (int) $validated['estado'],
                 'devolucion' => isset($validated['devolucion']) && $validated['devolucion'] ? 1 : 0,
@@ -207,6 +245,10 @@ class ItemController extends Controller
             ];
 
             $item->update($data);
+
+            SolicitudAutorizacion::where('item_id', $item->id)
+                ->where('estado', 'APROBADO')
+                ->delete();
 
             DB::commit();
 
@@ -247,14 +289,25 @@ class ItemController extends Controller
             'observacion' => 'required|string|min:5',
         ]);
 
+        // BLOQUEO: si ya existe una solicitud pendiente para este item
+        $existePendiente = SolicitudAutorizacion::where('item_id', $item->id)
+            ->where('estado', 'PENDIENTE')
+            ->exists();
+
+        if ($existePendiente) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ya existe una solicitud de autorización pendiente para este item.'
+            ], 422);
+        }
         $solicitud = SolicitudAutorizacion::create([
             'item_id' => $item->id,
             'user_id' => Auth::id(),
             'observacion' => $request->observacion,
-            'estado' => 'PENDIENTE', // 👈 AQUÍ MISMO
+            'estado' => 'PENDIENTE',
         ]);
 
-        $gerentes = User::role('GERENCIA')->get(); // 👈 CORRECTO
+        $gerentes = User::role('SUPERVISOR')->get();
 
         foreach ($gerentes as $gerente) {
             $gerente->notify(new SolicitudAutorizacionNotification($solicitud));
@@ -265,6 +318,7 @@ class ItemController extends Controller
             'message' => 'Solicitud enviada correctamente'
         ]);
     }
+
     public function destroy(Item $item)
     {
 

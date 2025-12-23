@@ -10,126 +10,59 @@ use Illuminate\Support\Facades\DB;
 
 class SolicitudAutorizacionController extends Controller
 {
-    public function aprobar($id)
+    public function ver(SolicitudAutorizacion $solicitud)
     {
-        try {
-            // LOG 1: Ver qué ID llega
-            Log::info('=== INICIO APROBACIÓN ===', [
-                'id_recibido' => $id,
-                'tipo_id' => gettype($id),
-                'user_id' => Auth::id(),
-                'user_email' => Auth::user()->email ?? 'N/A'
-            ]);
 
-            // Buscar la solicitud
-            $solicitud = SolicitudAutorizacion::find($id);
 
-            // LOG 2: Ver si se encontró
-            Log::info('Búsqueda de solicitud', [
-                'encontrada' => $solicitud ? 'SI' : 'NO',
-                'todas_las_solicitudes' => SolicitudAutorizacion::pluck('id')->toArray()
-            ]);
+        return view('admin.solicitudes.modal', compact('solicitud'));
+    }
 
-            // Validar que existe
-            if (!$solicitud) {
-                Log::warning('Solicitud no encontrada', [
-                    'id_buscado' => $id,
-                    'ids_existentes' => SolicitudAutorizacion::pluck('id')->toArray()
-                ]);
+    public function aprobar(SolicitudAutorizacion $solicitud)
+    {
 
-                return response()->json([
-                    'success' => false,
-                    'error' => 'Solicitud no encontrada. ID: ' . $id
-                ], 404);
-            }
+        // Seguridad
+        if (!Auth::user()->hasRole('SUPERVISOR')) {
+            abort(403);
+        }
 
-            // LOG 3: Datos de la solicitud encontrada
-            Log::info('Solicitud encontrada', [
-                'solicitud_id' => $solicitud->id,
-                'estado_actual' => $solicitud->estado,
-                'item_id' => $solicitud->item_id,
-                'user_id' => $solicitud->user_id
-            ]);
+        $solicitud->refresh();
 
-            // Validar permisos
-            if (!Auth::user()->hasRole('GERENCIA')) {
-                Log::warning('Usuario sin permisos', [
-                    'user_id' => Auth::id(),
-                    'roles' => Auth::user()->roles->pluck('name')->toArray()
-                ]);
-
-                return response()->json([
-                    'success' => false,
-                    'error' => 'No tienes permisos para aprobar solicitudes'
-                ], 403);
-            }
-
-            // Validar estado
-            if ($solicitud->estado !== 'PENDIENTE') {
-                Log::warning('Solicitud ya procesada', [
-                    'solicitud_id' => $solicitud->id,
-                    'estado_actual' => $solicitud->estado
-                ]);
-
-                return response()->json([
-                    'success' => false,
-                    'error' => "Esta solicitud ya fue procesada. Estado: {$solicitud->estado}"
-                ], 400);
-            }
-
-            DB::beginTransaction();
-
-            // Actualizar solicitud
+        if ($solicitud->estado === 'APROBADO') {
+            return redirect()
+                ->back()
+                ->with('mensaje', 'Esta solicitud ya fue aprobada anteriormente')
+                ->with('icono', 'warning');
+        }
+        DB::transaction(function () use ($solicitud) {
             $solicitud->estado = 'APROBADO';
             $solicitud->aprobado_por = Auth::id();
             $solicitud->fecha_aprobacion = now();
             $solicitud->save();
 
-            // LOG 4: Confirmar actualización
-            Log::info('Solicitud actualizada', [
-                'solicitud_id' => $solicitud->id,
-                'nuevo_estado' => $solicitud->estado,
-                'aprobado_por' => $solicitud->aprobado_por
-            ]);
+            //  Cerrar TODAS las demás solicitudes pendientes del mismo item
+            SolicitudAutorizacion::where('item_id', $solicitud->item_id)
+                ->where('id', '!=', $solicitud->id)
+                ->where('estado', 'PENDIENTE')
+                ->update([
+                    'estado' => 'APROBADO',
+                    'aprobado_por' => Auth::id(),
+                    'fecha_aprobacion' => now(),
+                ]);
+            auth()->user()
+                ->unreadNotifications()
+                ->whereIn(
+                    'data->solicitud_id',
+                    SolicitudAutorizacion::where('item_id', $solicitud->item_id)
+                        ->pluck('id')
+                )
+                ->update(['read_at' => now()]);
+        });
 
-            // Marcar notificaciones como leídas
-            Auth::user()
-                ->unreadNotifications
-                ->where('data.solicitud_id', $solicitud->id)
-                ->each(function ($notification) {
-                    $notification->markAsRead();
-                });
-
-            DB::commit();
-
-            Log::info('=== APROBACIÓN EXITOSA ===', [
-                'solicitud_id' => $solicitud->id
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Solicitud aprobada correctamente',
-                'data' => [
-                    'solicitud_id' => $solicitud->id,
-                    'estado' => $solicitud->estado
-                ]
-            ]);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            Log::error('=== ERROR EN APROBACIÓN ===', [
-                'id' => $id ?? 'N/A',
-                'error' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-                'trace' => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'error' => 'Error del servidor: ' . $e->getMessage()
-            ], 500);
-        }
+        return redirect()
+            ->back()
+            ->with('mensaje', 'Solicitud aprobada correctamente')
+            ->with('icono', 'success');
     }
+
 }
+

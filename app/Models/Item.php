@@ -13,9 +13,9 @@ class Item extends Model
     protected $fillable = [
         'codigo',
         'nombre',
-        'categoria',
+        'categoria_id',
         'modelo',
-        'marca',
+        'marca_id',
         'serie',
         'descripcion',
         'precio',
@@ -26,22 +26,41 @@ class Item extends Model
         'estado',
         'bodegas_id',
         'id_auditoria'
-
     ];
-    public function unidad_medida()
+
+    // Relación con Unidad de Medida
+    public function unidadMedida()
     {
         return $this->belongsTo(Unidad_medida::class, 'unidad_medida_id');
     }
-    public function bodegas()
+
+    // Relación con Bodega
+    public function bodega()
     {
         return $this->belongsTo(Bodega::class, 'bodegas_id');
     }
-    public function SolicitudAutorizacion()
+
+    // Relación con Categoría
+    public function categoria()
     {
-        return $this->belongsTo(SolicitudAutorizacion::class);
+        return $this->belongsTo(Categoria::class, 'categoria_id');
     }
-    public function solicitudesCompra()
+
+    // Relación con Marca
+    public function marca()
     {
-        return $this->hasMany(SolicitudCompra::class);
+        return $this->belongsTo(Marca::class, 'marca_id');
+    }
+
+    // Relación con Solicitud de Autorización
+    public function solicitudAutorizacion()
+    {
+        return $this->hasOne(\App\Models\SolicitudAutorizacion::class);
+    }
+
+    // Relación con Usuario de Auditoría
+    public function auditoriaUsuario()
+    {
+        return $this->belongsTo(User::class, 'id_auditoria');
     }
 }

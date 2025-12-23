@@ -71,6 +71,23 @@ Route::middleware(['auth', 'can:Ver unidades de medida'])->group(function () {
     Route::get('/admin/unidad_medida/{unidad_medida}/edit', [App\Http\Controllers\UnidadMedidaController::class, 'edit'])->name('admin.unidad_medida.edit');
     Route::put('/admin/unidad_medida/{unidad_medida}', [App\Http\Controllers\UnidadMedidaController::class, 'update'])->name('admin.unidad_medida.update');
 });
+//Ruta para Categorias
+Route::middleware(['auth', 'can:Ver categorias'])->group(function () {
+    Route::get('/admin/categorias', [App\Http\Controllers\CategoriaController::class, 'index'])->name('admin.categorias.index');
+    Route::get('/admin/categorias/create', [App\Http\Controllers\CategoriaController::class, 'create'])->name('admin.categorias.create');
+    Route::post('/admin/categorias/create', [App\Http\Controllers\CategoriaController::class, 'store'])->name('admin.categorias.store');
+    Route::get('/admin/categorias/{categoria}/edit', [App\Http\Controllers\CategoriaController::class, 'edit'])->name('admin.categorias.edit');
+    Route::put('/admin/categorias/{categoria}', [App\Http\Controllers\CategoriaController::class, 'update'])->name('admin.categorias.update');
+});
+
+//Ruta para Marcas
+Route::middleware(['auth', 'can:Ver marcas'])->group(function () {
+    Route::get('/admin/marcas', [App\Http\Controllers\MarcaController::class, 'index'])->name('admin.marcas.index');
+    Route::get('/admin/marcas/create', [App\Http\Controllers\MarcaController::class, 'create'])->name('admin.marcas.create');
+    Route::post('/admin/marcas/create', [App\Http\Controllers\MarcaController::class, 'store'])->name('admin.marcas.store');
+    Route::get('/admin/marcas/{marca}/edit', [App\Http\Controllers\MarcaController::class, 'edit'])->name('admin.marcas.edit');
+    Route::put('/admin/marcas/{marca}', [App\Http\Controllers\MarcaController::class, 'update'])->name('admin.marcas.update');
+});
 
 //ruta para items
 Route::middleware(['auth', 'can:Ver items'])->group(function () {
@@ -115,29 +132,15 @@ Route::get('/notifications/read', function () {
     auth()->user()->unreadNotifications->markAsRead();
     return back();
 })->name('notifications.read');
+//Ruta para notificaciones de autorizaciones
+Route::get(
+    'admin/solicitudes/{solicitud}',
+    [SolicitudAutorizacionController::class, 'ver']
+)->name('admin.solicitudes.ver')
+    ->middleware('auth');
 
-// En routes/web.php
-Route::post('/admin/solicitud-autorizacion/{id}/aprobar', [App\Http\Controllers\SolicitudAutorizacionController::class, 'aprobar'])
-    ->name('admin.solicitud.aprobar')
-    ->middleware(['auth', 'role:GERENCIA']);
-
-//Ruta para Solicitudes Temporales
-Route::middleware(['auth', 'can:Ver solicitud temporal'])->group(function () {
-    Route::get('admin/solicitudes/temporal', [App\Http\Controllers\SolicitudTemporalController::class, 'create'])->name('admin.temporal.create');
-    Route::post('admin/solicitudes/temporal/store', [App\Http\Controllers\SolicitudTemporalController::class, 'store'])->name('admin.temporal.store');
-});
-
-//Ruta para Solicitudes Compras
-Route::middleware(['auth', 'can:Ver solicitud temporal'])->group(function () {
-    Route::get('admin/solicitudes/solicitud_compras', [App\Http\Controllers\SolicitudCompraController::class, 'create'])->name('admin.solicitud_compras.create');
-    Route::post('admin/solicitudes/solicitud_compras/store', [App\Http\Controllers\SolicitudCompraController::class, 'store'])->name('admin.solicitud_compras.store');
-});
-
-//Ruta para Consultar Solicitudes
-Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
-    Route::get('admin/solicitudes/index', [App\Http\Controllers\ConsultaSolicitudController::class, 'index'])->name('admin.solicitudes.index');
-    Route::post('admin/solicitudes/consulta', [App\Http\Controllers\ConsultaSolicitudController::class, 'buscar'])->name('admin.solicitudes.consulta');
-    Route::post('admin/solicitudes/procesar', [App\Http\Controllers\ConsultaSolicitudController::class, 'procesar'])->name('admin.solicitudes.procesar');
-});
-
-
+Route::post(
+    'admin/solicitudes/{solicitud}/aprobar',
+    [SolicitudAutorizacionController::class, 'aprobar']
+)->name('admin.solicitudes.aprobar')
+    ->middleware('auth');
