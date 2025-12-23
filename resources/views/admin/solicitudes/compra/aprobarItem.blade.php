@@ -1,0 +1,320 @@
+@extends('adminlte::page')
+
+@section('content_header')
+    <h1><b>Listado de Solicitudes de Compras</b></h1>
+    <hr>
+@stop
+
+@section('content')
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card card-outline card-primary">
+                <div class="card-header">
+                    <h3 class="card-title">Solicitudes registradas</h3>
+                </div>
+                <div class="card-body table-responsive">
+                    <table id="example1" class="table table-striped table-bordered table-hover table-sm">
+                        <thead class="thead-light">
+                            <tr>
+                                <th scope="col" style="text-align: center">Nro</th>
+                                <th scope="col" style="text-align: center">Producto/Item</th>
+                                <th scope="col" style="text-align: center">Cantidad</th>
+                                <th scope="col" style="text-align: center">Fecha Solicitud</th>
+                                <th scope="col" style="text-align: center">Nombre Solicitante</th>
+                                <th scope="col" style="text-align: center">Departamento</th>
+                                <th scope="col" style="text-align: center">Descripción</th>
+                                <th scope="col" style="text-align: center">Observación</th>
+                                <th scope="col" style="text-align: center">Estado</th>
+                                <th scope="col" style="text-align: center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php $contador = 1; ?>
+                            @foreach ($solicitudes_compra as $solicitudes)
+                                <tr>
+                                    <td style="text-align: center">{{ $contador++ }}</td>
+                                    <td>{{ $solicitudes->item->nombre }}</td>
+                                    <td>{{ $solicitudes->cantidad }}</td>
+                                    <td>{{ \Carbon\Carbon::parse($solicitudes->fecha_solicitud)->format('d/m/Y') }}</td>
+                                    <td>{{ $solicitudes->usuario->name }}</td>
+                                    <td>{{ $solicitudes->usuario->departamento->nombre ?? 'Sin departamento' }}</td>
+                                    <td>{{ $solicitudes->descripcion ?? '' }}</td>
+                                    <td>{{ $solicitudes->observacion_revision ?? '' }}</td>
+                                    <td style="text-align: center">
+                                        <button type="button" class="btn btn-sm btn-link font-weight-bold btn-historial"
+                                            data-id="{{ $solicitudes->id }}">
+                                            @if ($solicitudes->estado == 'Pendiente')
+                                                <span class="badge badge-secondary">Pendiente</span>
+                                            @elseif($solicitudes->estado == 'Aprobado')
+                                                <span class="badge badge-success">Aprobado</span>
+                                            @else
+                                                <span class="badge badge-danger">Rechazado</span>
+                                            @endif
+                                        </button>
+                                    </td>
+                                    <td style="text-align: center">
+                                        <div class="btn-group">
+
+                                            @if ($solicitudes->estado == 'Pendiente')
+                                                <form
+                                                    action="{{ route('admin.solicitud_compras.aprobar', $solicitudes->id) }}"
+                                                    method="POST" class="form-aprobar" style="display:inline;">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn btn-success btn-sm" title="Aprobar">
+                                                        <i class="fas fa-check"></i>
+                                                    </button>
+                                                </form>
+
+                                                <form
+                                                    action="{{ route('admin.solicitud_compras.rechazar', $solicitudes->id) }}"
+                                                    method="POST" class="form-rechazar" style="display:inline;">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="btn btn-danger btn-sm" title="Rechazar">
+                                                        <i class="fas fa-times"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            {{-- <a href="{{ url('/admin/inventarios?buscar=' . $solicitudes->item->codigo) }}"
+                                                class="btn btn-info btn-sm" title="Ver Inventario">
+                                                <i class="fas fa-boxes"></i>
+                                            </a> --}}
+
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modal-historial" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-navy">
+                    <h5 class="modal-title"><i class="fas fa-history"></i> Historial de Movimientos</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="timeline" id="timeline-contenido">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@stop
+
+@section('css')
+    <style>
+        /* Fondo transparente y sin borde en el contenedor */
+        #example1_wrapper .dt-buttons {
+            background-color: transparent;
+            box-shadow: none;
+            border: none;
+            display: flex;
+            justify-content: center;
+            /* Centrar los botones */
+            gap: 10px;
+            /* Espaciado entre botones */
+            margin-bottom: 15px;
+            /* Separar botones de la tabla */
+        }
+
+        /* Estilo personalizado para los botones */
+        #example1_wrapper .btn {
+            color: #fff;
+            /* Color del texto en blanco */
+            border-radius: 4px;
+            /* Bordes redondeados */
+            padding: 5px 15px;
+            /* Espaciado interno */
+            font-size: 14px;
+            /* Tamaño de fuente */
+        }
+
+        /* Colores por tipo de botón */
+        .btn-danger {
+            background-color: #dc3545;
+            border: none;
+        }
+
+        .btn-success {
+            background-color: #28a745;
+            border: none;
+        }
+
+        .btn-info {
+            background-color: #17a2b8;
+            border: none;
+        }
+
+        .btn-warning {
+            background-color: #ffc107;
+            color: #212529;
+            border: none;
+        }
+    </style>
+@stop
+
+@section('js')
+    <script>
+        $(function() {
+            $('#example1').DataTable({
+                "ordering": false, // Desactiva el ordenamiento globalmente
+                "pageLength": 10,
+                "language": {
+                    "emptyTable": "No hay información",
+                    "info": "Mostrando _START_ a _END_ de _TOTAL_ Solicitudes",
+                    "infoEmpty": "Mostrando 0 a 0 de 0 Solicitudes",
+                    "infoFiltered": "(Filtrado de _MAX_ total Solicitudes)",
+                    "lengthMenu": "Mostrar _MENU_ Solicitudes",
+                    "loadingRecords": "Cargando...",
+                    "processing": "Procesando...",
+                    "search": "Buscador:",
+                    "zeroRecords": "Sin resultados encontrados",
+                    "paginate": {
+                        "first": "Primero",
+                        "last": "Ultimo",
+                        "next": "Siguiente",
+                        "previous": "Anterior"
+                    }
+                },
+                "responsive": true,
+                "lengthChange": true,
+                "autoWidth": false,
+                buttons: [{
+                        text: '<i class="fas fa-file-pdf"></i> PDF',
+                        extend: 'pdf',
+                        className: 'btn btn-danger',
+                        filename: 'ReporteSolicitudesCompra',
+                        title: 'Listado de Solicitudes',
+                        orientation: 'landscape',
+                        pageSize: 'A4',
+                        exportOptions: {
+                            columns: ':not(:last-child)' // Excluye la última columna (Acción)
+                        }
+                    },
+                    {
+                        text: '<i class="fas fa-file-excel"></i> EXCEL',
+                        extend: 'excel',
+                        className: 'btn btn-success',
+                        filename: 'ReporteSolicitudesCompra',
+                        title: 'Listado de Solicitudes',
+                        exportOptions: {
+                            columns: ':not(:last-child)' // Excluye la última columna (Acción)
+                        }
+                    }
+                ]
+            }).buttons().container().appendTo('#example1_wrapper .row:eq(0)');
+            $('#example1 thead th, #example1 tbody td').css('text-align', 'center');
+        });
+
+        $(document).on('submit', '.form-aprobar', function(e) {
+            e.preventDefault(); // Detiene el envío automático
+
+            Swal.fire({
+                title: '¿Está seguro de aprobar?',
+                text: "Esta acción marcará la solicitud como lista para comprar.",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, aprobar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    this.submit();
+                }
+            });
+        });
+
+        $(document).on('submit', '.form-rechazar', function(e) {
+            e.preventDefault();
+            let formulario = this;
+
+            Swal.fire({
+                title: '¿Desea rechazar la solicitud?',
+                text: "Por favor, indique la razón del rechazo:",
+                input: 'textarea',
+                inputPlaceholder: 'Escriba aquí el motivo...',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                confirmButtonText: 'Sí, rechazar',
+                cancelButtonText: 'Cancelar',
+                inputValidator: (value) => {
+                    if (!value) {
+                        return '¡Es obligatorio poner una justificación para rechazar!'
+                    }
+                }
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Añadimos la observación al formulario dinámicamente
+                    let input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = "observacion_revision";
+                    input.value = result.value;
+                    formulario.appendChild(input);
+
+                    formulario.submit();
+                }
+            });
+        });
+
+        $(document).on('click', '.btn-historial', function() {
+            let id = $(this).data('id');
+
+            let urlOriginal = "{{ route('admin.solicitud_compras.historial', ':id') }}";
+            let urlFinal = urlOriginal.replace(':id', id);
+
+            let timeline = $('#timeline-contenido');
+            timeline.html(
+                '<p class="text-center"><i class="fas fa-spinner fa-spin"></i> Cargando historial...</p>');
+            $('#modal-historial').modal('show');
+
+            $.get(urlFinal, function(data) {
+                timeline.empty();
+                if (data.length > 0) {
+                    data.forEach(mov => {
+                        // Formatear fecha de forma más legible (opcional)
+                        let fecha = mov.created_at ? new Date(mov.created_at).toLocaleString() :
+                            'N/A';
+
+                        let icono = 'fa-info bg-primary';
+                        if (mov.estado === 'Aprobado') icono = 'fa-check bg-success';
+                        if (mov.estado === 'Rechazado') icono = 'fa-times bg-danger';
+                        if (mov.estado === 'Pendiente') icono = 'fa-plus bg-warning';
+
+                        timeline.append(`
+                            <div>
+                                <i class="fas ${icono}"></i>
+                                <div class="timeline-item shadow-sm">
+                                    <span class="time"><i class="fas fa-clock"></i> ${fecha}</span>
+                                    <h3 class="timeline-header border-0">
+                                        <strong>${mov.estado}</strong> por <span class="text-navy">${mov.responsable}</span>
+                                    </h3>
+                                    <div class="timeline-body pt-0">
+                                        ${mov.observacion ? mov.observacion : '<span class="text-muted italic">Sin observaciones registradas.</span>'}
+                                    </div>
+                                </div>
+                            </div>
+                        `);
+                    });
+                    // Añadir el icono final de la línea de tiempo
+                    timeline.append('<div><i class="fas fa-clock bg-gray"></i></div>');
+                } else {
+                    timeline.html('<p class="text-center text-muted">No hay movimientos registrados.</p>');
+                }
+            }).fail(function() {
+                timeline.html('<p class="text-center text-danger">Error al cargar los datos.</p>');
+            });
+        });
+    </script>
+@stop

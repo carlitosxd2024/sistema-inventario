@@ -81,7 +81,7 @@
 
                         <div class="row mt-4">
                             <div class="col-12">
-                                <label>Resumen de Solicitud:</label>
+                                <label>Inventario del Producto:</label>
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-striped">
                                         <thead class="bg-navy">
@@ -116,7 +116,7 @@
 
                         <div class="card-footer mt-2 text-right">
                             <button type="button" id="btn-guardar" class="btn btn-success shadow-lg">
-                                <i class="fas fa-check-double"></i> Confirmar y Enviar Solicitud
+                                <i class="fas fa-check-double"></i> Enviar Solicitud
                             </button>
                         </div>
                     </div>
@@ -201,10 +201,9 @@
                         });
 
                         setTimeout(function() {
-                            formulario[0].reset();
-                            // Opcional: Recargar la página si quieres limpiar todo el estado de Laravel
-                            // window.location.reload(); 
-                        }, 2000);
+                            form[0].reset();
+                            window.location.reload(); 
+                        }, 3000);
                     }
                 });
             });
