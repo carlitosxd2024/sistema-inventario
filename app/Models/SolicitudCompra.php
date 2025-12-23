@@ -16,7 +16,8 @@ class SolicitudCompra extends Model
         'cantidad', 
         'fecha_solicitud', 
         'descripcion', 
-        'estado'
+        'estado',
+        'observacion_revision'
     ];
 
     public function usuario()

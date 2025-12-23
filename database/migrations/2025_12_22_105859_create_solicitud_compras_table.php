@@ -11,17 +11,26 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::create('solicitud_compras', function (Blueprint $table) {
-
             $table->id();
             $table->string('codigo')->unique()->nullable();
             $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
             $table->foreignId('item_id')->constrained('items')->onDelete('restrict');
             $table->integer('cantidad');
             $table->date('fecha_solicitud');
-            $table->text('descripcion')->nullable();
+            $table->text('descripcion')->nullable(); // Justificación del solicitante
+            $table->text('observacion_revision')->nullable(); // Razón del rechazo/aprobación
             $table->enum('estado', ['Pendiente', 'Aprobado', 'Rechazado'])->default('Pendiente');
             $table->timestamps();
-            
+        });
+
+        // Tabla Histórica (Auditoría)
+        Schema::create('historial_solicitudes', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('solicitud_id')->constrained('solicitud_compras')->onDelete('cascade');
+            $table->string('estado');
+            $table->text('observacion')->nullable();
+            $table->foreignId('responsable_id')->constrained('users');
+            $table->timestamps();
         });
     }
 
@@ -31,5 +40,6 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::dropIfExists('solicitud_compras');
+        Schema::dropIfExists('historial_solicitudes');
     }
 };

@@ -45,7 +45,7 @@ class SolicitudCompraController extends Controller
         try {
 
             $solicitud = DB::transaction(function () use ($request) {
-
+                // 1. Crear Solicitud
                 $solicitud = SolicitudCompra::create([
                     'user_id' => auth()->id(),
                     'item_id' => $request->item_id,
@@ -55,8 +55,18 @@ class SolicitudCompraController extends Controller
                     'estado' => 'Pendiente',
                 ]);
 
-                $codigoGenerado = 'REQ-' . str_pad($solicitud->id, 6, '0', STR_PAD_LEFT);
-                $solicitud->update(['codigo' => $codigoGenerado]);
+                $codigo = 'REQ-' . str_pad($solicitud->id, 6, '0', STR_PAD_LEFT);
+                $solicitud->update(['codigo' => $codigo]);
+
+                // 2. Registrar primer movimiento en el Histórico
+                DB::table('historial_solicitudes')->insert([
+                    'solicitud_id' => $solicitud->id,
+                    'estado' => 'Pendiente',
+                    'observacion' => 'Solicitud creada por el usuario.',
+                    'responsable_id' => auth()->id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
                 return $solicitud;
             });
@@ -83,28 +93,86 @@ class SolicitudCompraController extends Controller
         }
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(SolicitudCompra $solicitudCompra)
+    public function aprobacionItems()
     {
-        //
+        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'item'])
+            ->latest()
+            ->get();
+            
+        return view('admin.solicitudes.compra.aprobarItem', compact('solicitudes_compra'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(SolicitudCompra $solicitudCompra)
+    public function aprobar($id)
     {
-        //
+        try {
+            DB::transaction(function () use ($id) {
+                $solicitud = SolicitudCompra::findOrFail($id);
+
+                // Actualizar estado en la tabla principal
+                $solicitud->update([
+                    'estado' => 'Aprobado',
+                    'observacion_revision' => 'Solicitud aprobada por supervisor.'
+                ]);
+
+                // Registrar el movimiento en el histórico
+                DB::table('historial_solicitudes')->insert([
+                    'solicitud_id' => $id,
+                    'estado' => 'Aprobado',
+                    'observacion' => 'Aprobación confirmada desde el panel de control.',
+                    'responsable_id' => auth()->id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
+
+            return redirect()->back()->with([
+                'mensaje' => 'La solicitud ha sido aprobada.',
+                'icono' => 'success'
+            ]);
+
+        } catch (\Exception $e) {
+            return redirect()->back()->with([
+                'mensaje' => 'Error al aprobar: ' . $e->getMessage(),
+                'icono' => 'error'
+            ]);
+        }
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, SolicitudCompra $solicitudCompra)
+    public function rechazar(Request $request, $id)
     {
-        //
+        DB::transaction(function () use ($request, $id) {
+            $solicitud = SolicitudCompra::findOrFail($id);
+
+            // Actualizar tabla principal
+            $solicitud->update([
+                'estado' => 'Rechazado',
+                'observacion_revision' => $request->observacion_revision
+            ]);
+
+            // Registrar en histórico
+            DB::table('historial_solicitudes')->insert([
+                'solicitud_id' => $id,
+                'estado' => 'Rechazado',
+                'observacion' => $request->observacion_revision,
+                'responsable_id' => auth()->id(),
+                'created_at' => now()
+            ]);
+        });
+
+        return redirect()->back()->with(['mensaje' => 'Solicitud rechazada', 'icono' => 'info']);
+    }
+
+    public function verHistorial($id)
+    {
+        // Obtenemos el historial con el nombre del responsable
+        $historial = DB::table('historial_solicitudes')
+            ->join('users', 'historial_solicitudes.responsable_id', '=', 'users.id')
+            ->where('solicitud_id', $id)
+            ->select('historial_solicitudes.*', 'users.name as responsable')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json($historial);
     }
 
     /**
