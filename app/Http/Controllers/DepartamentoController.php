@@ -74,6 +74,7 @@ class DepartamentoController extends Controller
         $departamento->update([
             'nombre' => $request->nombre,
             'estado' => $request->estado,
+            'id_auditoria' => auth()->id() ?? 1, // opcional
         ]);
 
         return redirect()
@@ -89,6 +90,7 @@ class DepartamentoController extends Controller
     {
         $departamento = Departamento::findOrFail($id);
         $departamento->estado = !$departamento->estado;
+        $departamento->id_auditoria = auth()->id() ?? 1; // Agregar esta línea
         $departamento->save();
 
         $mensaje = $departamento->estado

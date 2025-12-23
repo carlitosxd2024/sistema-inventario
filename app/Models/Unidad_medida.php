@@ -13,11 +13,12 @@ class Unidad_medida extends Model
     protected $fillable = [
         'nombre',
         'abreviatura',
-        'estado'
+        'estado',
+        'id_auditoria'  // Agregar este campo
     ];
     public function Item()
     {
         return $this->hasMany(Item::class);
     }
-    
+
 }

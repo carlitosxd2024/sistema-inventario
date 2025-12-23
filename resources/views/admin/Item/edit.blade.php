@@ -48,6 +48,27 @@
 
                     <div class="col-md-4">
                         <div class="form-group">
+                            <label>Categoría <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <select name="categoria_id" class="form-control @error('categoria') is-invalid @enderror"
+                                    required>
+                                    <option value="">-- Seleccione la categoría --</option>
+                                    @foreach ($categorias as $categoria)
+                                        <option value="{{ $categoria->id }}"
+                                            {{ old('categoria_id', $item->categoria_id) == $categoria->id ? 'selected' : '' }}>
+                                            {{ $categoria->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @error('categoria')
+                                <span class="text-danger small">{{ $message }}</span>
+                            @enderror
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="form-group">
                             <label>Nombre <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <div class="input-group-prepend">
@@ -63,23 +84,6 @@
                             @enderror
                         </div>
                     </div>
-
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label>Categoría <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-folder"></i></span>
-                                </div>
-                                <input type="text" name="categoria"
-                                    class="form-control @error('categoria') is-invalid @enderror"
-                                    value="{{ old('categoria', $item->categoria) }}" required maxlength="255">
-                            </div>
-                            @error('categoria')
-                                <span class="text-danger small">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
                 </div>
 
                 {{-- Marca, Modelo y Serie --}}
@@ -88,12 +92,15 @@
                         <div class="form-group">
                             <label>Marca <span class="text-danger">*</span></label>
                             <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-copyright"></i></span>
-                                </div>
-                                <input type="text" name="marca"
-                                    class="form-control @error('marca') is-invalid @enderror"
-                                    value="{{ old('marca', $item->marca) }}" required maxlength="255">
+                                <select name="marca_id" class="form-control @error('marca') is-invalid @enderror" required>
+                                    <option value="">-- Seleccione la marca --</option>
+                                    @foreach ($marcas as $marca)
+                                        <option value="{{ $marca->id }}"
+                                            {{ old('marca_id', $item->marca_id) == $marca->id ? 'selected' : '' }}>
+                                            {{ $marca->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
                             @error('marca')
                                 <span class="text-danger small">{{ $message }}</span>
@@ -147,8 +154,7 @@
                                 </div>
                                 <input type="number" name="cantidad"
                                     class="form-control @error('cantidad') is-invalid @enderror"
-                                    value="{{ old('cantidad', $item->cantidad) }}" min="0" max="999999"
-                                    required>
+                                    value="{{ old('cantidad', $item->cantidad) }}" min="0" max="999999" required>
                             </div>
                             @error('cantidad')
                                 <span class="text-danger small">{{ $message }}</span>
@@ -187,7 +193,8 @@
                                 </div>
                                 <input type="number" step="0.01" name="precio"
                                     class="form-control @error('precio') is-invalid @enderror"
-                                    value="{{ old('precio', $item->precio) }}" min="0" max="9999999.99" required>
+                                    value="{{ old('precio', $item->precio) }}" min="0" max="9999999.99" required
+                                    readonly>
                             </div>
                             @error('precio')
                                 <span class="text-danger small">{{ $message }}</span>
@@ -295,9 +302,11 @@
 
                     <div class="col-md-3 d-flex align-items-start">
                         <button type="button" id="btnPedirAutorizacion" class="btn btn-primary mt-4 w-100"
-                            data-toggle="modal" data-target="#modalAutorizacion">
-                            <i class="fas fa-user-shield"></i> Pedir autorización
+                            data-toggle="modal" data-target="#modalAutorizacion" {{ $pendiente ? 'disabled' : '' }}>
+                            <i class="fas fa-user-shield"></i>
+                            {{ $pendiente ? 'Solicitud en espera' : 'Pedir autorización' }}
                         </button>
+
                     </div>
 
                 </div>
@@ -312,7 +321,7 @@
                     <button class="btn btn-primary">Actualizar</button>
                 @else
                     <div class="alert alert-warning">
-                        Este item requiere autorización de Gerencia.
+                        Este item requiere autorización del Supervisor.
                     </div>
                 @endif
 
@@ -367,7 +376,7 @@
 @section('css')
     {{-- Select2 CSS --}}
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
-    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap4-theme@1.0.0/dist/css/select2-bootstrap4.min.css"
+    <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap4-theme@1.0.0/dist/select2-bootstrap4.min.css"
         rel="stylesheet" />
 
     <style>
@@ -392,6 +401,38 @@
 
     <script>
         $(document).ready(function() {
+            // Select2 para categoría
+            $('select[name="categoria"]').select2({
+                theme: 'bootstrap4',
+                placeholder: '-- Seleccione la categoría --',
+                allowClear: true,
+                width: '100%',
+                language: {
+                    noResults: function() {
+                        return "No se encontraron resultados";
+                    },
+                    searching: function() {
+                        return "Buscando...";
+                    }
+                }
+            });
+
+            // Select2 para marca
+            $('select[name="marca"]').select2({
+                theme: 'bootstrap4',
+                placeholder: '-- Seleccione la marca --',
+                allowClear: true,
+                width: '100%',
+                language: {
+                    noResults: function() {
+                        return "No se encontraron resultados";
+                    },
+                    searching: function() {
+                        return "Buscando...";
+                    }
+                }
+            });
+
             // Select2 para unidad de medida
             $('select[name="unidad_medida_id"]').select2({
                 theme: 'bootstrap4',
@@ -409,53 +450,25 @@
             });
 
             // Validación del formulario
-            $('#formItemEdit').on('submit', function(e) {
-                let valid = true;
-                const requiredFields = $(this).find('[required]');
+            let autorizado = @json($autorizado);
 
-                requiredFields.each(function() {
-                    if (!$(this).val()) {
-                        $(this).addClass('is-invalid');
-                        valid = false;
-                    } else {
-                        $(this).removeClass('is-invalid');
-                    }
-                });
+            if (!autorizado) {
+                // Si NO está autorizado → bloquear formulario
+                $('#formItemEdit')
+                    .find('input, select, textarea, button[type="submit"]')
+                    .prop('disabled', true);
 
-                if (!valid) {
-                    e.preventDefault();
-                    Swal.fire({
-                        icon: 'warning',
-                        title: 'Campos incompletos',
-                        text: 'Por favor, complete todos los campos obligatorios.',
-                    });
-                }
-            });
+                // Habilitar SOLO pedir autorización
+                $('#btnPedirAutorizacion').prop('disabled', false);
+            } else {
+                // Si está autorizado → habilitar todo
+                $('#formItemEdit')
+                    .find('input, select, textarea, button[type="submit"]')
+                    .prop('disabled', false);
 
-            // Remover clase is-invalid al escribir
-            $('input, select, textarea').on('input change', function() {
-                $(this).removeClass('is-invalid');
-            });
-
-            // Confirmar si checkbox de devolución está marcado
-            $('#devolucion').on('change', function() {
-                if ($(this).is(':checked')) {
-                    Swal.fire({
-                        icon: 'info',
-                        title: 'Item marcado como devolución',
-                        text: 'Este item será actualizado como una devolución.',
-                        timer: 2000,
-                        showConfirmButton: false
-                    });
-                }
-            });
-            // Bloquear todos los inputs por defecto
-            $('#formItemEdit')
-                .find('input, select, textarea, button[type="submit"]')
-                .prop('disabled', true);
-
-            // Habilitar SOLO el botón de pedir autorización
-            $('#btnPedirAutorizacion').prop('disabled', false);
+                // Ya no necesita pedir autorización
+                $('#btnPedirAutorizacion').prop('disabled', true);
+            }
 
             // Validación solicitud de autorización
             $('#formAutorizacion').on('submit', function(e) {
@@ -477,11 +490,23 @@
                     },
                     success: function(response) {
                         Swal.fire('Éxito', response.message, 'success');
+
+                        //  Bloquear botón y cambiar texto
+                        $('#btnPedirAutorizacion')
+                            .prop('disabled', true)
+                            .html('<i class="fas fa-clock"></i> Solicitud en espera');
+
                         $('#modalAutorizacion').modal('hide');
                         $('#observacion').val('');
                     },
-                    error: function() {
-                        Swal.fire('Error', 'No se pudo enviar la solicitud', 'error');
+                    error: function(xhr) {
+                        let msg = 'No se pudo enviar la solicitud';
+
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+
+                        Swal.fire('Atención', msg, 'warning');
                     }
                 });
             });

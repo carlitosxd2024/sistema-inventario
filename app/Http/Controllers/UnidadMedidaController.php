@@ -40,7 +40,7 @@ class UnidadMedidaController extends Controller
 
 
         ]);
-        
+
         //validacion de los registros
         Unidad_medida::create(
             [
@@ -84,8 +84,8 @@ class UnidadMedidaController extends Controller
         //validacion de los campos
 
         $request->validate([
-            'nombre' => 'required|string|max:255|unique:unidad_medida,nombre,'. $unidad_medida->id,
-            'abreviatura' => 'required|string|max:255|unique:unidad_medida,abreviatura,'. $unidad_medida->id,
+            'nombre' => 'required|string|max:255|unique:unidad_medida,nombre,' . $unidad_medida->id,
+            'abreviatura' => 'required|string|max:255|unique:unidad_medida,abreviatura,' . $unidad_medida->id,
             'estado' => 'required|boolean',
 
         ]);
@@ -117,6 +117,7 @@ class UnidadMedidaController extends Controller
     {
         $unidad_medida = Unidad_medida::findOrFail($id);
         $unidad_medida->estado = !$unidad_medida->estado;
+        $unidad_medida->id_auditoria = auth()->id() ?? 1;
         $unidad_medida->save();
 
         $mensaje = $unidad_medida->estado

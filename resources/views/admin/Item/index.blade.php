@@ -7,7 +7,7 @@
 
 @section('content')
 
-  
+
 
     {{-- Tabla de Unidades de medida --}}
     <div class="card card-outline card-success mt-4">
@@ -43,24 +43,45 @@
                         <tr>
                             <td class="text-center">{{ $item->codigo }}</td>
                             <td class="text-center">{{ $item->nombre }}</td>
-                            <td class="text-center">{{ $item->categoria }}</td>
+                            <td class="text-center">{{ $item->categoria->nombre ?? 'Sin categoría' }}</td>
                             <td class="text-center">{{ $item->modelo }}</td>
-                            <td class="text-center">{{ $item->marca }}</td>
+                            <td class="text-center">{{ $item->marca->nombre ?? 'Sin marca' }}</td>
                             <td class="text-center">{{ $item->serie }}</td>
                             <td class="text-center">${{ number_format($item->precio, 2) }}</td>
                             <td class="text-center">{{ $item->cantidad }}</td>
                             <td class="text-center">
-                                {{ $item->unidad_medida
-                                    ? $item->unidad_medida->nombre . ' (' . $item->unidad_medida->abreviatura . ')'
-                                    : 'Sin unidad de medida' }}
+                                {{ $item->unidadMedida ? $item->unidadMedida->nombre . ' (' . $item->unidadMedida->abreviatura . ')' : 'Sin unidad de medida' }}
                             </td>
-                            <td class="text-center">{{ $item->bodegas->nombre ?? 'Sin bodegas asignadas' }}</td>
+                            <td class="text-center">{{ $item->bodega->nombre ?? 'Sin bodega' }}</td>
 
                             <td class="text-center">
                                 @if ($item->estado)
-                                    <span class="badge badge-success">Activo</span>
+                                    <span class="badge badge-success d-block">Activo</span>
+
+                                    @if ($item->solicitudAutorizacion)
+                                        @if ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_PENDIENTE)
+                                            <small class="badge badge-secondary">
+                                                PENDIENTE
+                                            </small>
+                                        @elseif ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_APROBADO)
+                                            <small class="text-success font-weight-bold">
+                                                APROBADO
+                                            </small>
+                                        @endif
+                                    @endif
                                 @else
                                     <span class="badge badge-secondary">Inactivo</span>
+                                    @if ($item->solicitudAutorizacion)
+                                        @if ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_PENDIENTE)
+                                            <small class="badge badge-secondary">
+                                                PENDIENTE
+                                            </small>
+                                        @elseif ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_APROBADO)
+                                            <small class="text-success font-weight-bold">
+                                                APROBADO
+                                            </small>
+                                        @endif
+                                    @endif
                                 @endif
                             </td>
                             <td class="text-center">
@@ -134,13 +155,15 @@
                             columns: ':not(.no-export)'
                         }
                     },
+
                     {
                         extend: 'pdfHtml5',
                         text: '<i class="fas fa-file-pdf"></i> PDF',
                         className: 'btn btn-danger btn-sm',
                         filename: 'ReporteItems',
                         title: 'Listado de Items',
-
+                        orientation: 'landscape',
+                        pageSize: 'A4',
                         exportOptions: {
                             columns: ':not(.no-export)'
                         }

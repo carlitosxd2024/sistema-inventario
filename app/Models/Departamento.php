@@ -13,7 +13,8 @@ class Departamento extends Model
 
     protected $fillable = [
         'nombre',
-        'estado'
+        'estado',
+        'id_auditoria'  // Agregar este campo
     ];
     public function usuarios()
     {
