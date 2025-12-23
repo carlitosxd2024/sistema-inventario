@@ -135,7 +135,7 @@
             if (descripcion.length < 10) {
                 Swal.fire({
                     title: 'Error en el formulario',
-                    text: 'La descripción debe tener al menos 5 caracteres.',
+                    text: 'La descripción debe tener al menos 10 caracteres.',
                     icon: 'error'
                 });
                 return; // Detiene la ejecución aquí
