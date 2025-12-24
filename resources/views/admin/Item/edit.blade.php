@@ -302,11 +302,17 @@
 
                     <div class="col-md-3 d-flex align-items-start">
                         <button type="button" id="btnPedirAutorizacion" class="btn btn-primary mt-4 w-100"
-                            data-toggle="modal" data-target="#modalAutorizacion" {{ $pendiente ? 'disabled' : '' }}>
+                            data-toggle="modal" data-target="#modalAutorizacion"
+                            @if ($pendiente || $autorizado) disabled @endif>
                             <i class="fas fa-user-shield"></i>
-                            {{ $pendiente ? 'Solicitud en espera' : 'Pedir autorización' }}
+                            @if ($autorizado)
+                                Autorizado
+                            @elseif($pendiente)
+                                Solicitud en espera
+                            @else
+                                Pedir autorización
+                            @endif
                         </button>
-
                     </div>
 
                 </div>
@@ -458,16 +464,14 @@
                     .find('input, select, textarea, button[type="submit"]')
                     .prop('disabled', true);
 
-                // Habilitar SOLO pedir autorización
-                $('#btnPedirAutorizacion').prop('disabled', false);
+               
             } else {
                 // Si está autorizado → habilitar todo
                 $('#formItemEdit')
                     .find('input, select, textarea, button[type="submit"]')
                     .prop('disabled', false);
 
-                // Ya no necesita pedir autorización
-                $('#btnPedirAutorizacion').prop('disabled', true);
+               
             }
 
             // Validación solicitud de autorización
@@ -512,6 +516,27 @@
             });
 
 
+        });
+
+
+        // Confirmación al actualizar item (solo si está autorizado)
+        $('#formItemEdit').on('submit', function(e) {
+            e.preventDefault(); // detener envío
+
+            Swal.fire({
+                title: '¿Deseas actualizar el item?',
+                text: 'Los cambios serán guardados',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#007bff',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, actualizar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    this.submit(); // enviar formulario
+                }
+            });
         });
     </script>
 @stop

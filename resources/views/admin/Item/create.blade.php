@@ -387,7 +387,10 @@
 
             // Validación del formulario
             $('#formItem').on('submit', function(e) {
+                e.preventDefault(); // detenemos envío
+
                 let valid = true;
+                const form = this;
                 const requiredFields = $(this).find('[required]');
 
                 requiredFields.each(function() {
@@ -400,13 +403,29 @@
                 });
 
                 if (!valid) {
-                    e.preventDefault();
                     Swal.fire({
                         icon: 'warning',
                         title: 'Campos incompletos',
                         text: 'Por favor, complete todos los campos obligatorios.',
                     });
+                    return;
                 }
+
+                // 👉 CONFIRMACIÓN PROFESIONAL
+                Swal.fire({
+                    title: '¿Deseas guardar el item?',
+                    text: 'Verifica que la información sea correcta',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#28a745',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Sí, guardar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        form.submit(); // se guarda
+                    }
+                });
             });
 
             // Remover clase is-invalid al escribir
