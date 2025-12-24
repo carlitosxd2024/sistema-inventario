@@ -94,5 +94,31 @@
                 });
             });
         });
+
+
+
+        document.addEventListener('DOMContentLoaded', function() {
+
+            const btn = document.getElementById('btn-notificaciones');
+
+            if (btn) {
+                btn.addEventListener('click', function() {
+
+                    // Oculta el badge
+                    const badge = document.getElementById('badge-notificaciones');
+                    if (badge) badge.remove();
+
+                    // Marca en sesión que ya las viste
+                    fetch('{{ route('notifications.seen') }}', {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        }
+                    });
+
+                });
+            }
+
+        });
     </script>
 @stop

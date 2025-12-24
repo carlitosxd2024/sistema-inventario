@@ -132,6 +132,12 @@ Route::get('/notifications/read', function () {
     auth()->user()->unreadNotifications->markAsRead();
     return back();
 })->name('notifications.read');
+
+
+Route::post('/notifications/seen', function () {
+    session(['notifications_seen_at' => now()]);
+    return response()->json(['ok' => true]);
+})->middleware('auth')->name('notifications.seen');
 //Ruta para notificaciones de autorizaciones
 Route::get(
     'admin/solicitudes/{solicitud}',

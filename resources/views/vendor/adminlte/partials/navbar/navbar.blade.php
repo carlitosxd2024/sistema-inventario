@@ -27,12 +27,20 @@
         {{-- Notifications --}}
         @if (Auth::check())
             <li class="nav-item dropdown">
-                <a class="nav-link" data-toggle="dropdown" href="#">
+                <a class="nav-link" id="btn-notificaciones" data-toggle="dropdown" href="#">
                     <i class="far fa-bell"></i>
 
-                    @if (auth()->user()->unreadNotifications->count())
-                        <span class="badge badge-danger navbar-badge">
-                            {{ auth()->user()->unreadNotifications->count() }}
+                    @php
+                        $seenAt = session('notifications_seen_at');
+                        $newCount = auth()
+                            ->user()
+                            ->unreadNotifications->when($seenAt, fn($q) => $q->where('created_at', '>', $seenAt))
+                            ->count();
+                    @endphp
+
+                    @if ($newCount > 0)
+                        <span class="badge badge-danger navbar-badge" id="badge-notificaciones">
+                            {{ $newCount }}
                         </span>
                     @endif
                 </a>
