@@ -64,7 +64,7 @@
                                                 PENDIENTE
                                             </small>
                                         @elseif ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_APROBADO)
-                                            <small class="text-success font-weight-bold">
+                                            <small class="text-dark font-weight-bold">
                                                 APROBADO
                                             </small>
                                         @endif
@@ -77,7 +77,7 @@
                                                 PENDIENTE
                                             </small>
                                         @elseif ($item->solicitudAutorizacion->estado === \App\Models\SolicitudAutorizacion::ESTADO_APROBADO)
-                                            <small class="text-success font-weight-bold">
+                                            <small class="text-dark font-weight-bold">
                                                 APROBADO
                                             </small>
                                         @endif

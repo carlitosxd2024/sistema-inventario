@@ -64,9 +64,7 @@
                         </span>
                     @endforelse
 
-                    <a href="{{ route('notifications.read') }}" class="dropdown-item dropdown-footer">
-                        Marcar todas como leídas
-                    </a>
+                   
                 </div>
             </li>
         @endif
