@@ -464,14 +464,14 @@
                     .find('input, select, textarea, button[type="submit"]')
                     .prop('disabled', true);
 
-               
+
             } else {
                 // Si está autorizado → habilitar todo
                 $('#formItemEdit')
                     .find('input, select, textarea, button[type="submit"]')
                     .prop('disabled', false);
 
-               
+
             }
 
             // Validación solicitud de autorización
@@ -525,7 +525,7 @@
 
             Swal.fire({
                 title: '¿Deseas actualizar el item?',
-                text: 'Los cambios serán guardados',
+                text: 'Verifica que la información sea correcta',
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#007bff',
