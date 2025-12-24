@@ -62,8 +62,8 @@
                                     <option value="">Escriba el nombre del producto...</option>
                                     @foreach ($productos as $producto)
                                         <option value="{{ $producto->id }}">{{ $producto->codigo }} -
-                                            {{ $producto->nombre }} - {{ $producto->marca }} - {{ $producto->modelo }} -
-                                            {{ $producto->unidad_medida->nombre }}</option>
+                                            {{ $producto->nombre }} - {{ $producto->marca->nombre }} - {{ $producto->modelo }} -
+                                            {{ $producto->unidadMedida->nombre }}</option>
                                     @endforeach
                                 </select>
                             </div>

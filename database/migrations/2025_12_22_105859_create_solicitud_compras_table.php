@@ -20,6 +20,7 @@ return new class extends Migration {
             $table->text('descripcion')->nullable(); // Justificación del solicitante
             $table->text('observacion_revision')->nullable(); // Razón del rechazo/aprobación
             $table->enum('estado', ['Pendiente', 'Aprobado', 'Rechazado'])->default('Pendiente');
+            $table->integer('estado_impresion')->default(0);
             $table->timestamps();
         });
 

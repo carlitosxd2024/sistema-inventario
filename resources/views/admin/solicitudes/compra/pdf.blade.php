@@ -171,10 +171,10 @@
                 </td>
                 <td style="border: 1px solid #ddd; padding: 10px;">
                     <b>{{ $solicitud->item->nombre }}</b><br>
-                    <small>U. Medida: {{ $solicitud->item->unidad_medida->nombre ?? 'N/A' }}</small>
+                    <small>U. Medida: {{ $solicitud->item->unidadMedida->nombre ?? 'N/A' }}</small>
                 </td>
                 <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
-                    {{ $solicitud->item->marca ?? 'S/M' }}<br>
+                    {{ $solicitud->item->marca->nombre ?? 'S/M' }}<br>
                     <small>{{ $solicitud->item->modelo ?? '' }}</small>
                 </td>
                 <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
@@ -189,22 +189,49 @@
         {{ $solicitud->descripcion ?? 'Sin observaciones adicionales para este requerimiento.' }}
     </div>
 
+    @if ($solicitud->observacion_revision)
+        <div class="descripcion-titulo">OBSERVACIONES DE APROBACIÓN (SUPERVISOR):</div>
+        <div class="descripcion-box" style="border-left: 5px solid #28a745; background-color: #f8fff9;">
+            {{ $solicitud->observacion_revision }}
+        </div>
+    @endif
+
     <div class="seccion-firmas">
-        <div class="firma-box">
-            <div style="height: 60px;"></div>
-            <div class="firma-linea"></div>
-            <strong>SOLICITANTE</strong><br>
-            Jefe de Área<br>
-        </div>
 
-        <div class="espaciador">&nbsp;</div>
+        @if ($solicitud->estado_impresion == 1)
+            <div class="firma-box">
+                <div style="height: 60px;"></div>
+                <div class="firma-linea"></div>
+                <strong>DEP. COMPRAS</strong><br>
+                Responsable de Compra
+            </div>
 
-        <div class="firma-box">
-            <div style="height: 60px;"></div>
-            <div class="firma-linea"></div>
-            <strong>AUTORIZADO POR</strong><br>
-            Supervisor<br>
-        </div>
+            <div class="espaciador">&nbsp;</div>
+
+            <div class="firma-box">
+                <div style="height: 60px;"></div>
+                <div class="firma-linea"></div>
+                <strong>RECIBIDO</strong><br>
+                Responsable Bodega
+            </div>
+        @else
+            <div class="firma-box">
+                <div style="height: 60px;"></div>
+                <div class="firma-linea"></div>
+                <strong>SOLICITANTE</strong><br>
+                Jefe de Área
+            </div>
+
+            <div class="espaciador">&nbsp;</div>
+
+            <div class="firma-box">
+                <div style="height: 60px;"></div>
+                <div class="firma-linea"></div>
+                <strong>AUTORIZADO POR</strong><br>
+                Supervisor
+            </div>
+        @endif
+
         <div class="clearfix"></div>
     </div>
 

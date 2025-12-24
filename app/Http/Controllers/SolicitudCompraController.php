@@ -98,7 +98,7 @@ class SolicitudCompraController extends Controller
         $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'item'])
             ->latest()
             ->get();
-            
+
         return view('admin.solicitudes.compra.aprobarItem', compact('solicitudes_compra'));
     }
 
@@ -175,11 +175,31 @@ class SolicitudCompraController extends Controller
         return response()->json($historial);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(SolicitudCompra $solicitudCompra)
+    public function comprasAprobadas()
     {
-        //
+        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'item'])
+            ->where('estado', 'Aprobado')
+            ->latest()
+            ->get();
+
+        return view('admin.solicitudes.compra.aprobadas', compact('solicitudes_compra'));
+    }
+
+    public function verPdf($id)
+    {
+        $solicitud = SolicitudCompra::with(['usuario.departamento', 'item.unidadMedida'])->findOrFail($id);
+
+        $solicitud->update(['estado_impresion' => 1]);
+
+        $data = [
+            'solicitud' => $solicitud,
+            'fechaHoy' => date('d/m/Y')
+        ];
+
+        $pdf = Pdf::loadView('admin.solicitudes.compra.pdf', $data)
+            ->setPaper('a4', 'portrait');
+
+        // stream() abre el PDF en el navegador en lugar de descargarlo
+        return $pdf->stream('Solicitud_' . $solicitud->codigo . '.pdf');
     }
 }

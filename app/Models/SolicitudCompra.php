@@ -14,9 +14,10 @@ class SolicitudCompra extends Model
         'user_id', 
         'item_id', 
         'cantidad', 
-        'fecha_solicitud', 
-        'descripcion', 
+        'fecha_solicitud',
+        'descripcion',
         'estado',
+        'estado_impresion',
         'observacion_revision'
     ];
 

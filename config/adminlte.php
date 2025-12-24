@@ -390,6 +390,20 @@ return [
             'can' => 'Ver solicitudes',
         ],
 
+        [
+            'text' => 'Aprobación de Ítems',
+            'url' => 'admin/solicitudes/aprobacionItems',
+            'icon' => 'fas fa-check-circle',
+            'can' => 'Ver aprobar items',
+        ],
+
+        [
+            'text' => 'Compras Aprobadas',
+            'url' => 'admin/solicitudes/comprasAprobadas',
+            'icon' => 'fas fa-shopping-cart',
+            'can' => 'Ver compras aprobadas',
+        ],
+
     ],
 
     /*

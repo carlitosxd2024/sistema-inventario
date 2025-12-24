@@ -127,6 +127,39 @@ Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::delete('/admin/percha_cajones/{id}', [App\Http\Controllers\BodegaController::class, 'destroyCajon'])->name('admin.percha_cajones.destroy');
 });
 
+//Ruta para Solicitudes Temporales
+Route::middleware(['auth', 'can:Ver solicitud temporal'])->group(function () {
+    Route::get('admin/solicitudes/temporal', [App\Http\Controllers\SolicitudTemporalController::class, 'create'])->name('admin.temporal.create');
+    Route::post('admin/solicitudes/temporal/store', [App\Http\Controllers\SolicitudTemporalController::class, 'store'])->name('admin.temporal.store');
+});
+
+//Ruta para Solicitudes Compras
+Route::middleware(['auth', 'can:Ver solicitud compras'])->group(function () {
+    Route::get('admin/solicitudes/solicitud_compras', [App\Http\Controllers\SolicitudCompraController::class, 'create'])->name('admin.solicitud_compras.create');
+    Route::post('admin/solicitudes/solicitud_compras/store', [App\Http\Controllers\SolicitudCompraController::class, 'store'])->name('admin.solicitud_compras.store');
+});
+
+//Ruta para Aprobacion Solicitudes Compras
+Route::middleware(['auth', 'can:Ver aprobar items'])->group(function () {
+    Route::get('admin/solicitudes/aprobacionItems', [App\Http\Controllers\SolicitudCompraController::class, 'aprobacionItems'])->name('admin.solicitudes.aprobacionItems');
+    Route::patch('/admin/solicitud_compras/{id}/aprobar', [App\Http\Controllers\SolicitudCompraController::class, 'aprobar'])->name('admin.solicitud_compras.aprobar');
+    Route::patch('/admin/solicitud_compras/{id}/rechazar', [App\Http\Controllers\SolicitudCompraController::class, 'rechazar'])->name('admin.solicitud_compras.rechazar');
+    Route::get('/admin/solicitud_compras/{id}/historial', [App\Http\Controllers\SolicitudCompraController::class, 'verHistorial'])->name('admin.solicitud_compras.historial');
+});
+
+//Ruta para Consultar Solicitudes
+Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
+    Route::get('admin/solicitudes/index', [App\Http\Controllers\ConsultaSolicitudController::class, 'index'])->name('admin.solicitudes.index');
+    Route::post('admin/solicitudes/consulta', [App\Http\Controllers\ConsultaSolicitudController::class, 'buscar'])->name('admin.solicitudes.consulta');
+    Route::post('admin/solicitudes/procesar', [App\Http\Controllers\ConsultaSolicitudController::class, 'procesar'])->name('admin.solicitudes.procesar');
+});
+
+//Ruta para Compras Aprobadas
+Route::middleware(['auth', 'can:Ver compras aprobadas'])->group(function () {
+    Route::get('/admin/solicitudes/comprasAprobadas', [App\Http\Controllers\SolicitudCompraController::class, 'comprasAprobadas'])->name('admin.solicitudes.comprasAprobadas');
+    Route::get('/admin/solicitudes/{id}/ver-pdf', [App\Http\Controllers\SolicitudCompraController::class, 'verPdf'])->name('admin.solicitudes.verPdf');
+});
+
 //Ruta para notificaciones
 Route::get('/notifications/read', function () {
     auth()->user()->unreadNotifications->markAsRead();
