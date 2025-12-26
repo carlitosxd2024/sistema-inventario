@@ -11,13 +11,13 @@
             <div class="col-md-10">
                 <div class="card card-outline card-primary shadow-sm">
                     <div class="card-body">
-                        <label for="codigo_solicitud">Ingrese el Código de Solicitud</label>
+                        <label for="codigo_solicitud">Ingrese el Código</label>
                         <div class="input-group">
                             <div class="input-group-prepend">
                                 <span class="input-group-text"><i class="fas fa-barcode"></i></span>
                             </div>
                             <input type="text" id="codigo_solicitud" class="form-control form-control-lg"
-                                placeholder="TEMP-000001" autocomplete="off">
+                                autocomplete="off">
                             <div class="input-group-append">
                                 <button type="button" id="btn-buscar" class="btn btn-primary btn-lg">
                                     <i class="fas fa-search"></i> Buscar
@@ -29,13 +29,15 @@
             </div>
         </div>
 
-        {{-- Contenedor de Resultados (Dinámico) --}}
+        {{-- Contenedor de Resultados --}}
         <div class="row mt-4" id="resultado-busqueda" style="display: none;">
             <div class="col-md-10">
                 <div class="card card-widget widget-user shadow">
-                    <div class="widget-user-header bg-info" id="header-estado">
+                    {{-- Header dinámico --}}
+                    <div class="widget-user-header" id="header-estado">
                         <h3 class="widget-user-username" id="res-codigo">CÓDIGO: -----</h3>
-                        <h5 class="widget-user-desc" id="res-estado">-----</h5>
+                        <h5 class="widget-user-desc" id="res-tipo-texto">-----</h5>
+                        <h5 class="badge badge-light p-2" id="res-estado">ESTADO: -----</h5>
                     </div>
 
                     <div class="card-footer bg-white">
@@ -45,19 +47,20 @@
                                     <h5 class="description-header text-primary"><i class="fas fa-user"></i> Solicitante</h5>
                                     <span class="description-text text-muted text-uppercase" id="res-usuario">---</span>
                                     <br>
-                                    <span class="description-text text-muted" id="res-departamento">---</span>
+                                    <small class="text-muted" id="res-departamento">---</small>
                                 </div>
                             </div>
                             <div class="col-sm-4 border-right">
                                 <div class="description-block">
-                                    <h5 class="description-header text-primary"><i class="fas fa-warehouse"></i> Bodega</h5>
-                                    <span class="description-text text-muted" id="res-bodega">---</span>
+                                    <h5 class="description-header text-primary" id="label-centro"><i class="fas fa-box"></i>
+                                        Detalle</h5>
+                                    <span class="description-text text-muted" id="res-detalle-centro">---</span>
                                 </div>
                             </div>
                             <div class="col-sm-4">
                                 <div class="description-block">
-                                    <h5 class="description-header text-primary"><i class="fas fa-calendar-alt"></i> Vigencia
-                                    </h5>
+                                    <h5 class="description-header text-primary"><i class="fas fa-calendar-alt"></i>
+                                        Fecha/Vigencia</h5>
                                     <span class="description-text text-muted" id="res-fechas">---</span>
                                 </div>
                             </div>
@@ -66,32 +69,37 @@
                         <hr>
 
                         <div class="p-3">
-                            <h6 class="font-weight-bold text-primary"><i class="fas fa-align-justify"></i> Motivo de
-                                Solicitud:</h6>
-                            <p class="text-justify border p-3 rounded bg-light" id="res-descripcion">
-                                No hay información disponible.
-                            </p>
+                            <h6 class="font-weight-bold text-primary"><i class="fas fa-align-justify"></i> Justificación:
+                            </h6>
+                            <p class="text-justify border p-3 rounded bg-light" id="res-descripcion">---</p>
+
+                            {{-- Bloque para observaciones de rechazo o revisión --}}
+                            <div id="wrapper-observacion" style="display: none;">
+                                <h6 class="font-weight-bold text-danger"><i class="fas fa-comment-dots"></i> Observación del
+                                    Supervisor:</h6>
+                                <p class="text-justify border border-danger p-3 rounded bg-light text-danger"
+                                    id="res-observacion"></p>
+                            </div>
                         </div>
 
                         <div class="text-right pb-3 pr-3">
                             <button class="btn btn-secondary mr-2" onclick="location.reload()">
                                 <i class="fas fa-redo"></i> Nueva Consulta
                             </button>
-                            @if (auth()->user()->hasRole('BODEGA'))
-                                <button class="btn btn-success btn-lg shadow" id="btn-confirmar">
-                                    <i class="fas fa-check-circle"></i> Procesar Solicitud
-                                </button>
-                            @endif
+
+                            {{-- Botón de Procesar (Solo para Bodega y Temporales) --}}
+                            <button class="btn btn-success btn-lg shadow" id="btn-confirmar" style="display: none;">
+                                <i class="fas fa-check-circle"></i> Procesar
+                            </button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- Mensaje cuando no se encuentra nada --}}
         <div id="sin-resultados" class="text-center mt-5 col-md-10" style="display: none;">
             <i class="fas fa-folder-open fa-4x text-muted"></i>
-            <h4 class="text-muted mt-3">No se encontró ninguna solicitud con ese código.</h4>
+            <h4 class="text-muted mt-3">No se encontró ninguna solicitud. Verifique el código.</h4>
         </div>
     </div>
 @stop
@@ -99,9 +107,10 @@
 @section('js')
     <script>
         let solicitudIdActual = null;
+        let tipoActual = null;
 
         $('#btn-buscar').click(function() {
-            let codigo = $('#codigo_solicitud').val();
+            let codigo = $('#codigo_solicitud').val().trim();
             if (codigo == "") {
                 Swal.fire('Atención', 'Ingrese un código', 'warning');
                 return;
@@ -126,92 +135,111 @@
                 success: function(response) {
                     Swal.close();
                     if (response.success) {
-                        // Guardamos el ID para usarlo luego en la confirmación
-                        solicitudIdActual = response.data.id;
+                        let d = response.data;
+                        solicitudIdActual = d.id;
+                        tipoActual = response.tipo;
 
                         $('#sin-resultados').hide();
                         $('#resultado-busqueda').fadeIn();
 
-                        // Aplicar colores (Gris, Celeste, Verde)
-                        $('#header-estado').removeClass(
-                                'bg-info bg-warning bg-success bg-primary bg-secondary')
-                            .addClass(response.data.color);
+                        // Colores y Textos Básicos
+                        $('#header-estado').removeClass().addClass('widget-user-header ' + d.color);
+                        $('#res-codigo').text('CÓDIGO: ' + d.codigo);
+                        $('#res-estado').text(d.estado.toUpperCase());
+                        $('#res-tipo-texto').text(tipoActual === 'COMPRA' ? 'REQUERIMIENTO DE COMPRA' :
+                            'BODEGA TEMPORAL');
 
-                        $('#res-codigo').text('CÓDIGO: ' + response.data.codigo);
-                        $('#res-usuario').text(response.data.usuario);
-                        $('#res-departamento').text(response.data.departamento);
-                        $('#res-bodega').text(response.data.bodega);
-                        $('#res-fechas').text(response.data.fecha_inicio + ' al ' + response.data
-                            .fecha_fin);
-                        $('#res-descripcion').text(response.data.descripcion);
-                        $('#res-estado').text('Estado Actual: ' + response.data.estado);
+                        // Datos del Solicitante
+                        $('#res-usuario').text(d.usuario);
+                        $('#res-departamento').text(d.departamento);
+                        $('#res-descripcion').text(d.descripcion || 'Sin descripción');
 
-                        // DINAMISMO DEL BOTÓN
-                        let btn = $('#btn-confirmar');
-                        if (!response.data.puede_procesar) {
-                            btn.hide();
+                        // Lógica según Tipo (Compra vs Temporal)
+                        if (tipoActual === 'COMPRA') {
+                            $('#label-centro').html('<i class="fas fa-shopping-cart"></i> Producto');
+                            $('#res-detalle-centro').text(d.item + ' (Cant: ' + d.cantidad + ')');
+                            $('#res-fechas').text(d.fecha);
+
+                            // Mostrar observación si existe
+                            if (d.observacion) {
+                                $('#wrapper-observacion').show();
+                                $('#res-observacion').text(d.observacion);
+                            } else {
+                                $('#wrapper-observacion').hide();
+                            }
+
+                            $('#btn-confirmar')
+                                .hide(); // Compras no se procesan desde aquí generalmente
                         } else {
-                            btn.show(); // Si es bodega, lo mostramos y aplicamos la lógica de estados
+                            // Caso Temporal
+                            $('#label-centro').html('<i class="fas fa-warehouse"></i> Bodega');
+                            $('#res-detalle-centro').text(d.bodega);
+                            $('#res-fechas').text(d.fecha);
+                            $('#wrapper-observacion').hide();
 
-                            if (response.data.estado === 'Pendiente') {
-                                btn.attr('disabled', false).removeClass('btn-primary btn-secondary')
-                                    .addClass('btn-success')
-                                    .html('<i class="fas fa-download"></i> Confirmar Recepción');
-                            } else if (response.data.estado === 'Recibido') {
-                                btn.attr('disabled', false).removeClass('btn-success btn-secondary')
-                                    .addClass('btn-primary')
-                                    .html('<i class="fas fa-upload"></i> Confirmar Entrega');
-                            } else if (response.data.estado === 'Entregado') {
-                                btn.attr('disabled', true).removeClass('btn-success btn-primary')
-                                    .addClass('btn-secondary')
-                                    .html('<i class="fas fa-check-double"></i> Solicitud Finalizada');
+                            // Lógica de botón procesar para BODEGA
+                            if (d.puede_procesar) {
+                                let btn = $('#btn-confirmar').show();
+                                if (d.estado === 'Pendiente') {
+                                    btn.attr('disabled', false).removeClass('btn-primary btn-secondary')
+                                        .addClass('btn-success')
+                                        .html('<i class="fas fa-download"></i> Confirmar Recepción');
+                                } else if (d.estado === 'Recibido') {
+                                    btn.attr('disabled', false).removeClass('btn-success btn-secondary')
+                                        .addClass('btn-primary')
+                                        .html('<i class="fas fa-upload"></i> Confirmar Entrega');
+                                } else {
+                                    btn.attr('disabled', true).removeClass('btn-success btn-primary')
+                                        .addClass('btn-secondary')
+                                        .html('<i class="fas fa-check-double"></i> Finalizado');
+                                }
+                            } else {
+                                $('#btn-confirmar').hide();
                             }
                         }
 
                         $('html, body').animate({
                             scrollTop: $("#resultado-busqueda").offset().top
                         }, 800);
-
                     } else {
                         $('#resultado-busqueda').hide();
-                        $('#sin-resultados').fadeIn();
-                        Swal.fire('No encontrado', response.message, 'error');
+
+                        if (response.restricted) {
+                            // MENSAJE ELEGANTE DE RESTRICCIÓN
+                            Swal.fire({
+                                icon: 'lock',
+                                title: 'Acceso Denegado',
+                                text: response.message,
+                                footer: '<span class="text-info">Si crees que esto es un error, contacta a Sistemas.</span>',
+                                confirmButtonColor: '#d33',
+                            });
+                        } else {
+                            // Mensaje de "No encontrado" normal
+                            $('#sin-resultados').fadeIn();
+                            Swal.fire('No encontrado', response.message, 'error');
+                        }
                     }
-                },
-                error: function() {
-                    Swal.fire('Error', 'Ocurrió un error al consultar el servidor', 'error');
                 }
             });
         });
 
+        // Evento para procesar (Solo aplica a Temporales en este contexto)
         $('#btn-confirmar').click(function() {
             if (!solicitudIdActual) return;
-
-            let textoEstado = $(this).text().trim();
-
             Swal.fire({
-                title: '¿Desea continuar?',
-                text: "Se registrará como: " + textoEstado,
+                title: '¿Desea procesar el cambio de estado?',
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: 'Sí, procesar',
-                cancelButtonText: 'Cancelar'
+                confirmButtonText: 'Sí, confirmar',
             }).then((result) => {
                 if (result.isConfirmed) {
-                    $.ajax({
-                        url: "{{ route('admin.solicitudes.procesar') }}",
-                        method: "POST",
-                        data: {
-                            _token: "{{ csrf_token() }}",
-                            id: solicitudIdActual
-                        },
-                        success: function(res) {
-                            if (res.success) {
-                                Swal.fire('¡Éxito!', res.message, 'success');
-                                $('#btn-buscar').click(); // Recarga visualmente la tarjeta
-                            } else {
-                                Swal.fire('Error', res.message, 'error');
-                            }
+                    $.post("{{ route('admin.solicitudes.procesar') }}", {
+                        _token: "{{ csrf_token() }}",
+                        id: solicitudIdActual
+                    }, function(res) {
+                        if (res.success) {
+                            Swal.fire('¡Éxito!', res.message, 'success');
+                            $('#btn-buscar').click();
                         }
                     });
                 }

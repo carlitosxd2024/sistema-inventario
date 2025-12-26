@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SolicitudCompra;
 use App\Models\SolicitudTemporal;
 use Illuminate\Http\Request;
 
@@ -11,21 +12,81 @@ class ConsultaSolicitudController extends Controller
     {
         return view('admin.consultaSolicitud.buscar');
     }
+
     public function buscar(Request $request)
     {
-        $codigo = $request->codigo;
+        $codigo = strtoupper($request->codigo);
+        $userAuth = auth()->user();
+        $esBodeguero = $userAuth->hasRole('BODEGA');
+        $miDepartamentoId = (int) $userAuth->departamentos_id;
 
-        $solicitud = SolicitudTemporal::with(['user', 'bodega'])
-            ->where('codigo', $codigo)
-            ->first();
+        $colores = [
+            'Pendiente' => 'bg-secondary',
+            'Aprobado' => 'bg-success',
+            'Rechazado' => 'bg-danger',
+            'Recibido' => 'bg-info',
+            'Entregado' => 'bg-success',
+        ];
 
-        if ($solicitud) {
+        // CASO 1: REQUERIMIENTO DE COMPRA (REQ-)
+        if (str_starts_with($codigo, 'REQ-')) {
+            $solicitud = SolicitudCompra::with(['usuario.departamento', 'item'])
+                ->where('codigo', $codigo)
+                ->first();
 
-            $colores = [
-                'Pendiente' => 'bg-secondary', // Gris
-                'Recibido' => 'bg-info',      // Celeste
-                'Entregado' => 'bg-success'    // Verde
-            ];
+            if (!$solicitud)
+                return response()->json(['success' => false, 'message' => 'Requerimiento no encontrado.']);
+
+            $propietarioDeptoId = (int) $solicitud->usuario->departamentos_id;
+
+            // VALIDACIÓN BLINDADA
+            if (!$esBodeguero && $propietarioDeptoId !== $miDepartamentoId) {
+                return response()->json([
+                    'success' => false,
+                    'restricted' => true,
+                    'message' => 'Acceso Denegado: Esta solicitud es del ' . ($solicitud->usuario->departamento->nombre ?? 'Sistemas')
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'tipo' => 'COMPRA',
+                'data' => [
+                    'id' => $solicitud->id,
+                    'codigo' => $solicitud->codigo,
+                    'usuario' => $solicitud->usuario->name,
+                    'departamento' => $solicitud->usuario->departamento->nombre ?? 'N/A',
+                    'item' => $solicitud->item->nombre,
+                    'cantidad' => $solicitud->cantidad,
+                    'fecha' => date('d/m/Y', strtotime($solicitud->fecha_solicitud)),
+                    'descripcion' => $solicitud->descripcion,
+                    'observacion' => $solicitud->observacion_revision,
+                    'estado' => $solicitud->estado,
+                    'color' => $colores[$solicitud->estado] ?? 'bg-dark',
+                    'puede_procesar' => $esBodeguero
+                ]
+            ]);
+        }
+
+        // CASO 2: SOLICITUD TEMPORAL (TEMP-)
+        if (str_starts_with($codigo, 'TEMP-')) {
+            $solicitud = SolicitudTemporal::with(['user.departamento', 'bodega'])
+                ->where('codigo', $codigo)
+                ->first();
+
+            if (!$solicitud)
+                return response()->json(['success' => false, 'message' => 'Solicitud temporal no encontrada.']);
+
+            $propietarioDeptoId = (int) $solicitud->user->departamentos_id;
+
+            // VALIDACIÓN BLINDADA
+            if (!$esBodeguero && $propietarioDeptoId !== $miDepartamentoId) {
+                return response()->json([
+                    'success' => false,
+                    'restricted' => true,
+                    'message' => 'Lo sentimos, solo puedes consultar solicitudes de tu propio departamento.'
+                ]);
+            }
 
             return response()->json([
                 'success' => true,
@@ -36,20 +97,16 @@ class ConsultaSolicitudController extends Controller
                     'usuario' => $solicitud->user->name,
                     'departamento' => $solicitud->user->departamento->nombre ?? 'N/A',
                     'bodega' => $solicitud->bodega->nombre,
-                    'fecha_inicio' => date('d/m/Y', strtotime($solicitud->fecha_inicio)),
-                    'fecha_fin' => date('d/m/Y', strtotime($solicitud->fecha_fin)),
+                    'fecha' => date('d/m/Y', strtotime($solicitud->fecha_inicio)) . ' al ' . date('d/m/Y', strtotime($solicitud->fecha_fin)),
                     'descripcion' => $solicitud->descripcion,
                     'estado' => $solicitud->estado,
                     'color' => $colores[$solicitud->estado] ?? 'bg-dark',
-                    'puede_procesar' => auth()->user()->hasRole('BODEGA')
+                    'puede_procesar' => $esBodeguero
                 ]
             ]);
         }
 
-        return response()->json([
-            'success' => false,
-            'message' => 'No se encontró ninguna solicitud con el código: ' . $codigo
-        ]);
+        return response()->json(['success' => false, 'message' => 'El formato de código no es reconocido (Use REQ- o TEMP-).']);
     }
 
     public function procesar(Request $request)
