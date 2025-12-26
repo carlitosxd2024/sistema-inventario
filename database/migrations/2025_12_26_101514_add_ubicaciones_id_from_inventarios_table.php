@@ -10,27 +10,22 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->foreignId('departamentos_id')
+        Schema::table('inventarios', function (Blueprint $table) {
+            $table->foreignId('ubicaciones_id')
                 ->nullable()
-                ->constrained('departamentos')
+                ->constrained('ubicacions')
                 ->onDelete('set null');
-
-
-
-
         });
     }
 
     /**
      * Reverse the migrations.
      */
-
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropForeign(['departamentos_id']);
-            $table->dropColumn('departamentos_id');
+        Schema::table('inventarios', function (Blueprint $table) {
+            $table->dropForeign(['ubicaciones_id']);
+            $table->dropColumn('ubicaciones_id');
         });
     }
 };

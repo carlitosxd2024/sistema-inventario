@@ -363,7 +363,14 @@ return [
         ],
 
         ['header' => 'PROCESOS DEL SISTEMA'],
+        [
+            'text' => 'Inventario',
+            'url' => 'admin/inventarios/ubicacion',
+            'icon' => 'fas fa-archive',
+            'can' => 'Ver inventario',
 
+
+        ],
         [
             'text' => 'Solicitudes',
             'icon' => 'fas fa-file-import',

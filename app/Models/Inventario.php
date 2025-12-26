@@ -12,6 +12,10 @@ class Inventario extends Model
     protected $fillable = [
         'bodega_id',
         'item_id',
+        'ubicaciones_id',
+        'fila_id',
+        'cajon_id',
+        'stock',
         'id_auditoria',
         'estado'
     ];
@@ -21,18 +25,46 @@ class Inventario extends Model
     ];
 
     // Relaciones
-    public function bodega()
-    {
-        return $this->belongsTo(Bodega::class);
-    }
-
     public function item()
     {
-        return $this->belongsTo(Item::class);
+        return $this->belongsTo(Item::class, 'item_id');
+    }
+
+    public function bodega()
+    {
+        return $this->belongsTo(Bodega::class, 'bodega_id');
     }
 
     public function auditor()
     {
         return $this->belongsTo(User::class, 'id_auditoria');
     }
+
+    public function ubicacion()
+    {
+        return $this->belongsTo(Ubicacion::class, 'ubicaciones_id');
+    }
+
+    public function cajon()
+    {
+        return $this->belongsTo(PerchaCajon::class, 'cajon_id');
+    }
+    public function fila()
+    {
+        return $this->belongsTo(PerchaFila::class, 'fila_id');
+    }
+
+    public function getStockBadgeClassAttribute()
+    {
+        if ($this->stock <= 0) {
+            return 'badge-danger';
+        }
+
+        if ($this->stock <= 10) {
+            return 'badge-warning';
+        }
+
+        return 'badge-success';
+    }
 }
+

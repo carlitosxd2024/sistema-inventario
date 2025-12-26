@@ -30,4 +30,8 @@ class PerchaFila extends Model
     {
         return $this->hasMany(PerchaCajon::class, 'percha_fila_id');
     }
+    public function inventario()
+    {
+        return $this->hasMany(Inventario::class, 'fila_id');
+    }
 }

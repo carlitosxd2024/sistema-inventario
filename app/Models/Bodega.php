@@ -25,10 +25,14 @@ class Bodega extends Model
     }
     public function items()
     {
-        return $this->hasMany(Item::class,'bodegas_id');
+        return $this->hasMany(Item::class, 'bodegas_id');
     }
     public function solicitudesTemporales()
     {
         return $this->hasMany(SolicitudTemporal::class, 'bodega_id');
+    }
+    public function inventarios()
+    {
+        return $this->hasMany(Inventario::class, 'bodega_id');
     }
 }

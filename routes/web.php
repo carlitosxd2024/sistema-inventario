@@ -63,6 +63,7 @@ Route::middleware(['auth', 'can:Ver usuarios'])->group(function () {
     Route::get('/admin/usuarios/{id}/edit', [App\Http\Controllers\UsuarioController::class, 'edit'])->name('admin.usuarios.edit');
     Route::put('/admin/usuarios/{id}', [App\Http\Controllers\UsuarioController::class, 'update'])->name('admin.usuarios.update');
 });
+
 //Ruta para Unidades de medida
 Route::middleware(['auth', 'can:Ver unidades de medida'])->group(function () {
     Route::get('/admin/unidad_medida', [App\Http\Controllers\UnidadMedidaController::class, 'index'])->name('admin.unidad_medida.index');
@@ -71,6 +72,7 @@ Route::middleware(['auth', 'can:Ver unidades de medida'])->group(function () {
     Route::get('/admin/unidad_medida/{unidad_medida}/edit', [App\Http\Controllers\UnidadMedidaController::class, 'edit'])->name('admin.unidad_medida.edit');
     Route::put('/admin/unidad_medida/{unidad_medida}', [App\Http\Controllers\UnidadMedidaController::class, 'update'])->name('admin.unidad_medida.update');
 });
+
 //Ruta para Categorias
 Route::middleware(['auth', 'can:Ver categorias'])->group(function () {
     Route::get('/admin/categorias', [App\Http\Controllers\CategoriaController::class, 'index'])->name('admin.categorias.index');
@@ -89,22 +91,16 @@ Route::middleware(['auth', 'can:Ver marcas'])->group(function () {
     Route::put('/admin/marcas/{marca}', [App\Http\Controllers\MarcaController::class, 'update'])->name('admin.marcas.update');
 });
 
-//ruta para items
+//Ruta para items
 Route::middleware(['auth', 'can:Ver items'])->group(function () {
     Route::get('/admin/Item', [App\Http\Controllers\ItemController::class, 'index'])->name('admin.Item.index');
     Route::get('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'create'])->name('admin.Item.create');
     Route::post('/admin/Item/create', [App\Http\Controllers\ItemController::class, 'store'])->name('admin.Item.store');
     Route::get('/admin/Item/{item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
     Route::put('/admin/Item/{item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
-    // routes/web.php
-    Route::post(
-        'admin/item/{item}/solicitar-autorizacion',
-        [App\Http\Controllers\ItemController::class, 'solicitarAutorizacion']
-    )->name('admin.Item.solicitar.autorizacion');
-
-
-
+    Route::post('admin/item/{item}/solicitar-autorizacion', [App\Http\Controllers\ItemController::class, 'solicitarAutorizacion'])->name('admin.Item.solicitar.autorizacion');
 });
+
 //Ruta para Bodegas
 Route::middleware(['auth', 'can:Ver bodegas'])->group(function () {
     Route::get('/admin/bodegas', [App\Http\Controllers\BodegaController::class, 'index'])->name('admin.bodegas.index');
@@ -166,20 +162,66 @@ Route::get('/notifications/read', function () {
     return back();
 })->name('notifications.read');
 
-
 Route::post('/notifications/seen', function () {
     session(['notifications_seen_at' => now()]);
     return response()->json(['ok' => true]);
 })->middleware('auth')->name('notifications.seen');
-//Ruta para notificaciones de autorizaciones
-Route::get(
-    'admin/solicitudes/{solicitud}',
-    [SolicitudAutorizacionController::class, 'ver']
-)->name('admin.solicitudes.ver')
-    ->middleware('auth');
 
-Route::post(
-    'admin/solicitudes/{solicitud}/aprobar',
-    [SolicitudAutorizacionController::class, 'aprobar']
-)->name('admin.solicitudes.aprobar')
-    ->middleware('auth');
+//Ruta para notificaciones de autorizaciones
+Route::get('admin/solicitudes/{solicitud}', [SolicitudAutorizacionController::class, 'ver'])->name('admin.solicitudes.ver')->middleware('auth');
+Route::post('admin/solicitudes/{solicitud}/aprobar', [SolicitudAutorizacionController::class, 'aprobar'])->name('admin.solicitudes.aprobar')->middleware('auth');
+
+//==========================================
+// RUTAS DE INVENTARIO (COMPLETAS)
+//==========================================
+Route::middleware(['auth'])->group(function () {
+
+    // ==============================
+    // VISTA
+    // ==============================
+    Route::get(
+        '/admin/inventarios/ubicacion',
+        [App\Http\Controllers\InventarioController::class, 'ubicacion']
+    )->name('admin.inventarios.ubicacion');
+
+    // ==============================
+    // API PARA SELECTS (CAMBIA URL)
+    // ==============================
+    Route::get(
+        '/admin/inventarios/api/ubicaciones/{bodegaId}',
+        [App\Http\Controllers\InventarioController::class, 'getUbicaciones']
+    );
+
+    Route::get(
+        '/admin/inventarios/api/filas/{ubicacionId}',
+        [App\Http\Controllers\InventarioController::class, 'getFilas']
+    );
+
+    Route::get(
+        '/admin/inventarios/api/cajones/{fila}',
+        [App\Http\Controllers\InventarioController::class, 'getCajones']
+    );
+
+    // ==============================
+    // ACCIONES
+    // ==============================
+    Route::post(
+        '/admin/inventarios/asignar',
+        [App\Http\Controllers\InventarioController::class, 'asignar']
+    )->name('admin.inventarios.asignar');
+
+    Route::post(
+        '/admin/inventarios/{inventario}/agregar-stock',
+        [App\Http\Controllers\InventarioController::class, 'addStock']
+    )->name('admin.inventarios.addStock');
+
+    Route::post(
+        '/admin/inventarios/{inventario}/reducir-stock',
+        [App\Http\Controllers\InventarioController::class, 'reduceStock']
+    )->name('admin.inventarios.reduceStock');
+
+    Route::get(
+        '/admin/inventarios/{inventario}',
+        [App\Http\Controllers\InventarioController::class, 'show']
+    )->name('admin.inventarios.show');
+});

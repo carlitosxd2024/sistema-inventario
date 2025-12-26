@@ -32,4 +32,9 @@ class Ubicacion extends Model
     {
         return $this->hasMany(PerchaFila::class, 'ubicacion_id');
     }
+
+    public function inventario()
+    {
+        return $this->hasMany(Inventario::class, 'ubicaciones_id');
+    }
 }

@@ -37,4 +37,9 @@ class PerchaCajon extends Model
     {
         return $this->belongsTo(User::class, 'id_auditoria');
     }
+    public function inventario()
+    {
+        return $this->hasMany(Inventario::class, 'cajon_id');
+    }
+
 }
