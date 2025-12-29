@@ -29,7 +29,7 @@ class InventarioController extends Controller
             })
             ->where('estado', 1)
             ->whereNotNull('ubicacion_id')   // CLAVE
-        
+
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -312,5 +312,16 @@ class InventarioController extends Controller
             Log::error('Error al reducir stock: ' . $e->getMessage());
             return redirect()->back()->with('error', 'Error al reducir stock');
         }
+    }
+
+    public function getDetalleStock($id)
+    {
+        // Obtenemos todos los registros de inventario para ese item
+        $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
+            ->where('item_id', $id)
+            ->where('stock', '>', 0) // Solo donde hay existencia
+            ->get();
+
+        return response()->json($detalle);
     }
 }

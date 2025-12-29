@@ -89,7 +89,7 @@
             padding: 15px;
             border: 1px solid #ccc;
             background-color: #fafafa;
-            min-height: 80px;
+            min-height: 20px;
             font-style: italic;
         }
 

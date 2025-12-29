@@ -224,4 +224,6 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/{inventario}',
         [App\Http\Controllers\InventarioController::class, 'show']
     )->name('admin.inventarios.show');
+
+    Route::get('/admin/inventario/get_detalle/{id}', [App\Http\Controllers\InventarioController::class, 'getDetalleStock'])->name('admin.inventario.get_detalle');
 });

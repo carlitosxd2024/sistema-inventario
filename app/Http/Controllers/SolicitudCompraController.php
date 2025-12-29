@@ -24,7 +24,11 @@ class SolicitudCompraController extends Controller
      */
     public function create()
     {
-        $productos = Item::where('estado', '1')->get();
+        $productos = Item::with(['marca', 'unidadMedida'])
+            ->where('estado', '1')
+            ->withSum('inventarios as stock_total', 'stock')
+            ->get();
+
         $fecha_hoy = date('Y-m-d');
 
         return view('admin.solicitudes.compra.create', compact('productos', 'fecha_hoy'));
@@ -96,7 +100,7 @@ class SolicitudCompraController extends Controller
 
     public function aprobacionItems()
     {
-        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'item'])
+        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
             ->latest()
             ->get();
 
@@ -107,16 +111,15 @@ class SolicitudCompraController extends Controller
     {
         try {
             DB::transaction(function () use ($id) {
-                $solicitud = SolicitudCompra::findOrFail($id);
 
-                // Actualizar estado en la tabla principal
+                $solicitud = SolicitudCompra::with('detalles')->findOrFail($id);
+
                 $solicitud->update([
                     'estado' => 'Aprobado',
                     'observacion_revision' => 'Solicitud aprobada por supervisor.'
                 ]);
 
-                // Registrar el movimiento en el histórico
-                DB::table('historial_solicitudes')->insert([
+                DB::table('solicitud_compra_historial')->insert([
                     'solicitud_id' => $id,
                     'estado' => 'Aprobado',
                     'observacion' => 'Aprobación confirmada desde el panel de control.',
@@ -126,16 +129,9 @@ class SolicitudCompraController extends Controller
                 ]);
             });
 
-            return redirect()->back()->with([
-                'mensaje' => 'La solicitud ha sido aprobada.',
-                'icono' => 'success'
-            ]);
-
+            return redirect()->back()->with(['mensaje' => 'La solicitud ha sido aprobada.', 'icono' => 'success']);
         } catch (\Exception $e) {
-            return redirect()->back()->with([
-                'mensaje' => 'Error al aprobar: ' . $e->getMessage(),
-                'icono' => 'error'
-            ]);
+            return redirect()->back()->with(['mensaje' => 'Error: ' . $e->getMessage(), 'icono' => 'error']);
         }
     }
 
@@ -151,7 +147,7 @@ class SolicitudCompraController extends Controller
             ]);
 
             // Registrar en histórico
-            DB::table('historial_solicitudes')->insert([
+            DB::table('solicitud_compra_historial')->insert([
                 'solicitud_id' => $id,
                 'estado' => 'Rechazado',
                 'observacion' => $request->observacion_revision,
@@ -166,10 +162,10 @@ class SolicitudCompraController extends Controller
     public function verHistorial($id)
     {
         // Obtenemos el historial con el nombre del responsable
-        $historial = DB::table('historial_solicitudes')
-            ->join('users', 'historial_solicitudes.responsable_id', '=', 'users.id')
+        $historial = DB::table('solicitud_compra_historial')
+            ->join('users', 'solicitud_compra_historial.responsable_id', '=', 'users.id')
             ->where('solicitud_id', $id)
-            ->select('historial_solicitudes.*', 'users.name as responsable')
+            ->select('solicitud_compra_historial.*', 'users.name as responsable')
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -178,7 +174,7 @@ class SolicitudCompraController extends Controller
 
     public function comprasAprobadas()
     {
-        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'item'])
+        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
             ->where('estado', 'Aprobado')
             ->latest()
             ->get();
@@ -188,7 +184,10 @@ class SolicitudCompraController extends Controller
 
     public function verPdf($id)
     {
-        $solicitud = SolicitudCompra::with(['usuario.departamento', 'item.unidadMedida'])->findOrFail($id);
+        $solicitud = SolicitudCompra::with([
+            'usuario.departamento',
+            'detalles.item.unidadMedida'
+        ])->findOrFail($id);
 
         $solicitud->update(['estado_impresion' => 1]);
 

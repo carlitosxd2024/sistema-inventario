@@ -27,25 +27,40 @@
                         </thead>
                         <tbody>
                             @foreach ($solicitudes_compra as $solicitud)
-
                                 <tr
                                     style="{{ $solicitud->estado_impresion == 1 ? 'background-color: #d4edda !important;' : '' }}">
                                     <td>{{ $loop->iteration }}</td>
                                     <td><b>{{ $solicitud->codigo }}</b></td>
-                                    <td>{{ $solicitud->item->nombre }}</td>
-                                    <td>{{ $solicitud->cantidad }}</td>
+
+                                    {{-- Listado de Productos --}}
+                                    <td style="text-align: left">
+                                        <ul class="list-unstyled mb-0">
+                                            @foreach ($solicitud->detalles as $detalle)
+                                                <li><i class="fas fa-caret-right text-primary"></i>
+                                                    {{ $detalle->item->nombre }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+
+                                    {{-- Listado de Cantidades --}}
+                                    <td>
+                                        <ul class="list-unstyled mb-0">
+                                            @foreach ($solicitud->detalles as $detalle)
+                                                <li><b>{{ $detalle->cantidad }}</b></li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+
                                     <td>{{ $solicitud->usuario->name }}</td>
                                     <td>{{ $solicitud->updated_at->format('d/m/Y H:i') }}</td>
                                     <td>
                                         <a href="{{ route('admin.solicitudes.verPdf', $solicitud->id) }}"
                                             class="btn btn-danger btn-sm" target="_blank"
-                                            onclick="setTimeout(function(){ location.reload(); }, 2000);"
-                                            {{-- Recarga la página para ver el cambio de color --}} title="Ver PDF">
+                                            onclick="setTimeout(function(){ location.reload(); }, 2000);" title="Ver PDF">
                                             <i class="fas fa-file-pdf"></i>
                                         </a>
                                     </td>
                                 </tr>
-                                
                             @endforeach
                         </tbody>
                     </table>

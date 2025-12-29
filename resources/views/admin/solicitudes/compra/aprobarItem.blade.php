@@ -34,13 +34,32 @@
                             @foreach ($solicitudes_compra as $solicitudes)
                                 <tr>
                                     <td style="text-align: center">{{ $contador++ }}</td>
-                                    <td>{{ $solicitudes->item->nombre }}</td>
-                                    <td>{{ $solicitudes->cantidad }}</td>
+
+                                    {{-- Listar productos --}}
+                                    <td>
+                                        <ul class="list-unstyled mb-0">
+                                            @foreach ($solicitudes->detalles as $detalle)
+                                                <li><i class="fas fa-caret-right text-blue"></i>
+                                                    {{ $detalle->item->nombre }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+
+                                    {{-- Listar cantidades --}}
+                                    <td style="text-align: center">
+                                        <ul class="list-unstyled mb-0">
+                                            @foreach ($solicitudes->detalles as $detalle)
+                                                <li><b>{{ $detalle->cantidad }}</b></li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+
                                     <td>{{ \Carbon\Carbon::parse($solicitudes->fecha_solicitud)->format('d/m/Y') }}</td>
                                     <td>{{ $solicitudes->usuario->name }}</td>
                                     <td>{{ $solicitudes->usuario->departamento->nombre ?? 'Sin departamento' }}</td>
                                     <td>{{ $solicitudes->descripcion ?? '' }}</td>
                                     <td>{{ $solicitudes->observacion_revision ?? '' }}</td>
+
                                     <td style="text-align: center">
                                         <button type="button" class="btn btn-sm btn-link font-weight-bold btn-historial"
                                             data-id="{{ $solicitudes->id }}">
@@ -55,34 +74,22 @@
                                     </td>
                                     <td style="text-align: center">
                                         <div class="btn-group">
-
                                             @if ($solicitudes->estado == 'Pendiente')
                                                 <form
                                                     action="{{ route('admin.solicitud_compras.aprobar', $solicitudes->id) }}"
                                                     method="POST" class="form-aprobar" style="display:inline;">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button type="submit" class="btn btn-success btn-sm" title="Aprobar">
-                                                        <i class="fas fa-check"></i>
-                                                    </button>
+                                                    @csrf @method('PATCH')
+                                                    <button type="submit" class="btn btn-success btn-sm"><i
+                                                            class="fas fa-check"></i></button>
                                                 </form>
-
                                                 <form
                                                     action="{{ route('admin.solicitud_compras.rechazar', $solicitudes->id) }}"
                                                     method="POST" class="form-rechazar" style="display:inline;">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <button type="submit" class="btn btn-danger btn-sm" title="Rechazar">
-                                                        <i class="fas fa-times"></i>
-                                                    </button>
+                                                    @csrf @method('PATCH')
+                                                    <button type="submit" class="btn btn-danger btn-sm"><i
+                                                            class="fas fa-times"></i></button>
                                                 </form>
                                             @endif
-
-                                            {{-- <a href="{{ url('/admin/inventarios?buscar=' . $solicitudes->item->codigo) }}"
-                                                class="btn btn-info btn-sm" title="Ver Inventario">
-                                                <i class="fas fa-boxes"></i>
-                                            </a> --}}
-
                                         </div>
                                     </td>
                                 </tr>
@@ -205,7 +212,10 @@
                 "lengthChange": true,
                 "autoWidth": false,
                 "dom": '<lB>frtip',
-                "lengthMenu": [[10, 25, 50, -1], [10, 25, 50, "Todos"]],
+                "lengthMenu": [
+                    [10, 25, 50, -1],
+                    [10, 25, 50, "Todos"]
+                ],
                 "buttons": [{
                         extend: 'pdf',
                         text: '<i class="fas fa-file-pdf"></i> PDF',
