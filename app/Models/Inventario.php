@@ -12,7 +12,7 @@ class Inventario extends Model
     protected $fillable = [
         'bodega_id',
         'item_id',
-        'ubicaciones_id',
+        'ubicacion_id',
         'fila_id',
         'cajon_id',
         'stock',
@@ -42,7 +42,7 @@ class Inventario extends Model
 
     public function ubicacion()
     {
-        return $this->belongsTo(Ubicacion::class, 'ubicaciones_id');
+        return $this->belongsTo(Ubicacion::class, 'ubicacion_id');
     }
 
     public function cajon()

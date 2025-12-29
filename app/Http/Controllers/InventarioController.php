@@ -28,6 +28,8 @@ class InventarioController extends Controller
                 $query->where('bodega_id', $bodegaId);
             })
             ->where('estado', 1)
+            ->whereNotNull('ubicacion_id')   // CLAVE
+        
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -58,9 +60,9 @@ class InventarioController extends Controller
             'item_id' => 'required|exists:items,id',
             'bodega_id' => 'required|exists:bodegas,id',
             'ubicacion_id' => 'required|exists:ubicacions,id',
-            'fila_id' => 'required|exists:percha_filas,id',
-            'cajon_id' => 'required|exists:percha_cajons,id',
-            'cantidad' => 'required|integer|min:1',
+            'fila_id' => 'nullable|exists:percha_filas,id',
+            'cajon_id' => 'nullable|exists:percha_cajons,id',
+
         ], [
             'item_id.required' => 'Debe seleccionar un item',
             'bodega_id.required' => 'Debe seleccionar una bodega',
@@ -70,14 +72,19 @@ class InventarioController extends Controller
             'cantidad.required' => 'Debe ingresar una cantidad',
             'cantidad.min' => 'La cantidad debe ser mayor a 0',
         ]);
+        $ubicacion = Ubicacion::findOrFail($request->ubicacion_id);
 
+        // VALIDACIÓN CORRECTA
+        $esZona = $ubicacion->tipo === 'Zona';
         try {
+            $item = Item::findOrFail($request->item_id);
+            $cantidad = $item->cantidad; //cantidad real del item
             DB::beginTransaction();
 
             // Verificar si ya existe inventario en esa ubicación exacta
             $existente = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_id)
-                ->where('ubicaciones_id', $request->ubicacion_id)
+                ->where('ubicacion_id', $request->ubicacion_id)
                 ->where('fila_id', $request->fila_id)
                 ->where('cajon_id', $request->cajon_id)
                 ->where('estado', 1)
@@ -85,17 +92,17 @@ class InventarioController extends Controller
 
             if ($existente) {
                 // Si existe, incrementar el stock
-                $existente->increment('stock', $request->cantidad);
+                $existente->increment('stock', $cantidad);
                 $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
             } else {
                 // Si no existe, crear nuevo registro
                 Inventario::create([
                     'item_id' => $request->item_id,
                     'bodega_id' => $request->bodega_id,
-                    'ubicaciones_id' => $request->ubicacion_id,
-                    'fila_id' => $request->fila_id,
-                    'cajon_id' => $request->cajon_id,
-                    'stock' => $request->cantidad,
+                    'ubicacion_id' => $request->ubicacion_id,
+                    'fila_id' => $esZona ? null : $request->fila_id,
+                    'cajon_id' => $esZona ? null : $request->cajon_id,
+                    'stock' => $cantidad,
                     'id_auditoria' => auth()->id(),
                     'estado' => true,
                 ]);
@@ -148,7 +155,7 @@ class InventarioController extends Controller
                 ->map(function ($u) {
                     return [
                         'id' => $u->id,
-                        // 👇 TEXTO FINAL QUE SE VERÁ EN EL SELECT
+                        // TEXTO FINAL QUE SE VERÁ EN EL SELECT
                         'label' => "{$u->tipo} - {$u->nombre_principal}",
                     ];
                 });
@@ -227,7 +234,7 @@ class InventarioController extends Controller
                 return [
                     'id' => $cajon->id,
                     'nombre' => $cajon->nombre_cajon,
-                 
+
                 ];
             });
 

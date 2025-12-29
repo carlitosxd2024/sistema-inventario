@@ -36,7 +36,7 @@
     @endif
 
     {{-- TARJETAS RESUMEN --}}
-    <div class="row mb-3">
+    <div class="row mb-2">
         <div class="col-lg-3 col-md-6">
             <div class="small-box bg-primary">
                 <div class="inner">
@@ -80,20 +80,21 @@
 
     {{-- FORMULARIO DE ASIGNACIÓN --}}
     <div class="card">
-        <div class="card-header bg-info">
-            <h3 class="card-title"><i class="fas fa-plus-circle"></i> <b>Asignar Item a Ubicación</b></h3>
+        <div class="card-header bg-info py-2">
+            <h3 class="card-title mb-0"><i class="fas fa-plus-circle"></i> <b>Asignar Item a Ubicación</b></h3>
         </div>
         <form method="POST" action="{{ route('admin.inventarios.asignar') }}" id="formAsignar">
             @csrf
-            <div class="card-body">
+            <div class="card-body py-2">
                 <div class="row">
                     {{-- ITEM --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Item <span class="text-danger">*</span></label>
-                            <select name="item_id" class="form-control select2" required style="width: 100%;">
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Item <span class="text-danger">*</span></label>
+                            <select name="item_id" class="form-control form-control-sm select2" required
+                                style="width: 100%;">
                                 <option value="">-- Seleccione un Item --</option>
-                                @foreach (\App\Models\Item::where('estado', 1)->orderBy('nombre')->get() as $item)
+                                @foreach (\App\Models\Item::where('estado', 1)->orderBy('codigo')->get() as $item)
                                     <option value="{{ $item->id }}" {{ old('item_id') == $item->id ? 'selected' : '' }}>
                                         {{ $item->codigo }} - {{ $item->nombre }}
                                     </option>
@@ -103,10 +104,10 @@
                     </div>
 
                     {{-- BODEGA --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Bodega <span class="text-danger">*</span></label>
-                            <select name="bodega_id" id="a_bodega" class="form-control" required>
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Bodega <span class="text-danger">*</span></label>
+                            <select name="bodega_id" id="a_bodega" class="form-control form-control-sm" required>
                                 <option value="">-- Seleccione una Bodega --</option>
                                 @foreach ($bodegas as $bodega)
                                     <option value="{{ $bodega->id }}"
@@ -119,102 +120,89 @@
                     </div>
 
                     {{-- UBICACIÓN --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Ubicación <span class="text-danger">*</span></label>
-                            <select name="ubicacion_id" id="a_ubicacion" class="form-control" required disabled>
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Ubicación <span class="text-danger">*</span></label>
+                            <select name="ubicacion_id" id="a_ubicacion" class="form-control form-control-sm" required
+                                disabled>
                                 <option value="">-- Primero seleccione Bodega --</option>
                             </select>
                         </div>
                     </div>
 
                     {{-- FILA --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Fila <span class="text-danger">*</span></label>
-                            <select name="fila_id" id="a_fila" class="form-control" required disabled>
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Fila <span class="text-danger">*</span></label>
+                            <select name="fila_id" id="a_fila" class="form-control form-control-sm" required disabled>
                                 <option value="">-- Primero seleccione Ubicación --</option>
                             </select>
                         </div>
                     </div>
 
                     {{-- CAJÓN --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Cajón <span class="text-danger">*</span></label>
-                            <select name="cajon_id" id="a_cajon" class="form-control" required disabled>
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Cajón <span class="text-danger">*</span></label>
+                            <select name="cajon_id" id="a_cajon" class="form-control form-control-sm" required disabled>
                                 <option value="">-- Primero seleccione Fila --</option>
                             </select>
                         </div>
                     </div>
 
-                    {{-- CANTIDAD --}}
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label>Cantidad <span class="text-danger">*</span></label>
-                            <input type="number" name="cantidad" min="1" class="form-control"
-                                value="{{ old('cantidad', 1) }}" required>
+                    {{-- BOTONES --}}
+                    <div class="col-md-4 col-sm-12 d-flex align-items-end">
+                        <div class="form-group mb-2 w-100">
+                            <button type="submit" class="btn btn-success btn-sm mr-1">
+                                <i class="fas fa-save"></i> Asignar
+                            </button>
+                            <button type="reset" class="btn btn-secondary btn-sm" id="btnLimpiar">
+                                <i class="fas fa-eraser"></i> Limpiar
+                            </button>
                         </div>
                     </div>
                 </div>
-            </div>
-
-            <div class="card-footer">
-                <button type="submit" class="btn btn-success">
-                    <i class="fas fa-save"></i> Asignar Item
-                </button>
-                <button type="reset" class="btn btn-secondary" id="btnLimpiar">
-                    <i class="fas fa-eraser"></i> Limpiar
-                </button>
             </div>
         </form>
     </div>
 
     {{-- TABLA DE INVENTARIO --}}
-    <div class="card mt-3">
-        <div class="card-header bg-primary">
-            <h3 class="card-title"><i class="fas fa-list"></i> <b>Inventario Registrado</b></h3>
+    <div class="card mt-2">
+        <div class="card-header bg-primary py-2">
+            <h3 class="card-title mb-0"><i class="fas fa-list"></i> <b>Inventario Registrado</b></h3>
         </div>
-        <div class="card-body">
+        <div class="card-body" style="min-height: 500px;">
             <table class="table table-bordered table-hover table-sm" id="tablaInventario">
                 <thead class="bg-primary">
                     <tr>
-                        <th width="5%">#</th>
-                        <th>Item</th>
-                        <th>Bodega</th>
-                        <th>Ubicación</th>
-                        <th>Fila</th>
-                        <th>Cajón</th>
-                        <th width="8%">Stock</th>
-                        <th width="12%">Acciones</th>
+                        <th class="text-center" width="5%">#</th>
+                        <th class="text-center">Item</th>
+                        <th class="text-center">Bodega</th>
+                        <th class="text-center">Ubicación</th>
+                        <th class="text-center">Fila</th>
+                        <th class="text-center">Cajón</th>
+                        <th class="text-center">Stock Actual</th>
+                        <th class="text-center no-export">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($inventarios as $inv)
                         <tr>
                             <td class="text-center">{{ $loop->iteration }}</td>
-                            <td>
+                            <td class="text-center">
                                 <strong>{{ $inv->item->codigo }}</strong><br>
                                 <small>{{ $inv->item->nombre }}</small>
                             </td>
-                            <td>{{ $inv->bodega->nombre }}</td>
-                            <td>{{ $inv->ubicacion->nombre_principal }}</td>
-                            <td>{{ $inv->fila->nombre ?? '-' }}</td>
-                            <td>{{ $inv->cajon->nombre_cajon ?? '-' }}</td>
+                            <td class="text-center">{{ $inv->bodega->nombre }}</td>
+                            <td class="text-center">{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}</td>
+                            <td class="text-center">{{ $inv->fila->nombre ?? '-' }}</td>
+                            <td class="text-center">{{ $inv->cajon->nombre_cajon ?? '-' }}</td>
                             <td class="text-center">
                                 <span class="badge {{ $inv->stock_badge_class }}">
                                     {{ $inv->stock }}
                                 </span>
                             </td>
                             <td class="text-center">
-                                <button class="btn btn-success btn-sm" data-toggle="modal"
-                                    data-target="#modalStock{{ $inv->id }}" title="Agregar Stock">
-                                    <i class="fas fa-plus"></i>
-                                </button>
-                                <button class="btn btn-warning btn-sm" data-toggle="modal"
-                                    data-target="#modalReducir{{ $inv->id }}" title="Reducir Stock">
-                                    <i class="fas fa-minus"></i>
-                                </button>
                                 <a href="{{ route('admin.inventarios.show', $inv->id) }}" class="btn btn-info btn-sm"
                                     title="Ver Detalles">
                                     <i class="fas fa-eye"></i>
@@ -305,23 +293,55 @@
 
 @stop
 
+{{-- SECCIÓN CSS --}}
 @section('css')
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.bootstrap4.min.css">
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <style>
         .select2-container .select2-selection--single {
-            height: 38px !important;
+            height: 32px !important;
         }
 
         .select2-container--default .select2-selection--single .select2-selection__rendered {
-            line-height: 38px !important;
+            line-height: 30px !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 30px !important;
+        }
+
+        .dt-buttons .btn {
+            margin-right: 8px;
+        }
+
+        .form-control-sm {
+            height: calc(1.5em + .5rem + 2px) !important;
+            padding: .25rem .5rem !important;
+            font-size: .875rem !important;
+        }
+
+        .small-box {
+            margin-bottom: 10px !important;
+        }
+
+        .card {
+            margin-bottom: 10px !important;
         }
     </style>
 @stop
 
+{{-- SECCIÓN JS --}}
 @section('js')
     <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.bootstrap4.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 
     <script>
@@ -329,21 +349,87 @@
             // Inicializar DataTable solo si hay filas
             @if ($inventarios->count() > 0)
                 try {
-                    $('#tablaInventario').DataTable({
+                    let table = $('#tablaInventario').DataTable({
                         language: {
-                            url: '//cdn.datatables.net/plug-ins/1.13.4/i18n/es-ES.json'
+                            emptyTable: "No hay información",
+                            info: "Mostrando _START_ a _END_ de _TOTAL_ items",
+                            infoEmpty: "Mostrando 0 a 0 de 0 items",
+                            infoFiltered: "(Filtrado de _MAX_ total items)",
+                            lengthMenu: "Mostrar _MENU_ items",
+                            search: "Buscar:",
+                            zeroRecords: "Sin resultados encontrados",
+                            paginate: {
+                                first: "Primero",
+                                last: "Último",
+                                next: "Siguiente",
+                                previous: "Anterior"
+                            }
                         },
                         order: [
                             [0, 'desc']
-                        ],
+                        ], // Ordenar por la primera columna (ID) de forma descendente
                         pageLength: 25,
                         columnDefs: [{
-                                orderable: false,
-                                targets: 7
-                            } // Desactivar ordenamiento en columna de acciones
+                            orderable: false,
+                            targets: 7 // Desactivar ordenamiento en columna de acciones
+                        }],
+                        dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
+                        buttons: [{
+                                extend: 'excelHtml5',
+                                text: '<i class="fas fa-file-excel"></i> Excel',
+                                className: 'btn btn-success btn-sm',
+                                filename: 'ReporteInventario',
+                                title: 'Inventario por Ubicación',
+                                exportOptions: {
+                                    columns: ':not(.no-export)'
+                                }
+                            },
+                            {
+                                extend: 'pdfHtml5',
+                                text: '<i class="fas fa-file-pdf"></i> PDF',
+                                className: 'btn btn-danger btn-sm',
+                                filename: 'ReporteInventario',
+                                title: 'Inventario por Ubicación',
+                                orientation: 'landscape',
+                                pageSize: 'A4',
+                                exportOptions: {
+                                    columns: ':not(.no-export)'
+                                }
+                            }
                         ],
-                        destroy: true // Permite reinicializar la tabla
+                        destroy: true
                     });
+                    // === FILTRO POR BODEGA (igual al de periodo, pero en DataTable) ===
+                    let filtroBodega = `
+    <div class="d-inline-flex align-items-center ml-2">
+        <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+            Filtro por bodega:
+        </label>
+        <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+            <option value="">---  Selecciona una  ---</option>
+            @foreach ($bodegas as $bodega)
+                <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
+            @endforeach
+        </select>
+    </div>
+`;
+
+                    // Insertar el select al lado derecho de Excel y PDF
+                    $('.dt-buttons').append(filtroBodega);
+
+                    // Filtrar por columna Bodega (índice 2)
+                    $('#filtroBodega').on('change', function() {
+                        let valor = this.value;
+
+                        if (valor === '') {
+                            // Si selecciona "Todas las bodegas", no mostrar nada
+                            table.column(2).search('^$', true, false).draw();
+                        } else {
+                            // Mostrar solo la bodega seleccionada
+                            table.column(2).search(valor, true, false).draw();
+                        }
+                    });
+                    table.column(2).search('^$', true, false).draw();
                 } catch (error) {
                     console.error('Error inicializando DataTable:', error);
                 }
@@ -397,7 +483,6 @@
                 });
             };
 
-
             // Limpiar selects dependientes
             const limpiarSelectsDependientes = () => {
                 $('#a_ubicacion').prop('disabled', true).html(
@@ -419,7 +504,6 @@
                         $('#a_ubicacion'),
                         '-- Seleccione una Ubicación --'
                     );
-
                 }
             });
 
@@ -437,7 +521,6 @@
                         $('#a_fila'),
                         '-- Seleccione una Fila --'
                     );
-
                 }
             });
 
@@ -453,7 +536,6 @@
                         $('#a_cajon'),
                         '-- Seleccione un Cajón --'
                     );
-
                 }
             });
 

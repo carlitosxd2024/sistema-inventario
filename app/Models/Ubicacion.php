@@ -35,6 +35,6 @@ class Ubicacion extends Model
 
     public function inventario()
     {
-        return $this->hasMany(Inventario::class, 'ubicaciones_id');
+        return $this->hasMany(Inventario::class, 'ubicacion_id');
     }
 }

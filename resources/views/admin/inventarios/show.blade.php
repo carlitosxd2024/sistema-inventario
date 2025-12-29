@@ -192,25 +192,7 @@
                     </div>
                 @endif
 
-                {{-- ACCIONES RÁPIDAS --}}
-                <div class="col-md-12 mt-3">
-                    <div class="card">
-                        <div class="card-header bg-dark">
-                            <h5 class="card-title mb-0"><i class="fas fa-cogs"></i> <b>Acciones Rápidas</b></h5>
-                        </div>
-                        <div class="card-body text-center">
-                            <button class="btn btn-success btn-lg" data-toggle="modal" data-target="#modalAgregarStock">
-                                <i class="fas fa-plus-circle"></i> Agregar Stock
-                            </button>
-                            <button class="btn btn-warning btn-lg" data-toggle="modal" data-target="#modalReducirStock">
-                                <i class="fas fa-minus-circle"></i> Reducir Stock
-                            </button>
-                            <a href="{{ route('admin.inventarios.ubicacion') }}" class="btn btn-secondary btn-lg">
-                                <i class="fas fa-arrow-left"></i> Volver al Listado
-                            </a>
-                        </div>
-                    </div>
-                </div>
+               
             </div>
         </div>
     </div>
