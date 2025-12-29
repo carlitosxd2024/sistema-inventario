@@ -214,16 +214,6 @@ Route::middleware(['auth'])->group(function () {
         [App\Http\Controllers\InventarioController::class, 'asignar']
     )->name('admin.inventarios.asignar');
 
-    Route::post(
-        '/admin/inventarios/{inventario}/agregar-stock',
-        [App\Http\Controllers\InventarioController::class, 'addStock']
-    )->name('admin.inventarios.addStock');
-
-    Route::post(
-        '/admin/inventarios/{inventario}/reducir-stock',
-        [App\Http\Controllers\InventarioController::class, 'reduceStock']
-    )->name('admin.inventarios.reduceStock');
-
     Route::get(
         '/admin/inventarios/{inventario}',
         [App\Http\Controllers\InventarioController::class, 'show']

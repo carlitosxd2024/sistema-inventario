@@ -61,7 +61,11 @@
                                 <select id="select_producto" class="form-control select2">
                                     <option value="">Buscar producto...</option>
                                     @foreach ($productos as $producto)
-                                        <option value="{{ $producto->id }}" data-nombre="{{ $producto->nombre }}">
+                                        <option value="{{ $producto->id }}" data-nombre="{{ $producto->nombre }}"
+                                            data-marca="{{ $producto->marca->nombre }}"
+                                            data-modelo="{{ $producto->modelo }}"
+                                            data-unidad="{{ $producto->unidadMedida->nombre }}"
+                                            data-stock="{{ $producto->stock_total ?? 0 }}">
                                             {{ $producto->codigo }} -
                                             {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
                                             {{ $producto->modelo }} -
@@ -97,7 +101,8 @@
                                             <tr>
                                                 <th>Nº</th>
                                                 <th>Producto</th>
-                                                <th>Cantidad</th>
+                                                <th class="text-center">Cantidad Solicitada</th>
+                                                <th class="text-center">Stock Actual</th>
                                                 <th style="width: 50px">Acción</th>
                                             </tr>
                                         </thead>
@@ -127,6 +132,32 @@
             </form>
         </div>
     </div>
+
+    <div class="modal fade" id="modalBodegas" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content shadow-lg">
+                <div class="modal-header bg-navy text-white">
+                    <h5 class="modal-title"><i class="fas fa-boxes mr-2"></i> Stock por Ubicación</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3">Producto: <b id="nombre-producto-modal" class="text-primary text-uppercase"></b></p>
+                    <div id="loading-inventario" class="text-center d-none">
+                        <i class="fas fa-spinner fa-spin fa-2x text-primary"></i>
+                    </div>
+                    <table class="table table-sm table-hover table-bordered" id="tabla-bodegas">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Bodega / Estantería</th>
+                                <th class="text-center">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contenido-bodegas"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 @stop
 
 @section('js')
@@ -135,7 +166,12 @@
 
         $('#btn-agregar').click(function() {
             let idProducto = $('#select_producto').val();
-            let nombreProducto = $('#select_producto').find('option:selected').data('nombre');
+            let selectedOpt = $('#select_producto').find('option:selected');
+            let nombre = selectedOpt.data('nombre');
+            let marca = selectedOpt.data('marca');
+            let modelo = selectedOpt.data('modelo');
+            let unidad = selectedOpt.data('unidad');
+            let stockTotal = selectedOpt.data('stock');
             let cantidad = $('#input_cantidad').val();
 
             if (!idProducto || cantidad < 1) {
@@ -158,23 +194,35 @@
             contadorFilas++;
 
             let fila = `
-                    <tr id="fila_${contadorFilas}">
-                        <td>${contadorFilas}</td>
-                        <td>
-                            <input type="hidden" name="items[]" value="${idProducto}">
-                            ${nombreProducto}
-                        </td>
-                        <td>
-                            <input type="hidden" name="cantidades[]" value="${cantidad}">
-                            ${cantidad}
-                        </td>
-                        <td>
-                            <button type="button" class="btn btn-danger btn-sm" onclick="eliminarFila(${contadorFilas})">
-                                <i class="fas fa-trash"></i>
+                <tr id="fila_${contadorFilas}">
+                    <td class="text-center align-middle">${contadorFilas}</td>
+                    <td class="align-middle">
+                        <input type="hidden" name="items[]" value="${idProducto}">
+                        <b class="text-uppercase">${nombre}</b><br>
+                        <small class="text-muted"><b>Marca:</b> ${marca} | <b>Mod:</b> ${modelo} | <b>Und:</b> ${unidad}</small>
+                    </td>
+                    <td class="text-center align-middle" style="width: 150px">
+                        <input type="hidden" name="cantidades[]" value="${cantidad}">
+                        <span class="badge badge-primary" style="font-size: 1rem px-3 py-2">${cantidad}</span>
+                    </td>
+                    <td class="text-center align-middle" style="width: 200px">
+                        <div class="d-flex flex-column align-items-center">
+                            <span class="badge ${stockTotal > 0 ? 'badge-success' : 'badge-danger'} mb-1" style="font-size: 0.9rem">
+                                <i class="fas fa-warehouse"></i> ${stockTotal}
+                            </span>
+                            <button type="button" class="btn btn-xs btn-outline-info border-0" 
+                                    onclick="verDesgloseBodegas(${idProducto}, '${nombre}')">
+                                <i class="fas fa-eye"></i> Detalle bodegas
                             </button>
-                        </td>
-                    </tr>
-                `;
+                        </div>
+                    </td>
+                    <td class="text-center align-middle" style="width: 50px">
+                        <button type="button" class="btn btn-danger btn-sm shadow-sm" onclick="eliminarFila(${contadorFilas})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
 
             $('#tabla_cuerpo').append(fila);
             reenumerarFilas();
@@ -240,5 +288,65 @@
                 });
             });
         });
+
+        const URL_DETALLE_INVENTARIO = "{{ route('admin.inventario.get_detalle', ['id' => ':id']) }}";
+
+        function verDesgloseBodegas(id, nombre) {
+            if (!id) return;
+
+            $('#nombre-producto-modal').text(nombre);
+            $('#contenido-bodegas').empty();
+            $('#loading-inventario').removeClass('d-none');
+            $('#modalBodegas').modal('show');
+
+            // Reemplazamos el comodín :id por el ID real del producto
+            let url = URL_DETALLE_INVENTARIO.replace(':id', id);
+
+            $.ajax({
+                url: url,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    let html = '';
+                    let totalGeneral = 0; 
+
+                    if (data.length > 0) {
+                        data.forEach(item => {
+
+                            totalGeneral += parseFloat(item.stock);
+
+                            html += `
+                            <tr>
+                                <td>
+                                    <b>${item.bodega.nombre}</b><br>
+                                    <small class="text-muted">${item.bodega.direccion}</small>
+                                </td>
+                                <td class="text-center font-weight-bold text-success">
+                                    ${item.stock}
+                                </td>
+                            </tr>`;
+                        });
+
+                        html += `
+                        <tr class="bg-light">
+                            <td class="text-right"><strong>TOTAL GENERAL:</strong></td>
+                            <td class="text-center font-weight-bold text-primary" style="font-size: 1.1rem">
+                                ${totalGeneral}
+                            </td>
+                        </tr>`;
+                    } else {
+                        html =
+                            '<tr><td colspan="2" class="text-center text-muted">Sin stock en bodegas</td></tr>';
+                    }
+
+                    $('#loading-inventario').addClass('d-none');
+                    $('#contenido-bodegas').html(html);
+                },
+                error: function(xhr) {
+                    console.error(xhr.responseText);
+                    alert("Error al consultar el inventario.");
+                }
+            });
+        }
     </script>
 @stop

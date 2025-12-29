@@ -295,6 +295,8 @@ class InventarioController extends Controller
                 ];
             });
 
+            
+
             return response()->json($response);
 
         } catch (\Exception $e) {
