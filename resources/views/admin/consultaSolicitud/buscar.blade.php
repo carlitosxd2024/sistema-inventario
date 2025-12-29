@@ -52,9 +52,13 @@
                             </div>
                             <div class="col-sm-4 border-right">
                                 <div class="description-block">
-                                    <h5 class="description-header text-primary" id="label-centro"><i class="fas fa-box"></i>
-                                        Detalle</h5>
-                                    <span class="description-text text-muted" id="res-detalle-centro">---</span>
+                                    <h5 class="description-header text-primary" id="label-centro">
+                                        <i class="fas fa-box"></i> Detalle
+                                    </h5>
+                                    {{-- Contenedor dinámico para productos --}}
+                                    <div id="contenedor-items-dinamico">
+                                        <span class="description-text text-muted" id="res-detalle-centro">---</span>
+                                    </div>
                                 </div>
                             </div>
                             <div class="col-sm-4">
@@ -156,8 +160,36 @@
 
                         // Lógica según Tipo (Compra vs Temporal)
                         if (tipoActual === 'COMPRA') {
-                            $('#label-centro').html('<i class="fas fa-shopping-cart"></i> Producto');
-                            $('#res-detalle-centro').text(d.item + ' (Cant: ' + d.cantidad + ')');
+                            $('#label-centro').html(
+                                '<i class="fas fa-shopping-cart"></i> Productos Solicitados');
+
+                            // Construir tabla o lista de productos
+                            let tablaItems = `
+                                <div class="table-responsive mt-2">
+                                    <table class="table table-sm table-bordered">
+                                        <thead class="bg-light">
+                                            <tr>
+                                                <th>Ítem</th>
+                                                <th>Cant.</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                            `;
+
+                            // Recorremos el array de productos que enviamos desde el controlador
+                            d.productos.forEach(prod => {
+                                tablaItems += `
+                                    <tr>
+                                        <td class="text-left small">${prod.nombre}</td>
+                                        <td class="text-center"><b>${prod.cantidad}</b></td>
+                                    </tr>
+                                `;
+                            });
+
+                            tablaItems += `</tbody></table></div>`;
+
+                            // Inyectamos la tabla en el contenedor
+                            $('#contenedor-items-dinamico').html(tablaItems);
                             $('#res-fechas').text(d.fecha);
 
                             // Mostrar observación si existe
@@ -168,16 +200,17 @@
                                 $('#wrapper-observacion').hide();
                             }
 
-                            $('#btn-confirmar')
-                                .hide(); // Compras no se procesan desde aquí generalmente
+                            $('#btn-confirmar').hide();
+
                         } else {
-                            // Caso Temporal
+                            // CASO TEMPORAL (Mantenemos la vista original de texto simple)
                             $('#label-centro').html('<i class="fas fa-warehouse"></i> Bodega');
-                            $('#res-detalle-centro').text(d.bodega);
+                            $('#contenedor-items-dinamico').html(
+                                `<span class="description-text text-muted">${d.bodega}</span>`);
                             $('#res-fechas').text(d.fecha);
                             $('#wrapper-observacion').hide();
 
-                            // Lógica de botón procesar para BODEGA
+                            // Lógica de botón procesar para BODEGA (tu código original)
                             if (d.puede_procesar) {
                                 let btn = $('#btn-confirmar').show();
                                 if (d.estado === 'Pendiente') {

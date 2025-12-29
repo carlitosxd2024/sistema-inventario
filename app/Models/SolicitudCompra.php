@@ -10,10 +10,8 @@ class SolicitudCompra extends Model
     use HasFactory;
 
     protected $fillable = [
-        'codigo', 
-        'user_id', 
-        'item_id', 
-        'cantidad', 
+        'codigo',
+        'user_id',
         'fecha_solicitud',
         'descripcion',
         'estado',
@@ -26,8 +24,9 @@ class SolicitudCompra extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function item()
+    //Una solicitud tiene muchos detalles
+    public function detalles()
     {
-        return $this->belongsTo(Item::class, 'item_id');
+        return $this->hasMany(SolicitudCompraDetalle::class, 'solicitud_id');
     }
 }

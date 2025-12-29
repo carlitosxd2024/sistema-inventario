@@ -30,7 +30,8 @@ class ConsultaSolicitudController extends Controller
 
         // CASO 1: REQUERIMIENTO DE COMPRA (REQ-)
         if (str_starts_with($codigo, 'REQ-')) {
-            $solicitud = SolicitudCompra::with(['usuario.departamento', 'item'])
+            // IMPORTANTE: Cargamos 'detalles.item' en lugar de solo 'item'
+            $solicitud = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
                 ->where('codigo', $codigo)
                 ->first();
 
@@ -39,14 +40,22 @@ class ConsultaSolicitudController extends Controller
 
             $propietarioDeptoId = (int) $solicitud->usuario->departamentos_id;
 
-            // VALIDACIÓN BLINDADA
             if (!$esBodeguero && $propietarioDeptoId !== $miDepartamentoId) {
                 return response()->json([
                     'success' => false,
                     'restricted' => true,
-                    'message' => 'Acceso Denegado: Esta solicitud es del ' . ($solicitud->usuario->departamento->nombre ?? 'Sistemas')
+                    'message' => 'Acceso Denegado: Esta solicitud pertenece a otro Departamento'
                 ]);
             }
+
+            // Mapeamos los detalles para enviarlos como un array limpio
+            $listaProductos = $solicitud->detalles->map(function ($detalle) {
+                return [
+                    'nombre' => $detalle->item->nombre,
+                    'cantidad' => $detalle->cantidad,
+                    'codigo_item' => $detalle->item->codigo
+                ];
+            });
 
             return response()->json([
                 'success' => true,
@@ -56,8 +65,7 @@ class ConsultaSolicitudController extends Controller
                     'codigo' => $solicitud->codigo,
                     'usuario' => $solicitud->usuario->name,
                     'departamento' => $solicitud->usuario->departamento->nombre ?? 'N/A',
-                    'item' => $solicitud->item->nombre,
-                    'cantidad' => $solicitud->cantidad,
+                    'productos' => $listaProductos,
                     'fecha' => date('d/m/Y', strtotime($solicitud->fecha_solicitud)),
                     'descripcion' => $solicitud->descripcion,
                     'observacion' => $solicitud->observacion_revision,

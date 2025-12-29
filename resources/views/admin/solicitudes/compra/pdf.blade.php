@@ -166,21 +166,24 @@
             </tr>
         </thead>
         <tbody>
-            <tr>
-                <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">{{ $solicitud->item->codigo }}
-                </td>
-                <td style="border: 1px solid #ddd; padding: 10px;">
-                    <b>{{ $solicitud->item->nombre }}</b><br>
-                    <small>U. Medida: {{ $solicitud->item->unidadMedida->nombre ?? 'N/A' }}</small>
-                </td>
-                <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
-                    {{ $solicitud->item->marca->nombre ?? 'S/M' }}<br>
-                    <small>{{ $solicitud->item->modelo ?? '' }}</small>
-                </td>
-                <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
-                    <strong>{{ $solicitud->cantidad }}</strong>
-                </td>
-            </tr>
+            @foreach ($solicitud->detalles as $detalle)
+                <tr>
+                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
+                        {{ $detalle->item->codigo }}
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 10px;">
+                        <b>{{ $detalle->item->nombre }}</b><br>
+                        <small>U. Medida: {{ $detalle->item->unidadMedida->nombre ?? 'N/A' }}</small>
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
+                        {{ $detalle->item->marca->nombre ?? 'S/M' }}<br>
+                        <small>{{ $detalle->item->modelo ?? '' }}</small>
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
+                        <strong>{{ $detalle->cantidad }}</strong>
+                    </td>
+                </tr>
+            @endforeach
         </tbody>
     </table>
 

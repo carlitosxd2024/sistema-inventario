@@ -56,23 +56,32 @@
                         <hr>
 
                         <div class="row mt-3">
-                            <div class="col-md-5 form-group">
+                            <div class="col-md-5">
                                 <label>Producto / Item <span class="text-danger">*</span></label>
-                                <select id="select_producto" name="item_id" class="form-control select2" required>
-                                    <option value="">Escriba el nombre del producto...</option>
+                                <select id="select_producto" class="form-control select2">
+                                    <option value="">Buscar producto...</option>
                                     @foreach ($productos as $producto)
-                                        <option value="{{ $producto->id }}">{{ $producto->codigo }} -
-                                            {{ $producto->nombre }} - {{ $producto->marca->nombre }} - {{ $producto->modelo }} -
-                                            {{ $producto->unidadMedida->nombre }}</option>
+                                        <option value="{{ $producto->id }}" data-nombre="{{ $producto->nombre }}">
+                                            {{ $producto->codigo }} -
+                                            {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
+                                            {{ $producto->modelo }} -
+                                            {{ $producto->unidadMedida->nombre }}
+                                        </option>
                                     @endforeach
                                 </select>
                             </div>
-                            <div class="col-md-3 form-group">
+                            <div class="col-md-2">
                                 <label>Cantidad <span class="text-danger">*</span></label>
-                                <input type="number" id="input_cantidad" name="cantidad" class="form-control"
-                                    min="1" value="1" required>
+                                <input type="number" id="input_cantidad" class="form-control" min="1"
+                                    value="1">
                             </div>
-                            <div class="col-md-4 form-group">
+                            <div class="col-md-2">
+                                <label>&nbsp;</label>
+                                <button type="button" id="btn-agregar" class="btn btn-primary btn-block">
+                                    <i class="fas fa-plus"></i> Añadir
+                                </button>
+                            </div>
+                            <div class="col-md-3 form-group">
                                 <label>Fecha de Solicitud</label>
                                 <input type="date" name="fecha_solicitud" class="form-control"
                                     value="{{ $fecha_hoy }}" readonly>
@@ -81,25 +90,19 @@
 
                         <div class="row mt-4">
                             <div class="col-12">
-                                <label>Inventario del Producto:</label>
+                                <label>Productos Seleccionados:</label>
                                 <div class="table-responsive">
                                     <table class="table table-bordered table-striped">
                                         <thead class="bg-navy">
                                             <tr>
-                                                <th style="width: 50px">Nº</th>
+                                                <th>Nº</th>
                                                 <th>Producto</th>
-                                                <th>Bodega</th>
-                                                <th style="width: 150px">Cantidad</th>
+                                                <th>Cantidad</th>
+                                                <th style="width: 50px">Acción</th>
                                             </tr>
                                         </thead>
                                         <tbody id="tabla_cuerpo">
-                                            {{-- Aquí se insertará el contenido mediante JS --}}
-                                            <tr id="fila_vacia">
-                                                <td colspan="4" class="text-center text-muted">
-                                                    <em>Debe seleccionar un producto arriba para visualizar el
-                                                        inventario...</em>
-                                                </td>
-                                            </tr>
+                                            {{-- Aquí se cargarán los productos dinámicamente --}}
                                         </tbody>
                                     </table>
                                 </div>
@@ -128,6 +131,70 @@
 
 @section('js')
     <script>
+        let contadorFilas = 0;
+
+        $('#btn-agregar').click(function() {
+            let idProducto = $('#select_producto').val();
+            let nombreProducto = $('#select_producto').find('option:selected').data('nombre');
+            let cantidad = $('#input_cantidad').val();
+
+            if (!idProducto || cantidad < 1) {
+                Swal.fire('Error', 'Seleccione un producto y cantidad válida', 'error');
+                return;
+            }
+
+            let existe = false;
+            $('input[name="items[]"]').each(function() {
+                if ($(this).val() == idProducto) {
+                    existe = true;
+                }
+            });
+
+            if (existe) {
+                Swal.fire('Producto Duplicado', 'Este producto ya ha sido agregado a la lista.', 'error');
+                return;
+            }
+
+            contadorFilas++;
+
+            let fila = `
+                    <tr id="fila_${contadorFilas}">
+                        <td>${contadorFilas}</td>
+                        <td>
+                            <input type="hidden" name="items[]" value="${idProducto}">
+                            ${nombreProducto}
+                        </td>
+                        <td>
+                            <input type="hidden" name="cantidades[]" value="${cantidad}">
+                            ${cantidad}
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="eliminarFila(${contadorFilas})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+
+            $('#tabla_cuerpo').append(fila);
+            reenumerarFilas();
+            // Limpiar select y cantidad
+            $('#select_producto').val(null).trigger('change');
+            $('#input_cantidad').val(1);
+        });
+
+        function eliminarFila(index) {
+            $(`#fila_${index}`).remove();
+            reenumerarFilas();
+        }
+
+        function reenumerarFilas() {
+            $('#tabla_cuerpo tr').each(function(index) {
+                // index empieza en 0, así que sumamos 1
+                $(this).find('td:first').text(index + 1);
+            });
+        }
+
         $(document).ready(function() {
             // Inicializar Select2
             $('#select_producto').select2({
@@ -136,41 +203,6 @@
                 allowClear: true,
                 width: '100%'
             });
-
-            // Eventos
-            $('#select_producto').on('change', actualizarTabla);
-            $('#input_cantidad').on('input', actualizarTabla);
-
-            // Función para actualizar la tabla
-            function actualizarTabla() {
-                let idProducto = $('#select_producto').val();
-                let nombreProducto = $('#select_producto').find('option:selected').text();
-                let cantidad = $('#input_cantidad').val();
-                let bodegaHtml = $('select[name="bodega_id"]').prop('outerHTML'); // Mantenemos el select de bodega
-
-                let cuerpo = $('#tabla_cuerpo');
-
-                if (idProducto) {
-                    // Si hay producto, mostramos la fila con datos
-                    cuerpo.html(`
-                        <tr>
-                            <td>1</td>
-                            <td><strong>${nombreProducto}</strong></td>
-                            <td>${bodegaHtml}</td>
-                            <td class="font-weight-bold">${cantidad}</td>
-                        </tr>
-                    `);
-                } else {
-                    // Si está vacío (o se presiona la X), volvemos al mensaje que ocupa todo
-                    cuerpo.html(`
-                        <tr id="fila_vacia">
-                            <td colspan="4" class="text-center text-muted">
-                                <em>Debe seleccionar un producto arriba para visualizar el inventario...</em>
-                            </td>
-                        </tr>
-                    `);
-                }
-            }
 
             // Lógica de Guardado
             $('#btn-guardar').click(function(e) {
@@ -202,7 +234,7 @@
 
                         setTimeout(function() {
                             form[0].reset();
-                            window.location.reload(); 
+                            window.location.reload();
                         }, 3000);
                     }
                 });

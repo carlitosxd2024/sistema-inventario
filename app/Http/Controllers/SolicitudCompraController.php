@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Item;
 use App\Models\SolicitudCompra;
+use App\Models\SolicitudCompraDetalle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -34,22 +35,20 @@ class SolicitudCompraController extends Controller
      */
     public function store(Request $request)
     {
-
         $request->validate([
-            'item_id' => 'required|exists:items,id',
-            'cantidad' => 'required|integer|min:1',
+            'items' => 'required|array|min:1',
+            'items.*' => 'required|exists:items,id',
+            'cantidades' => 'required|array|min:1',
+            'cantidades.*' => 'required|integer|min:1',
             'fecha_solicitud' => 'required|date',
             'descripcion' => 'nullable|string',
         ]);
 
         try {
-
             $solicitud = DB::transaction(function () use ($request) {
-                // 1. Crear Solicitud
+                // 1. Crear Cabecera
                 $solicitud = SolicitudCompra::create([
                     'user_id' => auth()->id(),
-                    'item_id' => $request->item_id,
-                    'cantidad' => $request->cantidad,
                     'fecha_solicitud' => $request->fecha_solicitud,
                     'descripcion' => $request->descripcion,
                     'estado' => 'Pendiente',
@@ -58,8 +57,17 @@ class SolicitudCompraController extends Controller
                 $codigo = 'REQ-' . str_pad($solicitud->id, 6, '0', STR_PAD_LEFT);
                 $solicitud->update(['codigo' => $codigo]);
 
-                // 2. Registrar primer movimiento en el Histórico
-                DB::table('historial_solicitudes')->insert([
+                // 2. Crear Detalles (Múltiples productos)
+                foreach ($request->items as $index => $item_id) {
+                    SolicitudCompraDetalle::create([
+                        'solicitud_id' => $solicitud->id,
+                        'item_id' => $item_id,
+                        'cantidad' => $request->cantidades[$index],
+                    ]);
+                }
+
+                // 3. Registrar Histórico
+                DB::table('solicitud_compra_historial')->insert([
                     'solicitud_id' => $solicitud->id,
                     'estado' => 'Pendiente',
                     'observacion' => 'Solicitud creada por el usuario.',
@@ -71,25 +79,18 @@ class SolicitudCompraController extends Controller
                 return $solicitud;
             });
 
-            // Carga de relaciones necesarias para el PDF (Usuario e Ítem)
-            $solicitud->load(['usuario', 'item']);
+            // Para el PDF, asegúrate de cargar la relación 'detalles.item'
+            $solicitud->load(['usuario', 'detalles.item']);
 
-            // Preparación y generación del PDF
-            $data = [
+            $pdf = PDF::loadView('admin.solicitudes.compra.pdf', [
                 'solicitud' => $solicitud,
                 'fechaHoy' => date('d/m/Y')
-            ];
-
-            $pdf = PDF::loadView('admin.solicitudes.compra.pdf', $data)
-                ->setPaper('a4', 'portrait');
+            ])->setPaper('a4', 'portrait');
 
             return $pdf->download($solicitud->codigo . '.pdf');
 
         } catch (\Exception $e) {
-            return redirect()->back()
-                ->with('mensaje', 'Error al procesar la solicitud de compra: ' . $e->getMessage())
-                ->with('icono', 'error')
-                ->withInput(); // Mantiene los datos que el usuario ya escribió
+            return redirect()->back()->with('mensaje', 'Error: ' . $e->getMessage())->with('icono', 'error')->withInput();
         }
     }
 

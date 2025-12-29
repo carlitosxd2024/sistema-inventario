@@ -10,22 +10,30 @@ return new class extends Migration {
      */
     public function up(): void
     {
+        // 1. Cabecera de la Solicitud (Maestro)
         Schema::create('solicitud_compras', function (Blueprint $table) {
             $table->id();
             $table->string('codigo')->unique()->nullable();
-            $table->foreignId('user_id')->constrained('users')->onDelete('restrict');
-            $table->foreignId('item_id')->constrained('items')->onDelete('restrict');
-            $table->integer('cantidad');
+            $table->foreignId('user_id')->constrained('users');
             $table->date('fecha_solicitud');
-            $table->text('descripcion')->nullable(); // Justificación del solicitante
-            $table->text('observacion_revision')->nullable(); // Razón del rechazo/aprobación
+            $table->text('descripcion')->nullable();
+            $table->text('observacion_revision')->nullable();
             $table->enum('estado', ['Pendiente', 'Aprobado', 'Rechazado'])->default('Pendiente');
             $table->integer('estado_impresion')->default(0);
             $table->timestamps();
         });
 
-        // Tabla Histórica (Auditoría)
-        Schema::create('historial_solicitudes', function (Blueprint $table) {
+        // 2. Detalles de la Solicitud (Los productos)
+        Schema::create('solicitud_compra_detalles', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('solicitud_id')->constrained('solicitud_compras')->onDelete('cascade');
+            $table->foreignId('item_id')->constrained('items');
+            $table->integer('cantidad');
+            $table->timestamps();
+        });
+
+        // 3. Historial (Se mantiene igual, apunta a la cabecera)
+        Schema::create('solicitud_compra_historial', function (Blueprint $table) {
             $table->id();
             $table->foreignId('solicitud_id')->constrained('solicitud_compras')->onDelete('cascade');
             $table->string('estado');

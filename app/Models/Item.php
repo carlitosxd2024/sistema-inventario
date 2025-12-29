@@ -64,10 +64,14 @@ class Item extends Model
         return $this->belongsTo(User::class, 'id_auditoria');
     }
 
-
     // Relación con inventarios
     public function inventarios()
     {
         return $this->hasMany(Inventario::class, 'item_id');
+    }
+
+    public function detallesSolicitud()
+    {
+        return $this->hasMany(SolicitudCompraDetalle::class, 'item_id');
     }
 }
