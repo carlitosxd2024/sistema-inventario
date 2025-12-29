@@ -141,7 +141,7 @@
                     <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-3">Producto: <b id="nombre-producto-modal" class="text-primary"></b></p>
+                    <p class="mb-3">Producto: <b id="nombre-producto-modal" class="text-primary text-uppercase"></b></p>
                     <div id="loading-inventario" class="text-center d-none">
                         <i class="fas fa-spinner fa-spin fa-2x text-primary"></i>
                     </div>

@@ -100,9 +100,13 @@ class SolicitudCompraController extends Controller
 
     public function aprobacionItems()
     {
-        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
-            ->latest()
-            ->get();
+
+        $solicitudes_compra = SolicitudCompra::with([
+            'detalles.item' => function ($query) {
+                $query->withSum('inventarios as stock_total', 'stock');
+            },
+            'usuario.departamento'
+        ])->latest()->get();
 
         return view('admin.solicitudes.compra.aprobarItem', compact('solicitudes_compra'));
     }

@@ -20,6 +20,7 @@
                                 <th scope="col" style="text-align: center">Nro</th>
                                 <th scope="col" style="text-align: center">Producto/Item</th>
                                 <th scope="col" style="text-align: center">Cantidad</th>
+                                <th scope="col" style="text-align: center">Stock</th>
                                 <th scope="col" style="text-align: center">Fecha Solicitud</th>
                                 <th scope="col" style="text-align: center">Nombre Solicitante</th>
                                 <th scope="col" style="text-align: center">Departamento</th>
@@ -52,6 +53,30 @@
                                                 <li><b>{{ $detalle->cantidad }}</b></li>
                                             @endforeach
                                         </ul>
+                                    </td>
+
+                                    <td style="text-align: center">
+                                        {{-- Solo mostramos el stock si la solicitud está pendiente de aprobación --}}
+                                        @if ($solicitudes->estado == 'Pendiente')
+                                            <ul class="list-unstyled mb-0">
+                                                @foreach ($solicitudes->detalles as $detalle)
+                                                    @php $stockTotal = $detalle->item->stock_total ?? 0; @endphp
+                                                    <li class="mb-1">
+                                                        <span
+                                                            class="badge {{ $stockTotal > 0 ? 'badge-success' : 'badge-danger' }}">
+                                                            {{ $stockTotal }}
+                                                        </span>
+                                                        <button type="button" class="btn btn-xs btn-link p-0 ml-1"
+                                                            onclick="verDesgloseBodegas({{ $detalle->item_id }}, '{{ $detalle->item->nombre }}')"
+                                                            title="Ver detalle por bodegas">
+                                                            <i class="fas fa-eye text-info"></i>
+                                                        </button>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @else
+                                            <span class="text-muted">-</span>
+                                        @endif
                                     </td>
 
                                     <td>{{ \Carbon\Carbon::parse($solicitudes->fecha_solicitud)->format('d/m/Y') }}</td>
@@ -95,6 +120,29 @@
                                 </tr>
                             @endforeach
                         </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalBodegas" tabindex="-1" role="dialog" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content shadow-lg">
+                <div class="modal-header bg-navy text-white">
+                    <h5 class="modal-title"><i class="fas fa-warehouse mr-2"></i> Existencias por Bodega</h5>
+                    <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <p>Producto: <b id="nombre-producto-modal" class="text-primary text-uppercase"></b></p>
+                    <table class="table table-sm table-bordered">
+                        <thead class="bg-light text-center">
+                            <tr>
+                                <th>Bodega / Ubicación</th>
+                                <th>Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody id="contenido-bodegas"></tbody>
                     </table>
                 </div>
             </div>
@@ -338,5 +386,41 @@
                 timeline.html('<p class="text-center text-danger">Error al cargar los datos.</p>');
             });
         });
+
+        // Agrega esto al inicio de tu sección de scripts
+        const URL_DETALLE_STOCK = "{{ route('admin.inventario.get_detalle', ['id' => ':id']) }}";
+
+        function verDesgloseBodegas(id, nombre) {
+            $('#nombre-producto-modal').text(nombre);
+            $('#contenido-bodegas').html(
+                '<tr><td colspan="2" class="text-center"><i class="fas fa-spinner fa-spin"></i></td></tr>');
+            $('#modalBodegas').modal('show');
+
+            let url = URL_DETALLE_STOCK.replace(':id', id);
+
+            $.get(url, function(data) {
+                let html = '';
+                let total = 0;
+                if (data.length > 0) {
+                    data.forEach(item => {
+                        total += parseFloat(item.stock);
+                        html += `
+                        <tr>
+                            <td>
+                                <b>${item.bodega.nombre}</b><br>
+                                <small>${item.bodega.direccion || ''}</small>
+                            </td>
+                            <td class="text-center font-weight-bold text-success">${item.stock}</td>
+                        </tr>`;
+                    });
+                    html +=
+                        `<tr class="bg-light"><td class="text-right"><b>TOTAL:</b></td><td class="text-center text-primary"><b>${total}</b></td></tr>`;
+                } else {
+                    html =
+                        '<tr><td colspan="2" class="text-center text-muted">No hay stock físico en ninguna bodega.</td></tr>';
+                }
+                $('#contenido-bodegas').html(html);
+            });
+        }
     </script>
 @stop
