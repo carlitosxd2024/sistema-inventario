@@ -178,9 +178,21 @@
 
                             // Recorremos el array de productos que enviamos desde el controlador
                             d.productos.forEach(prod => {
+
+                                let detallesExtra = `
+                                <br>
+                                <small class="text-muted">
+                                    Marca: ${prod.marca.nombre || 'N/A'} | 
+                                    Mod: ${prod.modelo || 'N/A'} | 
+                                    Und: ${prod.unidad.nombre || '---'}
+                                </small>`;
+
                                 tablaItems += `
                                     <tr>
-                                        <td class="text-left small">${prod.nombre}</td>
+                                        <td class="text-left">
+                                            <span class="font-weight-bold text-uppercase">${prod.nombre}</span>
+                                            ${detallesExtra}
+                                        </td>                                                                                              
                                         <td class="text-center"><b>${prod.cantidad}</b></td>
                                     </tr>
                                 `;

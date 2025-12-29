@@ -40,8 +40,18 @@
                                     <td>
                                         <ul class="list-unstyled mb-0">
                                             @foreach ($solicitudes->detalles as $detalle)
-                                                <li><i class="fas fa-caret-right text-blue"></i>
-                                                    {{ $detalle->item->nombre }}</li>
+                                                <li class="mb-2">
+                                                    <i class="fas fa-caret-right text-blue"></i>
+                                                    <span
+                                                        class="font-weight-bold text-uppercase">{{ $detalle->item->nombre }}</span>
+                                                    <br>
+                                                    <small class="text-muted ml-3">
+                                                        <strong>M:</strong> {{ $detalle->item->marca->nombre ?? 'N/A' }} |
+                                                        <strong>Mod:</strong> {{ $detalle->item->modelo ?? 'N/A' }} |
+                                                        <strong>Und:</strong>
+                                                        {{ $detalle->item->unidadMedida->nombre ?? '---' }}
+                                                    </small>
+                                                </li>
                                             @endforeach
                                         </ul>
                                     </td>
@@ -67,7 +77,13 @@
                                                             {{ $stockTotal }}
                                                         </span>
                                                         <button type="button" class="btn btn-xs btn-link p-0 ml-1"
-                                                            onclick="verDesgloseBodegas({{ $detalle->item_id }}, '{{ $detalle->item->nombre }}')"
+                                                            onclick="verDesgloseBodegas(
+                                                                {{ $detalle->item_id }}, 
+                                                                '{{ $detalle->item->nombre }}', 
+                                                                '{{ $detalle->item->marca->nombre ?? 'N/A' }}', 
+                                                                '{{ $detalle->item->modelo ?? 'N/A' }}', 
+                                                                '{{ $detalle->item->unidadMedida->nombre ?? '---' }}'
+                                                            )"
                                                             title="Ver detalle por bodegas">
                                                             <i class="fas fa-eye text-info"></i>
                                                         </button>
@@ -390,10 +406,23 @@
         // Agrega esto al inicio de tu sección de scripts
         const URL_DETALLE_STOCK = "{{ route('admin.inventario.get_detalle', ['id' => ':id']) }}";
 
-        function verDesgloseBodegas(id, nombre) {
-            $('#nombre-producto-modal').text(nombre);
+        function verDesgloseBodegas(id, nombre, marca, modelo, unidad) {
+            // Creamos un subtítulo con la marca, modelo y unidad
+            let detalleHTML = `
+                <span class="text-uppercase font-weight-bold">${nombre}</span><br>
+                <small class="text-muted">
+                    Marca: ${marca} | Mod: ${modelo} | Und: ${unidad}
+                </small>
+            `;
+
+            // Inyectamos el contenido en el título del modal
+            $('#nombre-producto-modal').html(detalleHTML);
+
+            // Limpiamos la tabla y mostramos el spinner
             $('#contenido-bodegas').html(
-                '<tr><td colspan="2" class="text-center"><i class="fas fa-spinner fa-spin"></i></td></tr>');
+                '<tr><td colspan="2" class="text-center"><i class="fas fa-spinner fa-spin"></i> Cargando...</td></tr>'
+            );
+
             $('#modalBodegas').modal('show');
 
             let url = URL_DETALLE_STOCK.replace(':id', id);
@@ -403,18 +432,29 @@
                 let total = 0;
                 if (data.length > 0) {
                     data.forEach(item => {
-                        total += parseFloat(item.stock);
+                        // Aseguramos que el stock sea tratado como número para el total
+                        let stockNum = parseFloat(item.stock) || 0;
+                        total += stockNum;
+
                         html += `
                         <tr>
                             <td>
                                 <b>${item.bodega.nombre}</b><br>
-                                <small>${item.bodega.direccion || ''}</small>
+                                <small class="text-muted">${item.bodega.direccion || 'Sin dirección'}</small>
                             </td>
-                            <td class="text-center font-weight-bold text-success">${item.stock}</td>
+                            <td class="text-center font-weight-bold ${stockNum > 0 ? 'text-success' : 'text-danger'}">
+                                ${item.stock}
+                            </td>
                         </tr>`;
                     });
-                    html +=
-                        `<tr class="bg-light"><td class="text-right"><b>TOTAL:</b></td><td class="text-center text-primary"><b>${total}</b></td></tr>`;
+
+                    html += `
+                        <tr class="bg-light">
+                            <td class="text-right"><b>TOTAL GENERAL:</b></td>
+                            <td class="text-center text-primary" style="font-size: 1.1rem;">
+                                <b>${total}</b>
+                            </td>
+                        </tr>`;
                 } else {
                     html =
                         '<tr><td colspan="2" class="text-center text-muted">No hay stock físico en ninguna bodega.</td></tr>';

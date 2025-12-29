@@ -211,7 +211,7 @@
                                 <i class="fas fa-warehouse"></i> ${stockTotal}
                             </span>
                             <button type="button" class="btn btn-xs btn-outline-info border-0" 
-                                    onclick="verDesgloseBodegas(${idProducto}, '${nombre}')">
+                                    onclick="verDesgloseBodegas(${idProducto}, '${nombre}', '${marca}', '${modelo}', '${unidad}')">
                                 <i class="fas fa-eye"></i> Detalle bodegas
                             </button>
                         </div>
@@ -291,15 +291,23 @@
 
         const URL_DETALLE_INVENTARIO = "{{ route('admin.inventario.get_detalle', ['id' => ':id']) }}";
 
-        function verDesgloseBodegas(id, nombre) {
+        // Recibe los nuevos parámetros: marca, modelo, unidad
+        function verDesgloseBodegas(id, nombre, marca, modelo, unidad) {
             if (!id) return;
 
-            $('#nombre-producto-modal').text(nombre);
+            // Formateamos el encabezado con los detalles técnicos
+            let encabezadoHTML = `
+                <span class="text-uppercase font-weight-bold">${nombre}</span><br>
+                <small class="text-muted">
+                    <b>Marca:</b> ${marca} | <b>Mod:</b> ${modelo} | <b>Und:</b> ${unidad}
+                </small>
+            `;
+
+            $('#nombre-producto-modal').html(encabezadoHTML);
             $('#contenido-bodegas').empty();
             $('#loading-inventario').removeClass('d-none');
             $('#modalBodegas').modal('show');
 
-            // Reemplazamos el comodín :id por el ID real del producto
             let url = URL_DETALLE_INVENTARIO.replace(':id', id);
 
             $.ajax({
@@ -308,20 +316,20 @@
                 dataType: 'json',
                 success: function(data) {
                     let html = '';
-                    let totalGeneral = 0; 
+                    let totalGeneral = 0;
 
                     if (data.length > 0) {
                         data.forEach(item => {
-
-                            totalGeneral += parseFloat(item.stock);
+                            let stockNum = parseFloat(item.stock) || 0;
+                            totalGeneral += stockNum;
 
                             html += `
                             <tr>
                                 <td>
                                     <b>${item.bodega.nombre}</b><br>
-                                    <small class="text-muted">${item.bodega.direccion}</small>
+                                    <small class="text-muted">${item.bodega.direccion || ''}</small>
                                 </td>
-                                <td class="text-center font-weight-bold text-success">
+                                <td class="text-center font-weight-bold ${stockNum > 0 ? 'text-success' : 'text-danger'}">
                                     ${item.stock}
                                 </td>
                             </tr>`;

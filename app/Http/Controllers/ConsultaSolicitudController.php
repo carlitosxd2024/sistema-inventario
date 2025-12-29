@@ -53,7 +53,10 @@ class ConsultaSolicitudController extends Controller
                 return [
                     'nombre' => $detalle->item->nombre,
                     'cantidad' => $detalle->cantidad,
-                    'codigo_item' => $detalle->item->codigo
+                    'codigo_item' => $detalle->item->codigo,
+                    'marca' => $detalle->item->marca,
+                    'modelo' => $detalle->item->modelo,
+                    'unidad' => $detalle->item->unidadMedida
                 ];
             });
 
