@@ -29,7 +29,7 @@ class InventarioController extends Controller
             })
             ->where('estado', 1)
             ->whereNotNull('ubicacion_id')   // CLAVE
-        
+
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -79,6 +79,26 @@ class InventarioController extends Controller
         try {
             $item = Item::findOrFail($request->item_id);
             $cantidad = $item->cantidad; //cantidad real del item
+
+            $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon'])
+                ->where('item_id', $request->item_id)
+                ->where('estado', 1)
+                ->first();
+
+            if ($inventarioExistente) {
+
+                $mensaje = 'Este item ya está asignado a la ubicación: ' .
+                    $inventarioExistente->bodega->nombre . ' > ' .
+                  $inventarioExistente->ubicacion->tipo .'-'. $inventarioExistente->ubicacion->nombre_principal . ' > ' .
+                   'Fila:'. ($inventarioExistente->cajon->fila_numero ?? 'ninguna') . ' > ' .
+                    ($inventarioExistente->cajon->nombre_cajon ?? 'ninguna') . ' > ' .
+                    ($inventarioExistente->subdivision ?? 'ninguna');
+
+                return redirect()->back()->with('error', $mensaje);
+            }
+
+
+
             DB::beginTransaction();
 
             // Verificar si ya existe inventario en esa ubicación exacta
@@ -102,10 +122,12 @@ class InventarioController extends Controller
                     'ubicacion_id' => $request->ubicacion_id,
                     'fila_id' => $esZona ? null : $request->fila_id,
                     'cajon_id' => $esZona ? null : $request->cajon_id,
+                    'subdivision' => $request->subdivision,
                     'stock' => $cantidad,
                     'id_auditoria' => auth()->id(),
                     'estado' => true,
                 ]);
+
                 $mensaje = 'Item asignado correctamente a la ubicación';
             }
 
@@ -175,33 +197,33 @@ class InventarioController extends Controller
     public function getFilas($ubicacionId)
     {
         try {
-            Log::info("Buscando filas para ubicacion_id: {$ubicacionId}");
+            Log::info("Buscando filas desde percha_cajons para ubicacion_id: {$ubicacionId}");
 
-            // Verificar que la ubicación existe
-            $ubicacion = Ubicacion::find($ubicacionId);
-            if (!$ubicacion) {
-                Log::error("Ubicación no encontrada con ID: {$ubicacionId}");
-                return response()->json(['error' => 'Ubicación no encontrada'], 404);
-            }
-
-            // Obtener filas
-            $filas = PerchaFila::where('ubicacion_id', $ubicacionId)
-                ->where('estado', 1)
-                ->select('id', 'nombre', 'descripcion')
-                ->orderBy('nombre')
+            $filas = PerchaCajon::join(
+                'percha_filas',
+                'percha_cajons.percha_fila_id',
+                '=',
+                'percha_filas.id'
+            )
+                ->where('percha_filas.ubicacion_id', $ubicacionId)
+                ->where('percha_cajons.estado', 1)
+                ->select('percha_cajons.fila_numero')
+                ->distinct()
+                ->orderBy('percha_cajons.fila_numero')
                 ->get();
 
-            Log::info("Filas encontradas: " . $filas->count());
-
-            return response()->json($filas);
+            return response()->json(
+                $filas->map(function ($fila) {
+                    return [
+                        'id' => $fila->fila_numero,
+                        'nombre' => 'Fila ' . $fila->fila_numero
+                    ];
+                })
+            );
 
         } catch (\Exception $e) {
             Log::error('Error al obtener filas: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json([
-                'error' => 'Error al cargar filas',
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json([], 500);
         }
     }
 
@@ -249,68 +271,38 @@ class InventarioController extends Controller
             ], 500);
         }
     }
-
     /**
-     * Agregar stock a un inventario
+     * Obtener subdivisiones de un cajón (API JSON)
      */
-    public function addStock(Request $request, $id)
+    public function getSubdivisiones($cajonId)
     {
-        $request->validate([
-            'cantidad' => 'required|integer|min:1',
-        ], [
-            'cantidad.required' => 'Debe ingresar una cantidad',
-            'cantidad.min' => 'La cantidad debe ser mayor a 0',
-        ]);
-
         try {
-            DB::beginTransaction();
+            Log::info("Buscando subdivisiones para cajon_id: {$cajonId}");
 
-            $inventario = Inventario::findOrFail($id);
-            $stockAnterior = $inventario->stock;
-            $inventario->increment('stock', $request->cantidad);
+            $cajon = PerchaCajon::find($cajonId);
 
-            Log::info("Stock agregado - ID: {$id}, Anterior: {$stockAnterior}, Agregado: {$request->cantidad}, Nuevo: {$inventario->stock}");
-
-            DB::commit();
-            return redirect()->back()->with('success', 'Stock agregado correctamente. Nuevo stock: ' . $inventario->stock);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error al agregar stock: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error al agregar stock');
-        }
-    }
-
-    /**
-     * Reducir stock de inventario
-     */
-    public function reduceStock(Request $request, $id)
-    {
-        $request->validate([
-            'cantidad' => 'required|integer|min:1',
-        ]);
-
-        try {
-            DB::beginTransaction();
-
-            $inventario = Inventario::findOrFail($id);
-
-            if ($inventario->stock < $request->cantidad) {
-                return redirect()->back()->with('error', 'Stock insuficiente. Disponible: ' . $inventario->stock);
+            if (!$cajon || empty($cajon->nombres_subdivisiones)) {
+                return response()->json([]);
             }
 
-            $stockAnterior = $inventario->stock;
-            $inventario->decrement('stock', $request->cantidad);
+            // YA ES UN ARRAY (no json_decode)
+            $subdivisiones = $cajon->nombres_subdivisiones;
 
-            Log::info("Stock reducido - ID: {$id}, Anterior: {$stockAnterior}, Reducido: {$request->cantidad}, Nuevo: {$inventario->stock}");
+            $response = collect($subdivisiones)->map(function ($sub) {
+                return [
+                    'id' => $sub,
+                    'nombre' => 'Subdivisión ' . $sub
+                ];
+            });
 
-            DB::commit();
-            return redirect()->back()->with('success', 'Stock reducido correctamente. Stock actual: ' . $inventario->stock);
+            return response()->json($response);
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Error al reducir stock: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Error al reducir stock');
+            Log::error('Error al obtener subdivisiones: ' . $e->getMessage());
+            return response()->json([], 500);
         }
     }
+
+
+
 }

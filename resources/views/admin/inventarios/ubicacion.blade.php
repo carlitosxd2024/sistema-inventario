@@ -91,8 +91,7 @@
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
                             <label class="mb-1">Item <span class="text-danger">*</span></label>
-                            <select name="item_id" class="form-control form-control-sm select2" required
-                                style="width: 100%;">
+                            <select name="item_id" class="form-control form-control-sm" required style="width: 100%;">
                                 <option value="">-- Seleccione un Item --</option>
                                 @foreach (\App\Models\Item::where('estado', 1)->orderBy('codigo')->get() as $item)
                                     <option value="{{ $item->id }}" {{ old('item_id') == $item->id ? 'selected' : '' }}>
@@ -150,6 +149,15 @@
                         </div>
                     </div>
 
+                    {{-- SUBDIVISIÓN --}}
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Subdivisión del Cajón <span class="text-danger">*</span></label>
+                            <select name="subdivision" id="a_subdivision" class="form-control form-control-sm" disabled>
+                                <option value="">-- Primero seleccione un Cajón --</option>
+                            </select>
+                        </div>
+                    </div>
                     {{-- BOTONES --}}
                     <div class="col-md-4 col-sm-12 d-flex align-items-end">
                         <div class="form-group mb-2 w-100">
@@ -194,9 +202,14 @@
                                 <small>{{ $inv->item->nombre }}</small>
                             </td>
                             <td class="text-center">{{ $inv->bodega->nombre }}</td>
-                            <td class="text-center">{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}</td>
+                            <td class="text-center">
+                                {{ $inv->ubicacion->tipo ?? 'N/A' }}-{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}</td>
                             <td class="text-center">{{ $inv->fila->nombre ?? '-' }}</td>
-                            <td class="text-center">{{ $inv->cajon->nombre_cajon ?? '-' }}</td>
+                            <td class="text-center">
+                                {{ $inv->cajon->nombre_cajon ?? '-' }}
+                                -
+                                {{ $inv->subdivision }}
+                            </td>
                             <td class="text-center">
                                 <span class="badge {{ $inv->stock_badge_class }}">
                                     {{ $inv->stock }}
@@ -210,74 +223,9 @@
                             </td>
                         </tr>
 
-                        {{-- MODAL AGREGAR STOCK --}}
-                        <div class="modal fade" id="modalStock{{ $inv->id }}">
-                            <div class="modal-dialog">
-                                <form method="POST" action="{{ route('admin.inventarios.addStock', $inv->id) }}">
-                                    @csrf
-                                    <div class="modal-content">
-                                        <div class="modal-header bg-success">
-                                            <h5 class="modal-title"><i class="fas fa-plus-circle"></i> Agregar Stock</h5>
-                                            <button type="button" class="close text-white"
-                                                data-dismiss="modal">&times;</button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <p><strong>Item:</strong> {{ $inv->item->nombre }}</p>
-                                            <p><strong>Stock Actual:</strong> <span
-                                                    class="badge badge-info">{{ $inv->stock }}</span></p>
-                                            <hr>
-                                            <div class="form-group">
-                                                <label>Cantidad a Agregar <span class="text-danger">*</span></label>
-                                                <input type="number" name="cantidad" min="1"
-                                                    class="form-control" value="1" required autofocus>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary"
-                                                data-dismiss="modal">Cancelar</button>
-                                            <button type="submit" class="btn btn-success">
-                                                <i class="fas fa-save"></i> Agregar
-                                            </button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
 
-                        {{-- MODAL REDUCIR STOCK --}}
-                        <div class="modal fade" id="modalReducir{{ $inv->id }}">
-                            <div class="modal-dialog">
-                                <form method="POST" action="{{ route('admin.inventarios.reduceStock', $inv->id) }}">
-                                    @csrf
-                                    <div class="modal-content">
-                                        <div class="modal-header bg-warning">
-                                            <h5 class="modal-title"><i class="fas fa-minus-circle"></i> Reducir Stock</h5>
-                                            <button type="button" class="close" data-dismiss="modal">&times;</button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <p><strong>Item:</strong> {{ $inv->item->nombre }}</p>
-                                            <p><strong>Stock Actual:</strong> <span
-                                                    class="badge badge-info">{{ $inv->stock }}</span></p>
-                                            <hr>
-                                            <div class="form-group">
-                                                <label>Cantidad a Reducir <span class="text-danger">*</span></label>
-                                                <input type="number" name="cantidad" min="1"
-                                                    max="{{ $inv->stock }}" class="form-control" value="1"
-                                                    required autofocus>
-                                                <small class="text-muted">Máximo disponible: {{ $inv->stock }}</small>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="button" class="btn btn-secondary"
-                                                data-dismiss="modal">Cancelar</button>
-                                            <button type="submit" class="btn btn-warning">
-                                                <i class="fas fa-save"></i> Reducir
-                                            </button>
-                                        </div>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
+
+
                     @empty
                         <tr>
                             <td colspan="8" class="text-center text-muted">
@@ -350,6 +298,7 @@
             @if ($inventarios->count() > 0)
                 try {
                     let table = $('#tablaInventario').DataTable({
+                        responsive: true,
                         language: {
                             emptyTable: "No hay información",
                             info: "Mostrando _START_ a _END_ de _TOTAL_ items",
@@ -491,6 +440,10 @@
                     '<option value="">-- Primero seleccione Ubicación --</option>');
                 $('#a_cajon').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Fila --</option>');
+                $('#a_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione un Cajón --</option>'
+                );
+
             };
 
             // Bodega -> Ubicaciones
@@ -538,7 +491,22 @@
                     );
                 }
             });
+            // Cajón -> Subdivisiones
+            $('#a_cajon').on('change', function() {
+                const cajonId = $(this).val();
 
+                $('#a_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione un Cajón --</option>'
+                );
+
+                if (cajonId) {
+                    cargarOpciones(
+                        `{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`,
+                        $('#a_subdivision'),
+                        '-- Seleccione una Subdivisión --'
+                    );
+                }
+            });
             // Botón limpiar
             $('#btnLimpiar').on('click', function() {
                 limpiarSelectsDependientes();
@@ -547,7 +515,7 @@
             // Ocultar alertas automáticamente
             setTimeout(function() {
                 $('.alert').fadeOut('slow');
-            }, 5000);
+            }, 20000);
         });
     </script>
 @endsection

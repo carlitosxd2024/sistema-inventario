@@ -15,6 +15,7 @@ class Inventario extends Model
         'ubicacion_id',
         'fila_id',
         'cajon_id',
+        'subdivision',
         'stock',
         'id_auditoria',
         'estado'

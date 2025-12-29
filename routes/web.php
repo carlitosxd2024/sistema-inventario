@@ -201,6 +201,10 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/api/cajones/{fila}',
         [App\Http\Controllers\InventarioController::class, 'getCajones']
     );
+    Route::get(
+        'admin/inventarios/api/subdivisiones/{cajonId}',
+        [App\Http\Controllers\InventarioController::class, 'getSubdivisiones']
+    );
 
     // ==============================
     // ACCIONES
@@ -224,4 +228,5 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/{inventario}',
         [App\Http\Controllers\InventarioController::class, 'show']
     )->name('admin.inventarios.show');
+
 });

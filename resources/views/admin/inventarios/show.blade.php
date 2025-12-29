@@ -55,6 +55,10 @@
                                     <td>{{ $inventario->item->descripcion ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
+                                    <th>Cantidad:</th>
+                                    <td>{{ $inventario->item->cantidad ?? 'N/A' }}</td>
+                                </tr>
+                                <tr>
                                     <th>Categoría:</th>
                                     <td>{{ $inventario->item->categoria->nombre ?? 'N/A' }}</td>
                                 </tr>
@@ -89,15 +93,20 @@
                                 </tr>
                                 <tr>
                                     <th>Ubicación:</th>
-                                    <td>{{ $inventario->ubicacion->nombre_principal }}</td>
+                                    <td>{{ $inventario->ubicacion->tipo ?? 'N/A' }} -
+                                        {{ $inventario->ubicacion->nombre_principal }}</td>
                                 </tr>
                                 <tr>
                                     <th>Fila:</th>
-                                    <td>{{ $inventario->fila->nombre ?? 'N/A' }}</td>
+                                    <td>{{ $inventario->cajon->fila_numero ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Cajón:</th>
                                     <td>{{ $inventario->cajon->nombre_cajon ?? 'N/A' }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Subdivisión:</th>
+                                    <td>{{ $inventario->subdivision ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Coordenada Completa:</th>
@@ -105,8 +114,10 @@
                                         <span class="badge badge-dark">
                                             {{ $inventario->bodega->nombre }} >
                                             {{ $inventario->ubicacion->nombre_principal }} >
-                                            {{ $inventario->fila->nombre ?? 'N/A' }} >
-                                            {{ $inventario->cajon->nombre_cajon ?? 'N/A' }}
+                                            {{ $inventario->cajon->fila_numero ?? 'N/A' }} >
+                                            {{ $inventario->cajon->nombre_cajon ?? 'N/A' }} >
+                                            {{ $inventario->subdivision ?? 'N/A' }}
+
                                         </span>
                                     </td>
                                 </tr>
@@ -192,7 +203,7 @@
                     </div>
                 @endif
 
-               
+
             </div>
         </div>
     </div>
