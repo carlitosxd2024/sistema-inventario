@@ -26,6 +26,12 @@
             border-color: #80bdff !important;
             box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25) !important;
         }
+
+        .select2-results__options {
+            max-height: 150px;
+            /* Altura máxima antes de mostrar scroll */
+            overflow-y: auto;
+        }
     </style>
 @stop
 

@@ -290,14 +290,6 @@
                         exportOptions: {
                             columns: ':not(:last-child)'
                         }
-                    },
-                    {
-                        extend: 'excel',
-                        text: '<i class="fas fa-file-excel"></i> EXCEL',
-                        className: 'btn btn-success',
-                        exportOptions: {
-                            columns: ':not(:last-child)'
-                        }
                     }
                 ],
             }).buttons().container().appendTo('#example1_wrapper .row:eq(0)');
@@ -379,6 +371,7 @@
                         if (mov.estado === 'Aprobado') icono = 'fa-check bg-success';
                         if (mov.estado === 'Rechazado') icono = 'fa-times bg-danger';
                         if (mov.estado === 'Pendiente') icono = 'fa-plus bg-warning';
+                        if (mov.estado === 'Recibido') icono = 'fa-check bg-info';
 
                         timeline.append(`
                             <div>

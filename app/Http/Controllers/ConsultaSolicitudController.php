@@ -181,9 +181,17 @@ class ConsultaSolicitudController extends Controller
 
             }
 
-            $solicitud->estado = 'Recibido';
-            // $solicitud->id_auditoria = auth()->id();
-            $solicitud->save();
+            $solicitud->update([
+                'estado' => 'Recibido'
+            ]);
+
+            DB::table('solicitud_compra_historial')->insert([
+                'solicitud_id' => $id,
+                'estado' => 'Recibido',
+                'observacion' => 'Mercancía ingresada al inventario de Bodega Matriz correctamente.',
+                'responsable_id' => auth()->id(),
+                'created_at' => now()
+            ]);
 
             DB::commit();
 
