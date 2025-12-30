@@ -8,12 +8,15 @@ use App\Models\SolicitudCompra;
 use App\Models\SolicitudTemporal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\SolicitudesExport;
 
 class ConsultaSolicitudController extends Controller
 {
     public function index()
     {
-        return view('admin.consultaSolicitud.buscar');
+        $esBodega = auth()->user()->hasRole('BODEGA');
+        return view('admin.consultaSolicitud.buscar', compact('esBodega'));
     }
 
     public function buscar(Request $request)
@@ -205,5 +208,17 @@ class ConsultaSolicitudController extends Controller
             DB::rollback();
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
+    }
+
+    public function exportarExcel()
+    {
+        if (!auth()->user()->hasRole('BODEGA')) {
+            abort(403, 'No tienes permiso para descargar este reporte.');
+        }
+
+        $fecha = now()->format('d-m-Y_H-i');
+        $nombreArchivo = "Reporte_Compras_{$fecha}.xlsx";
+
+        return Excel::download(new SolicitudesExport, $nombreArchivo);
     }
 }

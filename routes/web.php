@@ -150,6 +150,7 @@ Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
     Route::post('admin/solicitudes/procesar', [App\Http\Controllers\ConsultaSolicitudController::class, 'procesar'])->name('admin.solicitudes.procesar');
     // Rutas para Bodeguero - Recepción de Compras
     Route::patch('admin/solicitudes/{id}/recibir', [App\Http\Controllers\ConsultaSolicitudController::class, 'recibirCompra'])->name('admin.solicitudes.recibir');
+    Route::get('admin/solicitudes/exportar-excel', [App\Http\Controllers\ConsultaSolicitudController::class, 'exportarExcel'])->name('admin.solicitudes.excel');
 });
 
 //Ruta para Compras Aprobadas

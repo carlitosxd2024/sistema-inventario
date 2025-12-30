@@ -22,6 +22,13 @@
                                 <button type="button" id="btn-buscar" class="btn btn-primary btn-lg">
                                     <i class="fas fa-search"></i> Buscar
                                 </button>
+
+                                {{-- @if ($esBodega)
+                                    <a href="{{ route('admin.solicitudes.excel') }}" class="btn btn-success btn-lg ml-2"
+                                        id="btn-excel">
+                                        <i class="fas fa-file-excel"></i> Descargar Solicitudes
+                                    </a>
+                                @endif --}}
                             </div>
                         </div>
                     </div>
