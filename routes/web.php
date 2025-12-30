@@ -200,9 +200,10 @@ Route::middleware(['auth'])->group(function () {
     );
 
     Route::get(
-        '/admin/inventarios/api/cajones/{fila}',
+        '/admin/inventarios/api/cajones/{ubicacionId}/{filaNumero}',
         [App\Http\Controllers\InventarioController::class, 'getCajones']
     );
+
     Route::get(
         'admin/inventarios/api/subdivisiones/{cajonId}',
         [App\Http\Controllers\InventarioController::class, 'getSubdivisiones']

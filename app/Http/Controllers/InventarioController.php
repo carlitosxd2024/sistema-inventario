@@ -28,8 +28,7 @@ class InventarioController extends Controller
                 $query->where('bodega_id', $bodegaId);
             })
             ->where('estado', 1)
-            ->whereNotNull('ubicacion_id')   // CLAVE
-
+            ->whereNotNull('ubicacion_id')
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -50,63 +49,103 @@ class InventarioController extends Controller
         ));
     }
 
-
     /**
      * Guardar asignación de inventario
      */
     public function asignar(Request $request)
     {
+        // VALIDACIÓN FLEXIBLE: Solo bodega y ubicación son obligatorios
         $request->validate([
             'item_id' => 'required|exists:items,id',
             'bodega_id' => 'required|exists:bodegas,id',
             'ubicacion_id' => 'required|exists:ubicacions,id',
             'fila_id' => 'nullable|exists:percha_filas,id',
             'cajon_id' => 'nullable|exists:percha_cajons,id',
-
+            'subdivision' => 'nullable|string|max:50',
         ], [
             'item_id.required' => 'Debe seleccionar un item',
             'bodega_id.required' => 'Debe seleccionar una bodega',
             'ubicacion_id.required' => 'Debe seleccionar una ubicación',
-            'fila_id.required' => 'Debe seleccionar una fila',
-            'cajon_id.required' => 'Debe seleccionar un cajón',
-            'cantidad.required' => 'Debe ingresar una cantidad',
-            'cantidad.min' => 'La cantidad debe ser mayor a 0',
         ]);
-        $ubicacion = Ubicacion::findOrFail($request->ubicacion_id);
 
-        // VALIDACIÓN CORRECTA
-        $esZona = $ubicacion->tipo === 'Zona';
         try {
-            $item = Item::findOrFail($request->item_id);
-            $cantidad = $item->cantidad; //cantidad real del item
+            // Verificar que la ubicación existe
+            $ubicacion = Ubicacion::find($request->ubicacion_id);
 
+            if (!$ubicacion) {
+                return redirect()->back()->with('error', 'La ubicación seleccionada no existe.');
+            }
+
+            $item = Item::findOrFail($request->item_id);
+            $cantidad = $item->cantidad;
+
+            // Verificar si el item ya está asignado CON ubicación específica
             $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon'])
                 ->where('item_id', $request->item_id)
                 ->where('estado', 1)
+                ->whereNotNull('ubicacion_id') // SOLO si tiene ubicación asignada
                 ->first();
 
             if ($inventarioExistente) {
+                // Construir mensaje de ubicación actual
+                $ubicacionActual = $inventarioExistente->bodega->nombre ?? 'Bodega no disponible';
 
-                $mensaje = 'Este item ya está asignado a la ubicación: ' .
-                    $inventarioExistente->bodega->nombre . ' > ' .
-                    $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal . ' > ' .
-                    'Fila:' . ($inventarioExistente->cajon->fila_numero ?? 'ninguna') . ' > ' .
-                    ($inventarioExistente->cajon->nombre_cajon ?? 'ninguna') . ' > ' .
-                    ($inventarioExistente->subdivision ?? 'ninguna');
+                // Agregar ubicación si existe
+                if ($inventarioExistente->ubicacion) {
+                    $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal;
+                }
 
+                // Agregar fila si existe
+                if ($inventarioExistente->fila) {
+                    $ubicacionActual .= ' > Fila: ' . $inventarioExistente->fila->nombre;
+                }
+
+                // Agregar cajón si existe
+                if ($inventarioExistente->cajon) {
+                    $ubicacionActual .= ' > Cajón: ' . $inventarioExistente->cajon->nombre_cajon;
+                }
+
+                // Agregar subdivisión si existe
+                if ($inventarioExistente->subdivision) {
+                    $ubicacionActual .= ' > Subdivisión: ' . $inventarioExistente->subdivision;
+                }
+
+                $mensaje = 'Este item ya está asignado a: ' . $ubicacionActual;
                 return redirect()->back()->with('error', $mensaje);
             }
 
-
-
             DB::beginTransaction();
+
+            // Preparar valores para fila_id y cajon_id (null si no se seleccionaron)
+            $filaId = $request->filled('fila_id') ? $request->fila_id : null;
+            $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
+            $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
 
             // Verificar si ya existe inventario en esa ubicación exacta
             $existente = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_id)
                 ->where('ubicacion_id', $request->ubicacion_id)
-                ->where('fila_id', $request->fila_id)
-                ->where('cajon_id', $request->cajon_id)
+                ->where(function ($query) use ($filaId) {
+                    if ($filaId) {
+                        $query->where('fila_id', $filaId);
+                    } else {
+                        $query->whereNull('fila_id');
+                    }
+                })
+                ->where(function ($query) use ($cajonId) {
+                    if ($cajonId) {
+                        $query->where('cajon_id', $cajonId);
+                    } else {
+                        $query->whereNull('cajon_id');
+                    }
+                })
+                ->where(function ($query) use ($subdivision) {
+                    if ($subdivision) {
+                        $query->where('subdivision', $subdivision);
+                    } else {
+                        $query->whereNull('subdivision');
+                    }
+                })
                 ->where('estado', 1)
                 ->first();
 
@@ -120,9 +159,9 @@ class InventarioController extends Controller
                     'item_id' => $request->item_id,
                     'bodega_id' => $request->bodega_id,
                     'ubicacion_id' => $request->ubicacion_id,
-                    'fila_id' => $esZona ? null : $request->fila_id,
-                    'cajon_id' => $esZona ? null : $request->cajon_id,
-                    'subdivision' => $request->subdivision,
+                    'fila_id' => $filaId,
+                    'cajon_id' => $cajonId,
+                    'subdivision' => $subdivision,
                     'stock' => $cantidad,
                     'id_auditoria' => auth()->id(),
                     'estado' => true,
@@ -137,6 +176,7 @@ class InventarioController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al asignar inventario: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
             return redirect()->back()->with('error', 'Error al asignar el item: ' . $e->getMessage());
         }
     }
@@ -177,7 +217,6 @@ class InventarioController extends Controller
                 ->map(function ($u) {
                     return [
                         'id' => $u->id,
-                        // TEXTO FINAL QUE SE VERÁ EN EL SELECT
                         'label' => "{$u->tipo} - {$u->nombre_principal}",
                     ];
                 });
@@ -189,7 +228,6 @@ class InventarioController extends Controller
             return response()->json([], 500);
         }
     }
-
 
     /**
      * Obtener filas de una ubicación (API JSON)
@@ -230,47 +268,43 @@ class InventarioController extends Controller
     /**
      * Obtener cajones de una fila (API JSON)
      */
-    public function getCajones($filaId)
+    public function getCajones($ubicacionId, $filaNumero)
     {
         try {
-            Log::info("Buscando cajones para fila_id: {$filaId}");
+            Log::info("Buscando cajones | ubicacion_id: {$ubicacionId} | fila_numero: {$filaNumero}");
 
-            // Verificar que la fila existe
-            $fila = PerchaFila::find($filaId);
-            if (!$fila) {
-                Log::error("Fila no encontrada con ID: {$filaId}");
-                return response()->json(['error' => 'Fila no encontrada'], 404);
-            }
-
-            // Obtener cajones
-            $cajones = PerchaCajon::where('percha_fila_id', $filaId)
-                ->where('estado', 1)
-                ->select('id', 'nombre_cajon')
-                ->orderBy('nombre_cajon')
+            $cajones = PerchaCajon::join(
+                'percha_filas',
+                'percha_cajons.percha_fila_id',
+                '=',
+                'percha_filas.id'
+            )
+                ->where('percha_filas.ubicacion_id', $ubicacionId) // 🔥 FILTRO CLAVE
+                ->where('percha_cajons.fila_numero', $filaNumero)
+                ->where('percha_cajons.estado', 1)
+                ->where('percha_filas.estado', 1)
+                ->select(
+                    'percha_cajons.id',
+                    'percha_cajons.nombre_cajon'
+                )
+                ->orderBy('percha_cajons.nombre_cajon')
                 ->get();
 
-            Log::info("Cajones encontrados: " . $cajones->count());
-
-            // Formatear respuesta con el campo 'nombre' para el select
-            $cajonesFormateados = $cajones->map(function ($cajon) {
-                return [
-                    'id' => $cajon->id,
-                    'nombre' => $cajon->nombre_cajon,
-
-                ];
-            });
-
-            return response()->json($cajonesFormateados);
+            return response()->json(
+                $cajones->map(function ($cajon) {
+                    return [
+                        'id' => $cajon->id,
+                        'nombre' => $cajon->nombre_cajon
+                    ];
+                })
+            );
 
         } catch (\Exception $e) {
             Log::error('Error al obtener cajones: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-            return response()->json([
-                'error' => 'Error al cargar cajones',
-                'message' => $e->getMessage()
-            ], 500);
+            return response()->json([], 500);
         }
     }
+
     /**
      * Obtener subdivisiones de un cajón (API JSON)
      */
@@ -285,7 +319,6 @@ class InventarioController extends Controller
                 return response()->json([]);
             }
 
-            // YA ES UN ARRAY (no json_decode)
             $subdivisiones = $cajon->nombres_subdivisiones;
 
             $response = collect($subdivisiones)->map(function ($sub) {
@@ -294,8 +327,6 @@ class InventarioController extends Controller
                     'nombre' => 'Subdivisión ' . $sub
                 ];
             });
-
-
 
             return response()->json($response);
 

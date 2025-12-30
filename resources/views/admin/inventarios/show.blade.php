@@ -208,70 +208,7 @@
         </div>
     </div>
 
-    {{-- MODAL AGREGAR STOCK --}}
-    <div class="modal fade" id="modalAgregarStock">
-        <div class="modal-dialog">
-            <form method="POST" action="{{ route('admin.inventarios.addStock', $inventario->id) }}">
-                @csrf
-                <div class="modal-content">
-                    <div class="modal-header bg-success">
-                        <h5 class="modal-title"><i class="fas fa-plus-circle"></i> Agregar Stock</h5>
-                        <button type="button" class="close text-white" data-dismiss="modal">&times;</button>
-                    </div>
-                    <div class="modal-body">
-                        <p><strong>Item:</strong> {{ $inventario->item->nombre }}</p>
-                        <p><strong>Stock Actual:</strong> <span class="badge badge-info">{{ $inventario->stock }}</span>
-                        </p>
-                        <hr>
-                        <div class="form-group">
-                            <label>Cantidad a Agregar <span class="text-danger">*</span></label>
-                            <input type="number" name="cantidad" min="1" class="form-control" value="1"
-                                required autofocus>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-save"></i> Agregar
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- MODAL REDUCIR STOCK --}}
-    <div class="modal fade" id="modalReducirStock">
-        <div class="modal-dialog">
-            <form method="POST" action="{{ route('admin.inventarios.reduceStock', $inventario->id) }}">
-                @csrf
-                <div class="modal-content">
-                    <div class="modal-header bg-warning">
-                        <h5 class="modal-title"><i class="fas fa-minus-circle"></i> Reducir Stock</h5>
-                        <button type="button" class="close" data-dismiss="modal">&times;</button>
-                    </div>
-                    <div class="modal-body">
-                        <p><strong>Item:</strong> {{ $inventario->item->nombre }}</p>
-                        <p><strong>Stock Actual:</strong> <span class="badge badge-info">{{ $inventario->stock }}</span>
-                        </p>
-                        <hr>
-                        <div class="form-group">
-                            <label>Cantidad a Reducir <span class="text-danger">*</span></label>
-                            <input type="number" name="cantidad" min="1" max="{{ $inventario->stock }}"
-                                class="form-control" value="1" required autofocus>
-                            <small class="text-muted">Máximo disponible: {{ $inventario->stock }}</small>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-warning">
-                            <i class="fas fa-save"></i> Reducir
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
+    
 
 @stop
 

@@ -132,8 +132,8 @@
                     {{-- FILA --}}
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
-                            <label class="mb-1">Fila <span class="text-danger">*</span></label>
-                            <select name="fila_id" id="a_fila" class="form-control form-control-sm" required disabled>
+                            <label class="mb-1">Fila <small class="text-muted"></small></label>
+                            <select name="fila_id" id="a_fila" class="form-control form-control-sm" disabled>
                                 <option value="">-- Primero seleccione Ubicación --</option>
                             </select>
                         </div>
@@ -142,8 +142,8 @@
                     {{-- CAJÓN --}}
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
-                            <label class="mb-1">Cajón <span class="text-danger">*</span></label>
-                            <select name="cajon_id" id="a_cajon" class="form-control form-control-sm" required disabled>
+                            <label class="mb-1">Cajón <small class="text-muted"></small></label>
+                            <select name="cajon_id" id="a_cajon" class="form-control form-control-sm" disabled>
                                 <option value="">-- Primero seleccione Fila --</option>
                             </select>
                         </div>
@@ -152,7 +152,7 @@
                     {{-- SUBDIVISIÓN --}}
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
-                            <label class="mb-1">Subdivisión del Cajón <span class="text-danger">*</span></label>
+                            <label class="mb-1">Subdivisión <small class="text-muted"></small></label>
                             <select name="subdivision" id="a_subdivision" class="form-control form-control-sm" disabled>
                                 <option value="">-- Primero seleccione un Cajón --</option>
                             </select>
@@ -207,8 +207,9 @@
                             <td class="text-center">{{ $inv->fila->nombre ?? '-' }}</td>
                             <td class="text-center">
                                 {{ $inv->cajon->nombre_cajon ?? '-' }}
-                                -
-                                {{ $inv->subdivision }}
+                                @if ($inv->subdivision)
+                                    - {{ $inv->subdivision }}
+                                @endif
                             </td>
                             <td class="text-center">
                                 <span class="badge {{ $inv->stock_badge_class }}">
@@ -222,10 +223,6 @@
                                 </a>
                             </td>
                         </tr>
-
-
-
-
                     @empty
                         <tr>
                             <td colspan="8" class="text-center text-muted">
@@ -316,11 +313,11 @@
                         },
                         order: [
                             [0, 'desc']
-                        ], // Ordenar por la primera columna (ID) de forma descendente
+                        ],
                         pageLength: 25,
                         columnDefs: [{
                             orderable: false,
-                            targets: 7 // Desactivar ordenamiento en columna de acciones
+                            targets: 7
                         }],
                         dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
                         buttons: [{
@@ -348,33 +345,28 @@
                         ],
                         destroy: true
                     });
-                    // === FILTRO POR BODEGA (igual al de periodo, pero en DataTable) ===
-                    let filtroBodega = `
-    <div class="d-inline-flex align-items-center ml-2">
-        <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
-            Filtro por bodega:
-        </label>
-        <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-            <option value="">---  Selecciona una  ---</option>
-            @foreach ($bodegas as $bodega)
-                <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
-            @endforeach
-        </select>
-    </div>
-`;
 
-                    // Insertar el select al lado derecho de Excel y PDF
+                    let filtroBodega = `
+                        <div class="d-inline-flex align-items-center ml-2">
+                            <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+                                Filtro por bodega:
+                            </label>
+                            <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+                                <option value="">--- Selecciona una ---</option>
+                                @foreach ($bodegas as $bodega)
+                                    <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    `;
+
                     $('.dt-buttons').append(filtroBodega);
 
-                    // Filtrar por columna Bodega (índice 2)
                     $('#filtroBodega').on('change', function() {
                         let valor = this.value;
-
                         if (valor === '') {
-                            // Si selecciona "Todas las bodegas", no mostrar nada
                             table.column(2).search('^$', true, false).draw();
                         } else {
-                            // Mostrar solo la bodega seleccionada
                             table.column(2).search(valor, true, false).draw();
                         }
                     });
@@ -385,13 +377,6 @@
             @else
                 console.log('Tabla vacía - DataTable no inicializado');
             @endif
-
-            // Inicializar Select2
-            $('.select2').select2({
-                theme: 'bootstrap4',
-                placeholder: '-- Seleccione --',
-                allowClear: true
-            });
 
             // Función para cargar opciones en select
             const cargarOpciones = (url, selectElement, placeholder = '-- Seleccione --') => {
@@ -443,7 +428,6 @@
                 $('#a_subdivision').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione un Cajón --</option>'
                 );
-
             };
 
             // Bodega -> Ubicaciones
@@ -472,41 +456,45 @@
                     cargarOpciones(
                         `{{ url('admin/inventarios/api/filas') }}/${ubicacionId}`,
                         $('#a_fila'),
-                        '-- Seleccione una Fila --'
+                        '-- Seleccione una Fila  --'
                     );
                 }
             });
 
             // Fila -> Cajones
             $('#a_fila').on('change', function() {
-                const filaId = $(this).val();
-                $('#a_cajon').prop('disabled', true).html(
-                    '<option value="">-- Primero seleccione Fila --</option>');
+                const filaNumero = $(this).val();
+                const ubicacionId = $('#a_ubicacion').val();
 
-                if (filaId) {
+                $('#a_cajon').prop('disabled', true)
+                    .html('<option value="">Cargando...</option>');
+
+                if (filaNumero && ubicacionId) {
                     cargarOpciones(
-                        `{{ url('admin/inventarios/api/cajones') }}/${filaId}`,
+                        `{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaNumero}`,
                         $('#a_cajon'),
-                        '-- Seleccione un Cajón --'
+                        '-- Seleccione un Cajón  --'
                     );
                 }
             });
+
             // Cajón -> Subdivisiones
             $('#a_cajon').on('change', function() {
                 const cajonId = $(this).val();
 
-                $('#a_subdivision').prop('disabled', true).html(
-                    '<option value="">-- Primero seleccione un Cajón --</option>'
-                );
+                $('#a_subdivision').prop('disabled', true)
+                    .html('<option value="">Cargando...</option>');
 
                 if (cajonId) {
                     cargarOpciones(
                         `{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`,
                         $('#a_subdivision'),
-                        '-- Seleccione una Subdivisión --'
+                        '-- Seleccione una Subdivisión  --'
                     );
                 }
             });
+
+
             // Botón limpiar
             $('#btnLimpiar').on('click', function() {
                 limpiarSelectsDependientes();
