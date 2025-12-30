@@ -194,7 +194,10 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/api/ubicaciones/{bodegaId}',
         [App\Http\Controllers\InventarioController::class, 'getUbicaciones']
     );
-
+    Route::get(
+        '/admin/inventarios/api/subdivisiones_por_fila/{ubicacionId}',
+        [App\Http\Controllers\InventarioController::class, 'getSubdivisionesPorFila']
+    );
     Route::get(
         '/admin/inventarios/api/filas/{ubicacionId}',
         [App\Http\Controllers\InventarioController::class, 'getFilas']
@@ -204,7 +207,10 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/api/cajones/{ubicacionId}/{filaNumero}',
         [App\Http\Controllers\InventarioController::class, 'getCajones']
     );
-
+    Route::get(
+        'admin/inventarios/api/filas_por_sub_percha/{perchaFilaId}',
+        [App\Http\Controllers\InventarioController::class, 'getFilasPorSubPercha']
+    );
     Route::get(
         'admin/inventarios/api/subdivisiones/{cajonId}',
         [App\Http\Controllers\InventarioController::class, 'getSubdivisiones']

@@ -128,6 +128,16 @@
                             </select>
                         </div>
                     </div>
+                    {{-- SUBDIVISIONES PERCHA --}}
+                    <div class="col-md-4 col-sm-6">
+                        <div class="form-group mb-2">
+                            <label class="mb-1">Subdivisiones Percha</label>
+                            <select id="select_subdivisiones_percha" name="subdivision_percha_id"
+                                class="form-control form-control-sm" disabled>
+                                <option value="">-- Primero seleccione una Ubicación --</option>
+                            </select>
+                        </div>
+                    </div>
 
                     {{-- FILA --}}
                     <div class="col-md-4 col-sm-6">
@@ -152,7 +162,7 @@
                     {{-- SUBDIVISIÓN --}}
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
-                            <label class="mb-1">Subdivisión <small class="text-muted"></small></label>
+                            <label class="mb-1">Subdivisión Cajón <small class="text-muted"></small></label>
                             <select name="subdivision" id="a_subdivision" class="form-control form-control-sm" disabled>
                                 <option value="">-- Primero seleccione un Cajón --</option>
                             </select>
@@ -444,20 +454,90 @@
                 }
             });
 
-            // Ubicación -> Filas
+            // Ubicación -> Subdivisiones Percha
+            // Ubicación -> Subdivisiones Percha (Ahora muestra nombres de filas)
             $('#a_ubicacion').on('change', function() {
                 const ubicacionId = $(this).val();
-                $('#a_fila').prop('disabled', true).html(
-                    '<option value="">-- Primero seleccione Ubicación --</option>');
-                $('#a_cajon').prop('disabled', true).html(
-                    '<option value="">-- Primero seleccione Fila --</option>');
+                const selectSubPercha = $('#select_subdivisiones_percha');
+
+                // Limpiar selects dependientes
+                selectSubPercha.prop('disabled', true)
+                    .html('<option value="">Cargando...</option>');
+                $('#a_fila').prop('disabled', true)
+                    .html('<option value="">-- Primero seleccione Subdivisión Percha --</option>');
+                $('#a_cajon').prop('disabled', true)
+                    .html('<option value="">-- Primero seleccione Fila --</option>');
+                $('#a_subdivision').prop('disabled', true)
+                    .html('<option value="">-- Primero seleccione un Cajón --</option>');
 
                 if (ubicacionId) {
-                    cargarOpciones(
-                        `{{ url('admin/inventarios/api/filas') }}/${ubicacionId}`,
-                        $('#a_fila'),
-                        '-- Seleccione una Fila  --'
-                    );
+                    $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`,
+                        function(
+                            data) {
+                            selectSubPercha.html('<option value="">-- Seleccione una Fila --</option>');
+
+                            if (Array.isArray(data) && data.length > 0) {
+                                selectSubPercha.prop('disabled', false);
+                                data.forEach(fila => {
+                                    selectSubPercha.append(
+                                        `<option value="${fila.id}">${fila.nombre}</option>`
+                                    );
+                                });
+                            } else {
+                                selectSubPercha.html(
+                                    '<option value="">No hay filas para esta ubicación</option>'
+                                );
+                            }
+                        }).fail(function(xhr) {
+                        console.error('Error al cargar filas:', xhr.responseText);
+                        selectSubPercha.prop('disabled', false)
+                            .html('<option value="">Error al cargar filas</option>');
+                    });
+                } else {
+                    selectSubPercha.prop('disabled', true)
+                        .html('<option value="">-- Primero seleccione una Ubicación --</option>');
+                }
+            });
+
+
+
+            // Subdivisión Percha -> Filas
+            // Subdivisión Percha -> Filas (fila_numero)
+            $('#select_subdivisiones_percha').on('change', function() {
+                const perchaFilaId = $(this).val();
+                const filaSelect = $('#a_fila');
+
+                filaSelect.prop('disabled', true)
+                    .html('<option value="">Cargando...</option>');
+                $('#a_cajon').prop('disabled', true)
+                    .html('<option value="">-- Primero seleccione Fila --</option>');
+                $('#a_subdivision').prop('disabled', true)
+                    .html('<option value="">-- Primero seleccione un Cajón --</option>');
+
+                if (perchaFilaId) {
+                    $.getJSON(
+                        `{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${perchaFilaId}`,
+                        function(data) {
+                            filaSelect.html('<option value="">-- Seleccione una Fila --</option>');
+
+                            if (Array.isArray(data) && data.length > 0) {
+                                filaSelect.prop('disabled', false);
+                                data.forEach(fila => {
+                                    filaSelect.append(
+                                        `<option value="${fila.id}">${fila.nombre}</option>`
+                                    );
+                                });
+                            } else {
+                                filaSelect.html('<option value="">No hay filas registradas</option>');
+                            }
+                        }
+                    ).fail(function(xhr) {
+                        console.error('Error al cargar filas:', xhr.responseText);
+                        filaSelect.html('<option value="">Error al cargar filas</option>');
+                    });
+                } else {
+                    filaSelect.prop('disabled', true)
+                        .html('<option value="">-- Primero seleccione Subdivisión Percha --</option>');
                 }
             });
 

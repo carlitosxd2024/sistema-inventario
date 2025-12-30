@@ -13,6 +13,7 @@ class Inventario extends Model
         'bodega_id',
         'item_id',
         'ubicacion_id',
+        'subdivision_percha_id',
         'fila_id',
         'cajon_id',
         'subdivision',

@@ -11,6 +11,7 @@ use App\Models\Item;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class InventarioController extends Controller
 {
@@ -54,12 +55,12 @@ class InventarioController extends Controller
      */
     public function asignar(Request $request)
     {
-        // VALIDACIÓN FLEXIBLE: Solo bodega y ubicación son obligatorios
         $request->validate([
             'item_id' => 'required|exists:items,id',
             'bodega_id' => 'required|exists:bodegas,id',
             'ubicacion_id' => 'required|exists:ubicacions,id',
-            'fila_id' => 'nullable|exists:percha_filas,id',
+            'subdivision_percha_id' => 'nullable|exists:percha_filas,id',
+            'fila_id' => 'nullable',
             'cajon_id' => 'nullable|exists:percha_cajons,id',
             'subdivision' => 'nullable|string|max:50',
         ], [
@@ -69,7 +70,6 @@ class InventarioController extends Controller
         ]);
 
         try {
-            // Verificar que la ubicación existe
             $ubicacion = Ubicacion::find($request->ubicacion_id);
 
             if (!$ubicacion) {
@@ -79,33 +79,27 @@ class InventarioController extends Controller
             $item = Item::findOrFail($request->item_id);
             $cantidad = $item->cantidad;
 
-            // Verificar si el item ya está asignado CON ubicación específica
             $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon'])
                 ->where('item_id', $request->item_id)
                 ->where('estado', 1)
-                ->whereNotNull('ubicacion_id') // SOLO si tiene ubicación asignada
+                ->whereNotNull('ubicacion_id')
                 ->first();
 
             if ($inventarioExistente) {
-                // Construir mensaje de ubicación actual
                 $ubicacionActual = $inventarioExistente->bodega->nombre ?? 'Bodega no disponible';
 
-                // Agregar ubicación si existe
                 if ($inventarioExistente->ubicacion) {
                     $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal;
                 }
 
-                // Agregar fila si existe
                 if ($inventarioExistente->fila) {
                     $ubicacionActual .= ' > Fila: ' . $inventarioExistente->fila->nombre;
                 }
 
-                // Agregar cajón si existe
                 if ($inventarioExistente->cajon) {
                     $ubicacionActual .= ' > Cajón: ' . $inventarioExistente->cajon->nombre_cajon;
                 }
 
-                // Agregar subdivisión si existe
                 if ($inventarioExistente->subdivision) {
                     $ubicacionActual .= ' > Subdivisión: ' . $inventarioExistente->subdivision;
                 }
@@ -116,15 +110,21 @@ class InventarioController extends Controller
 
             DB::beginTransaction();
 
-            // Preparar valores para fila_id y cajon_id (null si no se seleccionaron)
+            $subdivisionPerchaId = $request->filled('subdivision_percha_id') ? $request->subdivision_percha_id : null;
             $filaId = $request->filled('fila_id') ? $request->fila_id : null;
             $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
             $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
 
-            // Verificar si ya existe inventario en esa ubicación exacta
             $existente = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_id)
                 ->where('ubicacion_id', $request->ubicacion_id)
+                ->where(function ($query) use ($subdivisionPerchaId) {
+                    if ($subdivisionPerchaId) {
+                        $query->where('subdivision_percha_id', $subdivisionPerchaId);
+                    } else {
+                        $query->whereNull('subdivision_percha_id');
+                    }
+                })
                 ->where(function ($query) use ($filaId) {
                     if ($filaId) {
                         $query->where('fila_id', $filaId);
@@ -150,15 +150,14 @@ class InventarioController extends Controller
                 ->first();
 
             if ($existente) {
-                // Si existe, incrementar el stock
                 $existente->increment('stock', $cantidad);
                 $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
             } else {
-                // Si no existe, crear nuevo registro
                 Inventario::create([
                     'item_id' => $request->item_id,
                     'bodega_id' => $request->bodega_id,
                     'ubicacion_id' => $request->ubicacion_id,
+                    'subdivision_percha_id' => $subdivisionPerchaId,
                     'fila_id' => $filaId,
                     'cajon_id' => $cajonId,
                     'subdivision' => $subdivision,
@@ -198,7 +197,7 @@ class InventarioController extends Controller
     }
 
     /**
-     * Obtener ubicaciones de una bodega (API JSON)
+     * Obtener ubicaciones de una bodega
      */
     public function getUbicaciones($bodegaId)
     {
@@ -230,7 +229,240 @@ class InventarioController extends Controller
     }
 
     /**
-     * Obtener filas de una ubicación (API JSON)
+     * Obtener subdivisiones de percha (percha_filas)
+     */
+    public function getSubdivisionesPorFila($ubicacionId)
+    {
+        try {
+            Log::info("Buscando subdivisiones (percha_filas) para ubicacion_id: {$ubicacionId}");
+
+            $filas = PerchaFila::where('ubicacion_id', $ubicacionId)
+                ->where('estado', 1)
+                ->orderBy('nombre')
+                ->get();
+
+            $response = $filas->map(function ($fila) {
+                return [
+                    'id' => $fila->id,
+                    'nombre' => $fila->nombre
+                ];
+            });
+
+            return response()->json($response);
+
+        } catch (\Exception $e) {
+            Log::error('Error al obtener subdivisiones por fila: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
+    }
+
+    /**
+     * ✅ SOLUCIÓN DEFINITIVA - Obtener TODAS las filas de una subdivisión
+     * Muestra todas las filas del rango, tengan o no cajones
+     */
+    public function getFilasPorSubPercha($perchaFilaId)
+    {
+        try {
+            Log::info("🔍 Obteniendo TODAS las filas para percha_fila_id: {$perchaFilaId}");
+
+            $perchaFila = PerchaFila::find($perchaFilaId);
+
+            if (!$perchaFila) {
+                Log::error("❌ No se encontró percha_fila con id: {$perchaFilaId}");
+                return response()->json([]);
+            }
+
+            $filaInicio = null;
+            $filaFin = null;
+
+            // ESTRATEGIA 1: Usar campos fila_inicio y fila_fin si existen
+            if (
+                Schema::hasColumn('percha_filas', 'fila_inicio') &&
+                Schema::hasColumn('percha_filas', 'fila_fin')
+            ) {
+
+                $filaInicio = $perchaFila->fila_inicio;
+                $filaFin = $perchaFila->fila_fin;
+
+                if ($filaInicio && $filaFin && $filaInicio <= $filaFin) {
+                    $filas = collect(range($filaInicio, $filaFin))->map(function ($numero) {
+                        return [
+                            'id' => $numero,
+                            'nombre' => 'Fila ' . $numero
+                        ];
+                    });
+
+                    Log::info("✅ Usando fila_inicio/fila_fin: del {$filaInicio} al {$filaFin} (" . $filas->count() . " filas)");
+                    return response()->json($filas);
+                }
+            }
+
+            // ESTRATEGIA 2: Calcular rango basado en percha_cajons
+            $minFila = PerchaCajon::where('percha_fila_id', $perchaFilaId)
+                ->where('estado', 1)
+                ->min('fila_numero');
+
+            $maxFila = PerchaCajon::where('percha_fila_id', $perchaFilaId)
+                ->where('estado', 1)
+                ->max('fila_numero');
+
+            if ($minFila && $maxFila) {
+                $filas = collect(range($minFila, $maxFila))->map(function ($numero) {
+                    return [
+                        'id' => $numero,
+                        'nombre' => 'Fila ' . $numero
+                    ];
+                });
+
+                Log::info("✅ Calculado desde cajones: del {$minFila} al {$maxFila} (" . $filas->count() . " filas)");
+                return response()->json($filas);
+            }
+
+            // ESTRATEGIA 3: Usar num_filas y calcular inicio basado en subdivisiones anteriores
+            if (Schema::hasColumn('percha_filas', 'num_filas')) {
+                $numFilas = $perchaFila->num_filas ?? 0;
+
+                if ($numFilas > 0) {
+                    // Calcular el inicio sumando las filas de subdivisiones anteriores
+                    $subdivisionesAnteriores = PerchaFila::where('ubicacion_id', $perchaFila->ubicacion_id)
+                        ->where('id', '<', $perchaFilaId)
+                        ->where('estado', 1)
+                        ->orderBy('id')
+                        ->get();
+
+                    $inicio = 1;
+                    foreach ($subdivisionesAnteriores as $anterior) {
+                        $numFilasAnterior = $anterior->num_filas ?? 0;
+                        $inicio += $numFilasAnterior;
+                    }
+
+                    $fin = $inicio + $numFilas - 1;
+
+                    $filas = collect(range($inicio, $fin))->map(function ($numero) {
+                        return [
+                            'id' => $numero,
+                            'nombre' => 'Fila ' . $numero
+                        ];
+                    });
+
+                    Log::info("✅ Calculado con num_filas: del {$inicio} al {$fin} (" . $filas->count() . " filas)");
+                    return response()->json($filas);
+                }
+            }
+
+            // ESTRATEGIA 4: Último recurso - generar 5 filas por defecto
+            Log::warning("⚠️ No hay configuración. Generando 5 filas por defecto");
+
+            $subdivisionesAnteriores = PerchaFila::where('ubicacion_id', $perchaFila->ubicacion_id)
+                ->where('id', '<', $perchaFilaId)
+                ->where('estado', 1)
+                ->count();
+
+            $inicio = ($subdivisionesAnteriores * 5) + 1;
+            $fin = $inicio + 4;
+
+            $filas = collect(range($inicio, $fin))->map(function ($numero) {
+                return [
+                    'id' => $numero,
+                    'nombre' => 'Fila ' . $numero
+                ];
+            });
+
+            Log::info("🔧 Generadas por defecto: del {$inicio} al {$fin}");
+            return response()->json($filas);
+
+        } catch (\Exception $e) {
+            Log::error('❌ Error al obtener filas: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+            return response()->json([], 500);
+        }
+    }
+
+    /**
+     * Obtener cajones de una fila específica
+     */
+    public function getCajones($ubicacionId, $filaNumero)
+    {
+        try {
+            Log::info("Buscando cajones | ubicacion_id: {$ubicacionId} | fila_numero: {$filaNumero}");
+
+            $cajones = PerchaCajon::join(
+                'percha_filas',
+                'percha_cajons.percha_fila_id',
+                '=',
+                'percha_filas.id'
+            )
+                ->where('percha_filas.ubicacion_id', $ubicacionId)
+                ->where('percha_cajons.fila_numero', $filaNumero)
+                ->where('percha_cajons.estado', 1)
+                ->where('percha_filas.estado', 1)
+                ->select(
+                    'percha_cajons.id',
+                    'percha_cajons.nombre_cajon'
+                )
+                ->orderBy('percha_cajons.nombre_cajon')
+                ->get();
+
+            return response()->json(
+                $cajones->map(function ($cajon) {
+                    return [
+                        'id' => $cajon->id,
+                        'nombre' => $cajon->nombre_cajon
+                    ];
+                })
+            );
+
+        } catch (\Exception $e) {
+            Log::error('Error al obtener cajones: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
+    }
+
+    /**
+     * Obtener subdivisiones de un cajón
+     */
+    public function getSubdivisiones($cajonId)
+    {
+        try {
+            Log::info("Buscando subdivisiones para cajon_id: {$cajonId}");
+
+            $cajon = PerchaCajon::find($cajonId);
+
+            if (!$cajon || empty($cajon->nombres_subdivisiones)) {
+                return response()->json([]);
+            }
+
+            $subdivisiones = $cajon->nombres_subdivisiones;
+
+            $response = collect($subdivisiones)->map(function ($sub) {
+                return [
+                    'id' => $sub,
+                    'nombre' => 'Subdivisión ' . $sub
+                ];
+            });
+
+            return response()->json($response);
+
+        } catch (\Exception $e) {
+            Log::error('Error al obtener subdivisiones: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
+    }
+
+    /**
+     * Obtener detalle de stock por item
+     */
+    public function getDetalleStock($id)
+    {
+        $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
+            ->where('item_id', $id)
+            ->get();
+
+        return response()->json($detalle);
+    }
+
+    /**
+     * Métodos heredados para compatibilidad
      */
     public function getFilas($ubicacionId)
     {
@@ -264,87 +496,4 @@ class InventarioController extends Controller
             return response()->json([], 500);
         }
     }
-
-    /**
-     * Obtener cajones de una fila (API JSON)
-     */
-    public function getCajones($ubicacionId, $filaNumero)
-    {
-        try {
-            Log::info("Buscando cajones | ubicacion_id: {$ubicacionId} | fila_numero: {$filaNumero}");
-
-            $cajones = PerchaCajon::join(
-                'percha_filas',
-                'percha_cajons.percha_fila_id',
-                '=',
-                'percha_filas.id'
-            )
-                ->where('percha_filas.ubicacion_id', $ubicacionId) // 🔥 FILTRO CLAVE
-                ->where('percha_cajons.fila_numero', $filaNumero)
-                ->where('percha_cajons.estado', 1)
-                ->where('percha_filas.estado', 1)
-                ->select(
-                    'percha_cajons.id',
-                    'percha_cajons.nombre_cajon'
-                )
-                ->orderBy('percha_cajons.nombre_cajon')
-                ->get();
-
-            return response()->json(
-                $cajones->map(function ($cajon) {
-                    return [
-                        'id' => $cajon->id,
-                        'nombre' => $cajon->nombre_cajon
-                    ];
-                })
-            );
-
-        } catch (\Exception $e) {
-            Log::error('Error al obtener cajones: ' . $e->getMessage());
-            return response()->json([], 500);
-        }
-    }
-
-    /**
-     * Obtener subdivisiones de un cajón (API JSON)
-     */
-    public function getSubdivisiones($cajonId)
-    {
-        try {
-            Log::info("Buscando subdivisiones para cajon_id: {$cajonId}");
-
-            $cajon = PerchaCajon::find($cajonId);
-
-            if (!$cajon || empty($cajon->nombres_subdivisiones)) {
-                return response()->json([]);
-            }
-
-            $subdivisiones = $cajon->nombres_subdivisiones;
-
-            $response = collect($subdivisiones)->map(function ($sub) {
-                return [
-                    'id' => $sub,
-                    'nombre' => 'Subdivisión ' . $sub
-                ];
-            });
-
-            return response()->json($response);
-
-        } catch (\Exception $e) {
-            Log::error('Error al obtener subdivisiones: ' . $e->getMessage());
-            return response()->json([], 500);
-        }
-    }
-
-    public function getDetalleStock($id)
-    {
-        $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
-            ->where('item_id', $id)
-            ->get();
-
-        return response()->json($detalle);
-    }
-
-
-
 }
