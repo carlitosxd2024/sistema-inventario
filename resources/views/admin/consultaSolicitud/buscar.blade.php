@@ -212,7 +212,31 @@
                                 $('#wrapper-observacion').hide();
                             }
 
-                            $('#btn-confirmar').hide();
+                            // LOGICA DE BOTÓN PARA BODEGA EN COMPRAS
+                            let btn = $('#btn-confirmar');
+
+                            // Suponiendo que 'd.es_bodeguero' es un booleano que envías desde el controller
+                            if (d.puede_procesar) {
+                                if (d.estado === 'Aprobado') {
+                                    btn.show().attr('disabled', false)
+                                        .removeClass('btn-primary btn-secondary')
+                                        .addClass('btn-success')
+                                        .html(
+                                            '<i class="fas fa-boxes"></i> Recibir Productos en Matriz')
+                                        .off('click').on('click', function() {
+                                            confirmarRecepcionCompra(d.id);
+                                        });
+                                } else if (d.estado === 'Entregado') {
+                                    btn.show().attr('disabled', true)
+                                        .removeClass('btn-success btn-primary')
+                                        .addClass('btn-secondary')
+                                        .html('<i class="fas fa-check-circle"></i> Compra Recibida');
+                                } else {
+                                    btn.hide();
+                                }
+                            } else {
+                                btn.hide();
+                            }
 
                         } else {
                             // CASO TEMPORAL (Mantenemos la vista original de texto simple)
@@ -290,5 +314,56 @@
                 }
             });
         });
+
+        function confirmarRecepcionCompra(id) {
+            Swal.fire({
+                title: '¿Confirmar Ingreso de Mercancía?',
+                text: "Se incrementará el stock en la Bodega Matriz.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                confirmButtonText: '<i class="fas fa-check"></i> Sí, recibir ahora',
+                showLoaderOnConfirm: true,
+                preConfirm: () => {
+                    let url = "{{ route('admin.solicitudes.recibir', ':id') }}".replace(':id', id);
+
+                    // IMPORTANTE: Retornar directamente el $.ajax
+                    return $.ajax({
+                            url: url,
+                            type: 'POST',
+                            data: {
+                                _token: "{{ csrf_token() }}",
+                                _method: 'PATCH'
+                            },
+                            dataType: 'json'
+                        })
+                        .then(response => {
+                            // Si el controlador responde success: false, lanzamos error para que lo atrape el modal
+                            if (!response.success) {
+                                throw new Error(response.message || 'Error desconocido');
+                            }
+                            return response; // Si todo ok, pasa al .then(result)
+                        })
+                        .catch(error => {
+                            Swal.showValidationMessage(`Solicitud fallida: ${error.message}`);
+                        });
+                },
+                allowOutsideClick: () => !Swal.isLoading()
+            }).then((result) => {
+                // result.value contiene el JSON que retornó el controlador
+                if (result.isConfirmed && result.value) {
+                    Swal.fire({
+                        title: '¡Éxito!',
+                        text: result.value.message,
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
+
+                    // Refrescamos la consulta igual que en tus otros procesos
+                    $('#btn-buscar').click();
+                }
+            });
+        }
     </script>
 @stop

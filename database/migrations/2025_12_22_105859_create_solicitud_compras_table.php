@@ -18,7 +18,7 @@ return new class extends Migration {
             $table->date('fecha_solicitud');
             $table->text('descripcion')->nullable();
             $table->text('observacion_revision')->nullable();
-            $table->enum('estado', ['Pendiente', 'Aprobado', 'Rechazado'])->default('Pendiente');
+            $table->enum('estado', ['Pendiente', 'Aprobado', 'Rechazado', 'Recibido'])->default('Pendiente');
             $table->integer('estado_impresion')->default(0);
             $table->timestamps();
         });

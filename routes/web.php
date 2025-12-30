@@ -148,6 +148,8 @@ Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
     Route::get('admin/solicitudes/index', [App\Http\Controllers\ConsultaSolicitudController::class, 'index'])->name('admin.solicitudes.index');
     Route::post('admin/solicitudes/consulta', [App\Http\Controllers\ConsultaSolicitudController::class, 'buscar'])->name('admin.solicitudes.consulta');
     Route::post('admin/solicitudes/procesar', [App\Http\Controllers\ConsultaSolicitudController::class, 'procesar'])->name('admin.solicitudes.procesar');
+    // Rutas para Bodeguero - Recepción de Compras
+    Route::patch('admin/solicitudes/{id}/recibir', [App\Http\Controllers\ConsultaSolicitudController::class, 'recibirCompra'])->name('admin.solicitudes.recibir');
 });
 
 //Ruta para Compras Aprobadas
@@ -218,5 +220,7 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/{inventario}',
         [App\Http\Controllers\InventarioController::class, 'show']
     )->name('admin.inventarios.show');
+
+    Route::get('/admin/inventario/get_detalle/{id}', [App\Http\Controllers\InventarioController::class, 'getDetalleStock'])->name('admin.inventario.get_detalle');
 
 });

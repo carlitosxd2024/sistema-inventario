@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bodega;
+use App\Models\Inventario;
 use App\Models\SolicitudCompra;
 use App\Models\SolicitudTemporal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ConsultaSolicitudController extends Controller
 {
@@ -146,5 +149,53 @@ class ConsultaSolicitudController extends Controller
             'message' => $mensaje,
             'nuevo_estado' => $nuevoEstado
         ]);
+    }
+
+    public function recibirCompra(Request $request, $id)
+    {
+        try {
+            DB::beginTransaction();
+
+            $solicitud = SolicitudCompra::with('detalles')->findOrFail($id);
+
+            if ($solicitud->estado !== 'Aprobado') {
+                return response()->json(['success' => false, 'message' => 'Solo se pueden recibir compras aprobadas.']);
+            }
+
+            $bodegaMatriz = Bodega::whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ'])->first();
+
+            if (!$bodegaMatriz) {
+                return response()->json(['success' => false, 'message' => 'No se encontró la BODEGA MATRIZ en el sistema.']);
+            }
+
+            foreach ($solicitud->detalles as $detalle) {
+
+                $inventario = Inventario::where('item_id', $detalle->item_id)
+                    ->where('bodega_id', $bodegaMatriz->id)
+                    ->first();
+
+                if ($inventario) {
+                    // Si existe, sumamos el stock
+                    $inventario->increment('stock', $detalle->cantidad);
+                }
+
+            }
+
+            $solicitud->estado = 'Recibido';
+            // $solicitud->id_auditoria = auth()->id();
+            $solicitud->save();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Mercancía ingresada a ' . $bodegaMatriz->nombre . ' correctamente.',
+                'nuevo_estado' => 'Recibido'
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollback();
+            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
+        }
     }
 }

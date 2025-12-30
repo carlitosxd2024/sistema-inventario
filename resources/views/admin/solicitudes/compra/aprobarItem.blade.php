@@ -108,6 +108,8 @@
                                                 <span class="badge badge-secondary">Pendiente</span>
                                             @elseif($solicitudes->estado == 'Aprobado')
                                                 <span class="badge badge-success">Aprobado</span>
+                                            @elseif($solicitudes->estado == 'Recibido')
+                                                <span class="badge badge-info">Recibido</span>
                                             @else
                                                 <span class="badge badge-danger">Rechazado</span>
                                             @endif
@@ -432,18 +434,20 @@
                 let total = 0;
                 if (data.length > 0) {
                     data.forEach(item => {
-                        // Aseguramos que el stock sea tratado como número para el total
                         let stockNum = parseFloat(item.stock) || 0;
                         total += stockNum;
+
+                        // Determinamos el color: verde si hay, rojo si es 0 o menos
+                        let colorStock = stockNum > 0 ? 'text-success' : 'text-danger';
 
                         html += `
                         <tr>
                             <td>
                                 <b>${item.bodega.nombre}</b><br>
-                                <small class="text-muted">${item.bodega.direccion || 'Sin dirección'}</small>
+                                <small class="text-muted">${item.bodega.direccion || ''}</small>
                             </td>
-                            <td class="text-center font-weight-bold ${stockNum > 0 ? 'text-success' : 'text-danger'}">
-                                ${item.stock}
+                            <td class="text-center font-weight-bold ${colorStock}">
+                                ${stockNum}
                             </td>
                         </tr>`;
                     });

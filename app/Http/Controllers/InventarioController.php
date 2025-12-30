@@ -89,8 +89,8 @@ class InventarioController extends Controller
 
                 $mensaje = 'Este item ya está asignado a la ubicación: ' .
                     $inventarioExistente->bodega->nombre . ' > ' .
-                  $inventarioExistente->ubicacion->tipo .'-'. $inventarioExistente->ubicacion->nombre_principal . ' > ' .
-                   'Fila:'. ($inventarioExistente->cajon->fila_numero ?? 'ninguna') . ' > ' .
+                    $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal . ' > ' .
+                    'Fila:' . ($inventarioExistente->cajon->fila_numero ?? 'ninguna') . ' > ' .
                     ($inventarioExistente->cajon->nombre_cajon ?? 'ninguna') . ' > ' .
                     ($inventarioExistente->subdivision ?? 'ninguna');
 
@@ -295,7 +295,7 @@ class InventarioController extends Controller
                 ];
             });
 
-            
+
 
             return response()->json($response);
 
@@ -303,6 +303,15 @@ class InventarioController extends Controller
             Log::error('Error al obtener subdivisiones: ' . $e->getMessage());
             return response()->json([], 500);
         }
+    }
+
+    public function getDetalleStock($id)
+    {
+        $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
+            ->where('item_id', $id)
+            ->get();
+
+        return response()->json($detalle);
     }
 
 

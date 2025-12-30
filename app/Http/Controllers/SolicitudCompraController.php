@@ -179,7 +179,7 @@ class SolicitudCompraController extends Controller
     public function comprasAprobadas()
     {
         $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
-            ->where('estado', 'Aprobado')
+            ->whereIn('estado', ['Aprobado', 'Recibido'])
             ->latest()
             ->get();
 
