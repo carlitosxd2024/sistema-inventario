@@ -141,8 +141,6 @@ Route::middleware(['auth', 'can:Ver aprobar items'])->group(function () {
     Route::patch('/admin/solicitud_compras/{id}/aprobar', [App\Http\Controllers\SolicitudCompraController::class, 'aprobar'])->name('admin.solicitud_compras.aprobar');
     Route::patch('/admin/solicitud_compras/{id}/rechazar', [App\Http\Controllers\SolicitudCompraController::class, 'rechazar'])->name('admin.solicitud_compras.rechazar');
     Route::get('/admin/solicitud_compras/{id}/historial', [App\Http\Controllers\SolicitudCompraController::class, 'verHistorial'])->name('admin.solicitud_compras.historial');
-    Route::get('/admin/solicitud_compras/{id}/detalles', [App\Http\Controllers\SolicitudCompraController::class, 'getDetalles'])->name('admin.solicitud_compras.get_detalles');
-    Route::delete('/admin/solicitud_compras/detalle/{id}', [App\Http\Controllers\SolicitudCompraController::class, 'destroyDetalle'])->name('admin.solicitud_compras.destroy_detalle');
 });
 
 //Ruta para Consultar Solicitudes
@@ -218,6 +216,27 @@ Route::middleware(['auth'])->group(function () {
         [App\Http\Controllers\InventarioController::class, 'getSubdivisiones']
     );
 
+    // REUBICACIÓN (NUEVA RUTA)
+    Route::put(
+        '/admin/inventarios/reubicar/{id}',
+        [App\Http\Controllers\InventarioController::class, 'reubicar']
+    )->name('admin.inventarios.reubicar');
+
+    // HISTORIAL DE MOVIMIENTOS (NUEVA RUTA)
+    Route::get(
+        '/admin/inventarios/historial/{itemId}',
+        [App\Http\Controllers\InventarioController::class, 'historialMovimientos']
+    )->name('admin.inventarios.historial');
+
+    Route::get(
+        '/admin/inventarios/{inventario}',
+        [App\Http\Controllers\InventarioController::class, 'show']
+    )->name('admin.inventarios.show');
+
+    Route::get(
+        '/admin/inventario/get_detalle/{id}',
+        [App\Http\Controllers\InventarioController::class, 'getDetalleStock']
+    )->name('admin.inventario.get_detalle');
     // ==============================
     // ACCIONES
     // ==============================

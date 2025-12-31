@@ -68,5 +68,10 @@ class Inventario extends Model
 
         return 'badge-success';
     }
+    public function subdivisionPercha()
+    {
+        return $this->belongsTo(PerchaFila::class, 'subdivision_percha_id');
+    }
+
 }
 

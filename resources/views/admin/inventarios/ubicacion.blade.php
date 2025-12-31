@@ -184,7 +184,7 @@
         </form>
     </div>
 
-    {{-- TABLA DE INVENTARIO --}}
+    {{-- TABLA DE INVENTARIO CORREGIDA --}}
     <div class="card mt-2">
         <div class="card-header bg-primary py-2">
             <h3 class="card-title mb-0"><i class="fas fa-list"></i> <b>Inventario Registrado</b></h3>
@@ -197,10 +197,11 @@
                         <th class="text-center">Item</th>
                         <th class="text-center">Bodega</th>
                         <th class="text-center">Ubicación</th>
+                        <th class="text-center">Sub-Percha</th>
                         <th class="text-center">Fila</th>
                         <th class="text-center">Cajón</th>
                         <th class="text-center">Stock Actual</th>
-                        <th class="text-center no-export">Acciones</th>
+                        <th class="text-center no-export" width="10%">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -213,20 +214,50 @@
                             </td>
                             <td class="text-center">{{ $inv->bodega->nombre }}</td>
                             <td class="text-center">
-                                {{ $inv->ubicacion->tipo ?? 'N/A' }}-{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}</td>
-                            <td class="text-center">{{ $inv->fila->nombre ?? '-' }}</td>
+                                {{ $inv->ubicacion->tipo ?? 'N/A' }}-{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
+                            </td>
+
+                            {{-- SUBDIVISIÓN PERCHA --}}
                             <td class="text-center">
-                                {{ $inv->cajon->nombre_cajon ?? '-' }}
-                                @if ($inv->subdivision)
-                                    - {{ $inv->subdivision }}
+                                {{ $inv->subdivisionPercha?->nombre ?? 'N/A' }}
+                            </td>
+
+                            {{-- FILA - CORREGIDA --}}
+                            <td class="text-center">
+                                @if ($inv->fila_id)
+                                    Fila {{ $inv->fila_id }}
+                                @else
+                                    <span class="text-muted">-</span>
                                 @endif
                             </td>
+
+                            {{-- CAJÓN Y SUBDIVISIÓN --}}
+                            <td class="text-center">
+                                @if ($inv->cajon)
+                                    {{ $inv->cajon->nombre_cajon }}
+                                    @if ($inv->subdivision)
+                                        <br><small class="badge badge-info">Sub: {{ $inv->subdivision }}</small>
+                                    @endif
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+
                             <td class="text-center">
                                 <span class="badge {{ $inv->stock_badge_class }}">
                                     {{ $inv->stock }}
                                 </span>
                             </td>
                             <td class="text-center">
+                                <button class="btn btn-warning btn-sm btn-reubicar" data-id="{{ $inv->id }}"
+                                    data-item="{{ $inv->item->codigo }} - {{ $inv->item->nombre }}"
+                                    data-bodega="{{ $inv->bodega_id }}" data-ubicacion="{{ $inv->ubicacion_id }}"
+                                    data-bodega-nombre="{{ $inv->bodega->nombre }}"
+                                    data-subdivision-percha="{{ $inv->subdivision_percha_id }}"
+                                    data-fila="{{ $inv->fila_id }}" data-cajon="{{ $inv->cajon_id }}"
+                                    data-subdivision="{{ $inv->subdivision }}" title="Reubicar Item">
+                                    <i class="fas fa-exchange-alt"></i>
+                                </button>
                                 <a href="{{ route('admin.inventarios.show', $inv->id) }}" class="btn btn-info btn-sm"
                                     title="Ver Detalles">
                                     <i class="fas fa-eye"></i>
@@ -235,7 +266,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-muted">
+                            <td colspan="9" class="text-center text-muted">
                                 <i class="fas fa-inbox fa-3x mb-2"></i><br>
                                 No hay inventario registrado
                             </td>
@@ -243,6 +274,114 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    </div>
+
+
+    {{-- MODAL DE REUBICACIÓN --}}
+    <div class="modal fade" id="modalReubicar" tabindex="-1" role="dialog">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exchange-alt"></i> Reubicar Item
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <form id="formReubicar" method="POST">
+                    @csrf
+                    @method('PUT')
+                    <div id="alertReubicacion" class="alert d-none"></div>
+
+                    <div class="modal-body">
+                        <div id="alertReubicacion" class="alert d-none"></div>
+
+                        <input type="hidden" id="r_inventario_id" name="inventario_id">
+
+                        {{-- INFO DEL ITEM --}}
+                        <div class="alert alert-info">
+                            <strong><i class="fas fa-box"></i> Item:</strong>
+                            <span id="r_item_nombre"></span>
+                        </div>
+
+                        <div class="row">
+                            {{-- BODEGA --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Bodega</label>
+
+                                    {{-- Visible, bloqueado --}}
+                                    <input type="text" id="r_bodega_nombre" class="form-control" readonly>
+
+                                    {{-- Hidden, se envía al backend --}}
+                                    <input type="hidden" name="bodega_id" id="r_bodega">
+                                </div>
+                            </div>
+
+                            {{-- UBICACIÓN --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Ubicación <span class="text-danger">*</span></label>
+                                    <select name="ubicacion_id" id="r_ubicacion" class="form-control" required disabled>
+                                        <option value="">-- Primero seleccione Bodega --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- SUBDIVISIÓN PERCHA --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Subdivisión Percha</label>
+                                    <select name="subdivision_percha_id" id="r_subdivision_percha" class="form-control"
+                                        disabled>
+                                        <option value="">-- Primero seleccione Ubicación --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- FILA --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Fila</label>
+                                    <select name="fila_id" id="r_fila" class="form-control" disabled>
+                                        <option value="">-- Primero seleccione Subdivisión --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- CAJÓN --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Cajón</label>
+                                    <select name="cajon_id" id="r_cajon" class="form-control" disabled>
+                                        <option value="">-- Primero seleccione Fila --</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- SUBDIVISIÓN CAJÓN --}}
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label>Subdivisión Cajón</label>
+                                    <select name="subdivision" id="r_subdivision" class="form-control" disabled>
+                                        <option value="">-- Primero seleccione Cajón --</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                            <i class="fas fa-times"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fas fa-exchange-alt"></i> Reubicar
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -282,6 +421,10 @@
 
         .card {
             margin-bottom: 10px !important;
+        }
+
+        .btn-reubicar {
+            margin-right: 5px;
         }
     </style>
 @stop
@@ -440,6 +583,10 @@
                 );
             };
 
+            // ========================================
+            // FORMULARIO DE ASIGNACIÓN
+            // ========================================
+
             // Bodega -> Ubicaciones
             $('#a_bodega').on('change', function() {
                 const bodegaId = $(this).val();
@@ -455,12 +602,10 @@
             });
 
             // Ubicación -> Subdivisiones Percha
-            // Ubicación -> Subdivisiones Percha (Ahora muestra nombres de filas)
             $('#a_ubicacion').on('change', function() {
                 const ubicacionId = $(this).val();
                 const selectSubPercha = $('#select_subdivisiones_percha');
 
-                // Limpiar selects dependientes
                 selectSubPercha.prop('disabled', true)
                     .html('<option value="">Cargando...</option>');
                 $('#a_fila').prop('disabled', true)
@@ -472,8 +617,7 @@
 
                 if (ubicacionId) {
                     $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`,
-                        function(
-                            data) {
+                        function(data) {
                             selectSubPercha.html('<option value="">-- Seleccione una Fila --</option>');
 
                             if (Array.isArray(data) && data.length > 0) {
@@ -493,16 +637,10 @@
                         selectSubPercha.prop('disabled', false)
                             .html('<option value="">Error al cargar filas</option>');
                     });
-                } else {
-                    selectSubPercha.prop('disabled', true)
-                        .html('<option value="">-- Primero seleccione una Ubicación --</option>');
                 }
             });
 
-
-
             // Subdivisión Percha -> Filas
-            // Subdivisión Percha -> Filas (fila_numero)
             $('#select_subdivisiones_percha').on('change', function() {
                 const perchaFilaId = $(this).val();
                 const filaSelect = $('#a_fila');
@@ -535,9 +673,6 @@
                         console.error('Error al cargar filas:', xhr.responseText);
                         filaSelect.html('<option value="">Error al cargar filas</option>');
                     });
-                } else {
-                    filaSelect.prop('disabled', true)
-                        .html('<option value="">-- Primero seleccione Subdivisión Percha --</option>');
                 }
             });
 
@@ -574,12 +709,350 @@
                 }
             });
 
-
             // Botón limpiar
             $('#btnLimpiar').on('click', function() {
                 limpiarSelectsDependientes();
             });
 
+            // ========================================
+            // MODAL DE REUBICACIÓN - VERSIÓN MEJORADA
+            // ========================================
+
+            // Abrir modal de reubicación
+            $(document).on('click', '.btn-reubicar', function() {
+                const inventarioId = $(this).data('id');
+                const itemNombre = $(this).data('item');
+                const bodegaId = $(this).data('bodega');
+                const ubicacionId = $(this).data('ubicacion');
+                const subdivisionPerchaId = $(this).data('subdivision-percha');
+                const filaId = $(this).data('fila');
+                const cajonId = $(this).data('cajon');
+                const subdivision = $(this).data('subdivision');
+                const bodegaNombre = $(this).data('bodega-nombre');
+
+                console.log('📦 Datos del inventario:', {
+                    inventarioId,
+                    itemNombre,
+                    bodegaId,
+                    ubicacionId,
+                    subdivisionPerchaId,
+                    filaId,
+                    cajonId,
+                    subdivision,
+                    bodegaNombre
+                });
+
+                // Limpiar el formulario
+                $('#formReubicar')[0].reset();
+                $('#alertReubicacion').addClass('d-none').removeClass('alert-success alert-danger').html(
+                    '');
+
+                // Configurar valores iniciales
+                $('#r_inventario_id').val(inventarioId);
+                $('#r_item_nombre').text(itemNombre);
+
+                // ⚠️ CORRECCIÓN CRÍTICA: Establecer la bodega correctamente
+                $('#r_bodega').val(bodegaId);
+                $('#r_bodega_nombre').val(bodegaNombre);
+
+                console.log('✅ Bodega establecida:', {
+                    hidden: $('#r_bodega').val(),
+                    visible: $('#r_bodega_nombre').val()
+                });
+
+                // Configurar URL del formulario
+                $('#formReubicar').attr('action',
+                    `{{ url('admin/inventarios/reubicar') }}/${inventarioId}`);
+
+                // Resetear todos los selects a estado inicial
+                $('#r_ubicacion').prop('disabled', true).html(
+                    '<option value="">Cargando ubicaciones...</option>');
+                $('#r_subdivision_percha').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Ubicación --</option>');
+                $('#r_fila').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Subdivisión --</option>');
+                $('#r_cajon').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Fila --</option>');
+                $('#r_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Cajón --</option>');
+
+                // Cargar ubicaciones de la bodega actual
+                if (bodegaId) {
+                    $.getJSON(`{{ url('admin/inventarios/api/ubicaciones') }}/${bodegaId}`, function(
+                        ubicaciones) {
+                        $('#r_ubicacion').html(
+                            '<option value="">-- Seleccione una Ubicación --</option>');
+
+                        if (Array.isArray(ubicaciones) && ubicaciones.length > 0) {
+                            $('#r_ubicacion').prop('disabled', false);
+                            ubicaciones.forEach(ub => {
+                                $('#r_ubicacion').append(
+                                    `<option value="${ub.id}">${ub.label}</option>`);
+                            });
+
+                            // Establecer ubicación actual y cargar subdivisiones
+                            if (ubicacionId) {
+                                $('#r_ubicacion').val(ubicacionId);
+                                cargarSubdivisionesModal(ubicacionId, subdivisionPerchaId, filaId,
+                                    cajonId, subdivision);
+                            }
+                        } else {
+                            $('#r_ubicacion').html(
+                                '<option value="">No hay ubicaciones disponibles</option>');
+                        }
+                    }).fail(function(xhr) {
+                        console.error('❌ Error al cargar ubicaciones:', xhr.responseText);
+                        $('#r_ubicacion').html(
+                            '<option value="">Error al cargar ubicaciones</option>');
+                    });
+                }
+
+                // Mostrar modal
+                $('#modalReubicar').modal('show');
+            });
+
+            // Función auxiliar para cargar subdivisiones y datos relacionados en el modal
+            function cargarSubdivisionesModal(ubicacionId, subdivisionPerchaId, filaId, cajonId, subdivision) {
+                $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`, function(
+                    subdivisiones) {
+                    $('#r_subdivision_percha').html('<option value="">-- Seleccione --</option>');
+
+                    if (Array.isArray(subdivisiones) && subdivisiones.length > 0) {
+                        $('#r_subdivision_percha').prop('disabled', false);
+                        subdivisiones.forEach(sub => {
+                            $('#r_subdivision_percha').append(
+                                `<option value="${sub.id}">${sub.nombre}</option>`);
+                        });
+
+                        if (subdivisionPerchaId) {
+                            $('#r_subdivision_percha').val(subdivisionPerchaId);
+                            cargarFilasModal(subdivisionPerchaId, filaId, ubicacionId, cajonId,
+                                subdivision);
+                        }
+                    }
+                });
+            }
+
+            // Función auxiliar para cargar filas en el modal
+            function cargarFilasModal(subdivisionPerchaId, filaId, ubicacionId, cajonId, subdivision) {
+                $.getJSON(`{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${subdivisionPerchaId}`,
+                    function(filas) {
+                        $('#r_fila').html('<option value="">-- Seleccione --</option>');
+
+                        if (Array.isArray(filas) && filas.length > 0) {
+                            $('#r_fila').prop('disabled', false);
+                            filas.forEach(fila => {
+                                $('#r_fila').append(
+                                    `<option value="${fila.id}">${fila.nombre}</option>`);
+                            });
+
+                            if (filaId) {
+                                $('#r_fila').val(filaId);
+                                cargarCajonesModal(ubicacionId, filaId, cajonId, subdivision);
+                            }
+                        }
+                    });
+            }
+
+            // Función auxiliar para cargar cajones en el modal
+            function cargarCajonesModal(ubicacionId, filaId, cajonId, subdivision) {
+                $.getJSON(`{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaId}`, function(
+                    cajones) {
+                    $('#r_cajon').html('<option value="">-- Seleccione --</option>');
+
+                    if (Array.isArray(cajones) && cajones.length > 0) {
+                        $('#r_cajon').prop('disabled', false);
+                        cajones.forEach(cajon => {
+                            $('#r_cajon').append(
+                                `<option value="${cajon.id}">${cajon.nombre}</option>`);
+                        });
+
+                        if (cajonId) {
+                            $('#r_cajon').val(cajonId);
+                            cargarSubdivisionesDeCajonModal(cajonId, subdivision);
+                        }
+                    }
+                });
+            }
+
+            // Función auxiliar para cargar subdivisiones de cajón en el modal
+            function cargarSubdivisionesDeCajonModal(cajonId, subdivision) {
+                $.getJSON(`{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`, function(subs) {
+                    $('#r_subdivision').html('<option value="">-- Seleccione --</option>');
+
+                    if (Array.isArray(subs) && subs.length > 0) {
+                        $('#r_subdivision').prop('disabled', false);
+                        subs.forEach(sub => {
+                            $('#r_subdivision').append(
+                                `<option value="${sub.id}">${sub.nombre}</option>`);
+                        });
+
+                        if (subdivision) {
+                            $('#r_subdivision').val(subdivision);
+                        }
+                    }
+                });
+            }
+
+            // ⚠️ IMPORTANTE: Eventos de cambio en el modal - LA BODEGA NO DEBE CAMBIAR
+            // Removemos el evento change de bodega porque no debe poder cambiarla
+
+            // Evento de cambio de ubicación
+            $('#r_ubicacion').on('change', function() {
+                const ubicacionId = $(this).val();
+
+                $('#r_subdivision_percha').prop('disabled', true).html(
+                    '<option value="">Cargando...</option>');
+                $('#r_fila').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Subdivisión --</option>');
+                $('#r_cajon').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Fila --</option>');
+                $('#r_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Cajón --</option>');
+
+                if (ubicacionId) {
+                    $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`,
+                        function(data) {
+                            $('#r_subdivision_percha').html(
+                                '<option value="">-- Seleccione --</option>');
+                            if (Array.isArray(data) && data.length > 0) {
+                                $('#r_subdivision_percha').prop('disabled', false);
+                                data.forEach(fila => {
+                                    $('#r_subdivision_percha').append(
+                                        `<option value="${fila.id}">${fila.nombre}</option>`
+                                    );
+                                });
+                            }
+                        });
+                }
+            });
+
+            // Evento de cambio de subdivisión percha
+            $('#r_subdivision_percha').on('change', function() {
+                const perchaFilaId = $(this).val();
+
+                $('#r_fila').prop('disabled', true).html('<option value="">Cargando...</option>');
+                $('#r_cajon').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Fila --</option>');
+                $('#r_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Cajón --</option>');
+
+                if (perchaFilaId) {
+                    $.getJSON(`{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${perchaFilaId}`,
+                        function(data) {
+                            $('#r_fila').html('<option value="">-- Seleccione --</option>');
+                            if (Array.isArray(data) && data.length > 0) {
+                                $('#r_fila').prop('disabled', false);
+                                data.forEach(fila => {
+                                    $('#r_fila').append(
+                                        `<option value="${fila.id}">${fila.nombre}</option>`
+                                    );
+                                });
+                            }
+                        });
+                }
+            });
+
+            // Evento de cambio de fila
+            $('#r_fila').on('change', function() {
+                const filaNumero = $(this).val();
+                const ubicacionId = $('#r_ubicacion').val();
+
+                $('#r_cajon').prop('disabled', true).html('<option value="">Cargando...</option>');
+                $('#r_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Cajón --</option>');
+
+                if (filaNumero && ubicacionId) {
+                    cargarOpciones(
+                        `{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaNumero}`,
+                        $('#r_cajon'),
+                        '-- Seleccione un Cajón --'
+                    );
+                }
+            });
+
+            // Evento de cambio de cajón
+            $('#r_cajon').on('change', function() {
+                const cajonId = $(this).val();
+
+                $('#r_subdivision').prop('disabled', true).html('<option value="">Cargando...</option>');
+
+                if (cajonId) {
+                    cargarOpciones(
+                        `{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`,
+                        $('#r_subdivision'),
+                        '-- Seleccione una Subdivisión --'
+                    );
+                }
+            });
+
+            // Submit formulario de reubicación
+            $('#formReubicar').on('submit', function(e) {
+                e.preventDefault();
+
+                const form = $(this);
+                const url = form.attr('action');
+
+                // ⚠️ VALIDACIÓN CRÍTICA: Verificar que la bodega esté presente
+                const bodegaId = $('#r_bodega').val();
+                if (!bodegaId) {
+                    $('#alertReubicacion')
+                        .removeClass('d-none alert-success')
+                        .addClass('alert-danger')
+                        .html(
+                            '<i class="fas fa-exclamation-triangle"></i> Error: No se ha establecido la bodega correctamente.'
+                        );
+                    return;
+                }
+
+                const formData = form.serialize();
+
+                console.log('📤 Enviando datos de reubicación:', {
+                    url: url,
+                    bodega_id: bodegaId,
+                    formData: formData
+                });
+
+                // Deshabilitar botón submit
+                const btnSubmit = form.find('button[type="submit"]');
+                btnSubmit.prop('disabled', true).html(
+                    '<i class="fas fa-spinner fa-spin"></i> Reubicando...');
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    data: formData,
+                    success: function(response) {
+                        console.log('✅ Reubicación exitosa:', response);
+
+                        $('#alertReubicacion')
+                            .removeClass('d-none alert-danger')
+                            .addClass('alert-success')
+                            .html('<i class="fas fa-check-circle"></i> ' + response.message);
+
+                        // Recargar página después de 2 segundos
+                        setTimeout(() => {
+                            location.reload();
+                        }, 2000);
+                    },
+                    error: function(xhr) {
+                        console.error('❌ Error en reubicación:', xhr);
+
+                        let msg = 'Error al reubicar el item';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            msg = xhr.responseJSON.message;
+                        }
+
+                        $('#alertReubicacion')
+                            .removeClass('d-none alert-success')
+                            .addClass('alert-danger')
+                            .html('<i class="fas fa-exclamation-triangle"></i> ' + msg);
+
+                        btnSubmit.prop('disabled', false).html(
+                            '<i class="fas fa-exchange-alt"></i> Reubicar');
+                    }
+                });
+            });
             // Ocultar alertas automáticamente
             setTimeout(function() {
                 $('.alert').fadeOut('slow');

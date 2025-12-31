@@ -24,7 +24,7 @@ class InventarioController extends Controller
 
         $bodegaId = $request->get('bodega_id');
 
-        $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon'])
+        $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon','subdivisionPercha'])
             ->when($bodegaId, function ($query) use ($bodegaId) {
                 $query->where('bodega_id', $bodegaId);
             })
@@ -257,7 +257,7 @@ class InventarioController extends Controller
     }
 
     /**
-     * ✅ SOLUCIÓN DEFINITIVA - Obtener TODAS las filas de una subdivisión
+     *  SOLUCIÓN DEFINITIVA - Obtener TODAS las filas de una subdivisión
      * Muestra todas las filas del rango, tengan o no cajones
      */
     public function getFilasPorSubPercha($perchaFilaId)
@@ -460,7 +460,173 @@ class InventarioController extends Controller
 
         return response()->json($detalle);
     }
+    /**
+     * Reubicar un item del inventario
+     */
+    public function reubicar(Request $request, $id)
+    {
+        $request->validate([
+            'bodega_id' => 'required|exists:bodegas,id',
+            'ubicacion_id' => 'required|exists:ubicacions,id',
+            'subdivision_percha_id' => 'nullable|exists:percha_filas,id',
+            'fila_id' => 'nullable',
+            'cajon_id' => 'nullable|exists:percha_cajons,id',
+            'subdivision' => 'nullable|string|max:50',
+            'observaciones' => 'nullable|string|max:500',
+        ], [
+            'bodega_id.required' => 'La bodega es obligatoria',
+            'ubicacion_id.required' => 'Debe seleccionar una ubicación',
+        ]);
 
+        try {
+            DB::beginTransaction();
+
+            $inventario = Inventario::with([
+                'bodega',
+                'ubicacion',
+                'fila',
+                'cajon',
+                'item'
+            ])->findOrFail($id);
+
+            // ⚠️ VALIDACIÓN CRÍTICA: Verificar que la bodega no cambie
+            if ($inventario->bodega_id != $request->bodega_id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => '❌ No se permite cambiar de bodega. Solo puede reubicar dentro de la misma bodega.'
+                ], 400);
+            }
+
+            // Validar que la ubicación nueva pertenezca a la misma bodega
+            $ubicacionNueva = Ubicacion::find($request->ubicacion_id);
+            if (!$ubicacionNueva || $ubicacionNueva->bodega_id != $inventario->bodega_id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => '❌ La ubicación seleccionada no pertenece a la bodega actual.'
+                ], 400);
+            }
+
+            // Guardar ubicación origen
+            $ubicacionOrigen = [
+                'bodega_origen_id' => $inventario->bodega_id,
+                'ubicacion_origen_id' => $inventario->ubicacion_id,
+                'subdivision_percha_origen_id' => $inventario->subdivision_percha_id,
+                'fila_origen_id' => $inventario->fila_id,
+                'cajon_origen_id' => $inventario->cajon_id,
+                'subdivision_origen' => $inventario->subdivision,
+            ];
+
+            // Validar que la nueva ubicación sea diferente
+            $mismaUbicacion = (
+                $inventario->ubicacion_id == $request->ubicacion_id &&
+                $inventario->subdivision_percha_id == $request->subdivision_percha_id &&
+                $inventario->fila_id == $request->fila_id &&
+                $inventario->cajon_id == $request->cajon_id &&
+                $inventario->subdivision == $request->subdivision
+            );
+
+            if ($mismaUbicacion) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'La nueva ubicación debe ser diferente a la actual.'
+                ], 400);
+            }
+
+            // Actualizar inventario manteniendo la misma bodega
+            $inventario->update([
+                'bodega_id' => $inventario->bodega_id, // ⚠️ MANTIENE LA MISMA BODEGA
+                'ubicacion_id' => $request->ubicacion_id,
+                'subdivision_percha_id' => $request->subdivision_percha_id ?? null,
+                'fila_id' => $request->fila_id ?? null,
+                'cajon_id' => $request->cajon_id ?? null,
+                'subdivision' => $request->subdivision ?? null,
+                'id_auditoria' => auth()->id(),
+            ]);
+
+            // Registrar el movimiento
+            \App\Models\Movimiento::create([
+                'inventario_id' => $inventario->id,
+                'item_id' => $inventario->item_id,
+                'usuario_id' => auth()->id(),
+
+                // Origen (bodega no cambia)
+                'bodega_origen_id' => $ubicacionOrigen['bodega_origen_id'],
+                'ubicacion_origen_id' => $ubicacionOrigen['ubicacion_origen_id'],
+                'subdivision_percha_origen_id' => $ubicacionOrigen['subdivision_percha_origen_id'],
+                'fila_origen_id' => $ubicacionOrigen['fila_origen_id'],
+                'cajon_origen_id' => $ubicacionOrigen['cajon_origen_id'],
+                'subdivision_origen' => $ubicacionOrigen['subdivision_origen'],
+
+                // Destino (misma bodega)
+                'bodega_destino_id' => $inventario->bodega_id, // ⚠️ MISMA BODEGA
+                'ubicacion_destino_id' => $request->ubicacion_id,
+                'subdivision_percha_destino_id' => $request->subdivision_percha_id,
+                'fila_destino_id' => $request->fila_id,
+                'cajon_destino_id' => $request->cajon_id,
+                'subdivision_destino' => $request->subdivision,
+
+                'cantidad' => $inventario->stock,
+                'observaciones' => $request->observaciones,
+                'tipo_movimiento' => 'reubicacion',
+            ]);
+
+            DB::commit();
+
+            Log::info('Item reubicado correctamente dentro de la misma bodega', [
+                'inventario_id' => $inventario->id,
+                'item' => $inventario->item->codigo,
+                'bodega' => $inventario->bodega->nombre,
+                'ubicacion_origen' => $ubicacionOrigen['ubicacion_origen_id'],
+                'ubicacion_destino' => $request->ubicacion_id,
+                'usuario' => auth()->user()->name,
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Item reubicado correctamente dentro de ' . $inventario->bodega->nombre
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('❌ Error al reubicar item: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
+            return response()->json([
+                'status' => 'error',
+                'message' => '❌ Error al reubicar el item: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Ver historial de movimientos de un item
+     */
+    public function historialMovimientos($itemId)
+    {
+        try {
+            $item = Item::findOrFail($itemId);
+
+            $movimientos = \App\Models\Movimiento::with([
+                'usuario',
+                'bodegaOrigen',
+                'ubicacionOrigen',
+                'subdivisionPerchaOrigen',
+                'cajonOrigen',
+                'ubicacionDestino',
+                'subdivisionPerchaDestino',
+                'cajonDestino'
+            ])
+                ->where('item_id', $itemId)
+                ->orderBy('created_at', 'desc')
+                ->paginate(20);
+
+            return view('admin.inventarios.historial', compact('item', 'movimientos'));
+
+        } catch (\Exception $e) {
+            Log::error('Error al cargar historial: ' . $e->getMessage());
+            return back()->with('error', 'No se pudo cargar el historial de movimientos');
+        }
+    }
     /**
      * Métodos heredados para compatibilidad
      */
