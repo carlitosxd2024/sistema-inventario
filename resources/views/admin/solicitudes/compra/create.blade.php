@@ -261,6 +261,12 @@
             // Lógica de Guardado
             $('#btn-guardar').click(function(e) {
                 let form = $('#form-compra');
+
+                if ($('input[name="items[]"]').length === 0) {
+                    Swal.fire('Atención', 'Debe añadir al menos un producto a la lista.', 'warning');
+                    return;
+                }
+
                 if (!form[0].checkValidity()) {
                     form[0].reportValidity();
                     return;
@@ -268,28 +274,49 @@
 
                 Swal.fire({
                     title: '¿Confirmar Solicitud?',
-                    text: "Se registrará el pedido del producto en el sistema.",
+                    text: "Se registrará el pedido y se generará el comprobante PDF.",
                     icon: 'question',
                     showCancelButton: true,
                     confirmButtonColor: '#28a745',
                     confirmButtonText: 'Sí, enviar',
-                    cancelButtonText: 'Cancelar'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        form.submit();
-
-                        Swal.fire({
-                            title: '¡Solicitud Generada!',
-                            text: 'El registro se guardó y el PDF se está descargando.',
-                            icon: 'success',
-                            timer: 3500,
-                            showConfirmButton: false
+                    cancelButtonText: 'Cancelar',
+                    showLoaderOnConfirm: true, // Muestra un loader en el botón
+                    preConfirm: () => {
+                        // Realizamos la petición AJAX dentro del preConfirm de SweetAlert
+                        return $.ajax({
+                            url: form.attr('action'),
+                            type: 'POST',
+                            data: form.serialize(),
+                            dataType: 'json'
+                        }).catch(error => {
+                            Swal.showValidationMessage(
+                                `Error: ${error.responseJSON.text}`);
                         });
+                    },
+                    allowOutsideClick: () => !Swal.isLoading()
+                }).then((result) => {
+                    if (result.isConfirmed && result.value) {
+                        const response = result.value;
 
-                        setTimeout(function() {
-                            form[0].reset();
-                            window.location.reload();
-                        }, 3000);
+                        // Descarga forzada del PDF usando el base64 recibido
+                        const linkSource = `data:application/pdf;base64,${response.pdf_base64}`;
+                        const downloadLink = document.createElement("a");
+                        downloadLink.href = linkSource;
+                        downloadLink.download = response.filename;
+                        downloadLink.click();
+
+                        // Mostrar mensaje de éxito final
+                        Swal.fire({
+                            title: response.title,
+                            text: response.text + " El PDF se ha descargado.",
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            // Refrescar o Redirigir al index
+                            window.location.href =
+                                "{{ route('admin.solicitud_compras.create') }}";
+                        });
                     }
                 });
             });

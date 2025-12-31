@@ -91,7 +91,13 @@ class SolicitudCompraController extends Controller
                 'fechaHoy' => date('d/m/Y')
             ])->setPaper('a4', 'portrait');
 
-            return $pdf->download($solicitud->codigo . '.pdf');
+            return response()->json([
+                'icon' => 'success',
+                'title' => '¡Solicitud Generada!',
+                'text' => 'El registro se guardó correctamente.',
+                'pdf_base64' => base64_encode($pdf->output()),
+                'filename' => $solicitud->codigo . '.pdf'
+            ]);
 
         } catch (\Exception $e) {
             return redirect()->back()->with('mensaje', 'Error: ' . $e->getMessage())->with('icono', 'error')->withInput();
@@ -205,5 +211,37 @@ class SolicitudCompraController extends Controller
 
         // stream() abre el PDF en el navegador en lugar de descargarlo
         return $pdf->stream('Solicitud_' . $solicitud->codigo . '.pdf');
+    }
+
+    public function getDetalles($id)
+    {
+        $solicitud = SolicitudCompra::with(['detalles.item.marca', 'detalles.item.unidadMedida'])
+            ->find($id);
+
+        if (!$solicitud) {
+            return response()->json(['error' => 'Solicitud no encontrada'], 404);
+        }
+
+        return response()->json($solicitud->detalles);
+    }
+
+    public function destroyDetalle($id)
+    {
+        try {
+            $detalle = SolicitudCompraDetalle::findOrFail($id);
+            $detalle->delete();
+
+            return response()->json([
+                'icon' => 'success',
+                'title' => '¡Eliminado!',
+                'text' => 'El ítem ha sido removido de la solicitud.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'icon' => 'error',
+                'title' => 'Error',
+                'text' => 'No se pudo eliminar el ítem.'
+            ], 500);
+        }
     }
 }

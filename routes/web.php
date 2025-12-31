@@ -141,6 +141,8 @@ Route::middleware(['auth', 'can:Ver aprobar items'])->group(function () {
     Route::patch('/admin/solicitud_compras/{id}/aprobar', [App\Http\Controllers\SolicitudCompraController::class, 'aprobar'])->name('admin.solicitud_compras.aprobar');
     Route::patch('/admin/solicitud_compras/{id}/rechazar', [App\Http\Controllers\SolicitudCompraController::class, 'rechazar'])->name('admin.solicitud_compras.rechazar');
     Route::get('/admin/solicitud_compras/{id}/historial', [App\Http\Controllers\SolicitudCompraController::class, 'verHistorial'])->name('admin.solicitud_compras.historial');
+    Route::get('/admin/solicitud_compras/{id}/detalles', [App\Http\Controllers\SolicitudCompraController::class, 'getDetalles'])->name('admin.solicitud_compras.get_detalles');
+    Route::delete('/admin/solicitud_compras/detalle/{id}', [App\Http\Controllers\SolicitudCompraController::class, 'destroyDetalle'])->name('admin.solicitud_compras.destroy_detalle');
 });
 
 //Ruta para Consultar Solicitudes
