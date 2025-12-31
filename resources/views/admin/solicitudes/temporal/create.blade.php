@@ -33,7 +33,8 @@
                                         <span class="input-group-text"><i class="fas fa-building"></i></span>
                                     </div>
                                     <input type="text" class="form-control"
-                                        value="{{ auth()->user()->departamento->nombre ?? 'Sin departamento asignado' }}" readonly>
+                                        value="{{ auth()->user()->departamento->nombre ?? 'Sin departamento asignado' }}"
+                                        readonly>
                                 </div>
                             </div>
                         </div>
@@ -142,32 +143,51 @@
             }
 
             Swal.fire({
-                title: '¿Está seguro de guardar el registro?',
-                text: "Se descargará el PDF automáticamente.",
+                title: '¿Confirmar Solicitud?',
+                text: "Se guardará el registro y se descargará el comprobante.",
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#3085d6',
                 cancelButtonColor: '#d33',
                 confirmButtonText: 'Sí, guardar',
-                cancelButtonText: 'Cancelar'
-            }).then((result) => {
-                if (result.isConfirmed) {
-
-                    formulario.submit();
-
-                    Swal.fire({
-                        title: '¡Solicitud Generada!',
-                        text: 'El registro se guardó y el PDF se está descargando.',
-                        icon: 'success',
-                        timer: 3500,
-                        showConfirmButton: false
+                cancelButtonText: 'Cancelar',
+                showLoaderOnConfirm: true,
+                preConfirm: () => {
+                    // Envío por AJAX
+                    return $.ajax({
+                        url: formulario.attr('action'),
+                        type: 'POST',
+                        data: formulario.serialize(),
+                        dataType: 'json'
+                    }).catch(error => {
+                        let msg = error.responseJSON ? error.responseJSON.text :
+                            'Error interno del servidor';
+                        Swal.showValidationMessage(`Error: ${msg}`);
                     });
+                },
+                allowOutsideClick: () => !Swal.isLoading()
+            }).then((result) => {
+                if (result.isConfirmed && result.value) {
+                    const response = result.value;
 
-                    setTimeout(function() {
-                        formulario[0].reset();
-                        // Opcional: Recargar la página si quieres limpiar todo el estado de Laravel
-                        // window.location.reload(); 
-                    }, 2000);
+                    // Descarga forzada del PDF ---
+                    const linkSource = `data:application/pdf;base64,${response.pdf_base64}`;
+                    const downloadLink = document.createElement("a");
+                    downloadLink.href = linkSource;
+                    downloadLink.download = response.filename;
+                    downloadLink.click();
+
+                    // Mensaje de éxito final
+                    Swal.fire({
+                        title: response.title,
+                        text: response.text,
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    }).then(() => {
+                        // Redireccionamos al listado de solicitudes temporales
+                        window.location.href = "{{ route('admin.temporal.create') }}";
+                    });
                 }
             });
         });

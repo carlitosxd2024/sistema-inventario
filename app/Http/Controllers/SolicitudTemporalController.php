@@ -71,7 +71,13 @@ class SolicitudTemporalController extends Controller
             $pdf = PDF::loadView('admin.solicitudes.temporal.pdf', $data)
                 ->setPaper('a4', 'portrait');
 
-            return $pdf->download($solicitud->codigo . '.pdf');
+            return response()->json([
+                'icon' => 'success',
+                'title' => '¡Registro Exitoso!',
+                'text' => 'La solicitud temporal se ha guardado correctamente.',
+                'pdf_base64' => base64_encode($pdf->output()),
+                'filename' => $solicitud->codigo . '.pdf'
+            ]);
 
         } catch (\Exception $e) {
             return redirect()->back()
