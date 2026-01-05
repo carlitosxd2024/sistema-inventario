@@ -62,4 +62,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(SolicitudCompra::class);
     }
+
+    public function solicitudesItems()
+    {
+        return $this->hasMany(SolicitudSuministro::class);
+    }
 }

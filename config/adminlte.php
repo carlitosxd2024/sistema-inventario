@@ -387,6 +387,12 @@ return [
                     'icon' => 'fas fa-clock',
                     'can' => 'Ver solicitud temporal',
                 ],
+                [
+                    'text' => 'Requerimiento Item',
+                    'url' => 'admin/solicitudes/suministros_create',
+                    'icon' => 'fas fa-hand-holding',
+                    'can' => 'Ver solicitud suministros',
+                ],
             ],
         ],
 

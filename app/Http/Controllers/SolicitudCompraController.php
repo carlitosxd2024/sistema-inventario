@@ -58,7 +58,7 @@ class SolicitudCompraController extends Controller
                     'estado' => 'Pendiente',
                 ]);
 
-                $codigo = 'REQ-' . str_pad($solicitud->id, 6, '0', STR_PAD_LEFT);
+                $codigo = 'REQC-' . str_pad($solicitud->id, 6, '0', STR_PAD_LEFT);
                 $solicitud->update(['codigo' => $codigo]);
 
                 // 2. Crear Detalles (Múltiples productos)

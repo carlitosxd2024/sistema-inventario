@@ -135,12 +135,20 @@ Route::middleware(['auth', 'can:Ver solicitud compras'])->group(function () {
     Route::post('admin/solicitudes/solicitud_compras/store', [App\Http\Controllers\SolicitudCompraController::class, 'store'])->name('admin.solicitud_compras.store');
 });
 
+//Ruta para Solicitudes Requerimientos Items
+Route::middleware(['auth', 'can:Ver solicitud suministros'])->group(function () {
+    Route::get('admin/solicitudes/suministros_create', [App\Http\Controllers\SolicitudSuministroController::class, 'create'])->name('admin.solicitudes.suministros_create');
+    Route::post('admin/solicitudes/suministros_store', [App\Http\Controllers\SolicitudSuministroController::class, 'store'])->name('admin.solicitudes.suministros_store');
+});
+
 //Ruta para Aprobacion Solicitudes Compras
 Route::middleware(['auth', 'can:Ver aprobar items'])->group(function () {
     Route::get('admin/solicitudes/aprobacionItems', [App\Http\Controllers\SolicitudCompraController::class, 'aprobacionItems'])->name('admin.solicitudes.aprobacionItems');
     Route::patch('/admin/solicitud_compras/{id}/aprobar', [App\Http\Controllers\SolicitudCompraController::class, 'aprobar'])->name('admin.solicitud_compras.aprobar');
     Route::patch('/admin/solicitud_compras/{id}/rechazar', [App\Http\Controllers\SolicitudCompraController::class, 'rechazar'])->name('admin.solicitud_compras.rechazar');
     Route::get('/admin/solicitud_compras/{id}/historial', [App\Http\Controllers\SolicitudCompraController::class, 'verHistorial'])->name('admin.solicitud_compras.historial');
+    Route::get('/admin/solicitud_compras/{id}/detalles', [App\Http\Controllers\SolicitudCompraController::class, 'getDetalles'])->name('admin.solicitud_compras.get_detalles');
+    Route::delete('/admin/solicitud_compras/detalle/{id}', [App\Http\Controllers\SolicitudCompraController::class, 'destroyDetalle'])->name('admin.solicitud_compras.destroy_detalle');
 });
 
 //Ruta para Consultar Solicitudes

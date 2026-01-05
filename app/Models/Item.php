@@ -74,4 +74,9 @@ class Item extends Model
     {
         return $this->hasMany(SolicitudCompraDetalle::class, 'item_id');
     }
+
+    public function detallesSolicitudItem()
+    {
+        return $this->hasMany(SolicitudSuministroDetalle::class, 'item_id');
+    }
 }
