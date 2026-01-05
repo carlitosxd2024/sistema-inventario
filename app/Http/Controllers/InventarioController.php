@@ -24,7 +24,7 @@ class InventarioController extends Controller
 
         $bodegaId = $request->get('bodega_id');
 
-        $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon','subdivisionPercha'])
+        $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
             ->when($bodegaId, function ($query) use ($bodegaId) {
                 $query->where('bodega_id', $bodegaId);
             })
@@ -79,7 +79,8 @@ class InventarioController extends Controller
             $item = Item::findOrFail($request->item_id);
             $cantidad = $item->cantidad;
 
-            $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon'])
+            //  VALIDACIÓN 1: Verificar si el item ya tiene una ubicación asignada
+            $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
                 ->where('item_id', $request->item_id)
                 ->where('estado', 1)
                 ->whereNotNull('ubicacion_id')
@@ -89,19 +90,16 @@ class InventarioController extends Controller
                 $ubicacionActual = $inventarioExistente->bodega->nombre ?? 'Bodega no disponible';
 
                 if ($inventarioExistente->ubicacion) {
-                    $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal;
+                    $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->nombre_principal;
                 }
-
+                if ($inventarioExistente->subdivisionPercha) {
+                    $ubicacionActual .= ' > ' . $inventarioExistente->subdivisionPercha->nombre;
+                }
                 if ($inventarioExistente->fila) {
-                    $ubicacionActual .= ' > Fila: ' . $inventarioExistente->fila->nombre;
+                    $ubicacionActual .= ' > Fila ' . $inventarioExistente->fila_id;
                 }
-
                 if ($inventarioExistente->cajon) {
                     $ubicacionActual .= ' > Cajón: ' . $inventarioExistente->cajon->nombre_cajon;
-                }
-
-                if ($inventarioExistente->subdivision) {
-                    $ubicacionActual .= ' > Subdivisión: ' . $inventarioExistente->subdivision;
                 }
 
                 $mensaje = 'Este item ya está asignado a: ' . $ubicacionActual;
@@ -115,6 +113,53 @@ class InventarioController extends Controller
             $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
             $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
 
+            //  VALIDACIÓN 2: Verificar si la ubicación específica está ocupada por otro item
+            $ubicacionOcupada = Inventario::with(['item'])
+                ->where('bodega_id', $request->bodega_id)
+                ->where('ubicacion_id', $request->ubicacion_id)
+                ->where('item_id', '!=', $request->item_id) //  Importante: excluir el item actual
+                ->where(function ($query) use ($subdivisionPerchaId) {
+                    if ($subdivisionPerchaId) {
+                        $query->where('subdivision_percha_id', $subdivisionPerchaId);
+                    } else {
+                        $query->whereNull('subdivision_percha_id');
+                    }
+                })
+                ->where(function ($query) use ($filaId) {
+                    if ($filaId) {
+                        $query->where('fila_id', $filaId);
+                    } else {
+                        $query->whereNull('fila_id');
+                    }
+                })
+                ->where(function ($query) use ($cajonId) {
+                    if ($cajonId) {
+                        $query->where('cajon_id', $cajonId);
+                    } else {
+                        $query->whereNull('cajon_id');
+                    }
+                })
+                ->where(function ($query) use ($subdivision) {
+                    if ($subdivision) {
+                        $query->where('subdivision', $subdivision);
+                    } else {
+                        $query->whereNull('subdivision');
+                    }
+                })
+                ->where('estado', 1)
+                ->first();
+
+            if ($ubicacionOcupada) {
+                DB::rollBack();
+
+                $itemOcupante = $ubicacionOcupada->item;
+                $mensaje = ' Esta ubicación ya está ocupada por el item: ' .
+                    $itemOcupante->codigo . ' - ' . $itemOcupante->nombre;
+
+                return redirect()->back()->with('error', $mensaje);
+            }
+
+            //  Si no está ocupada, proceder con la asignación
             $existente = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_id)
                 ->where('ubicacion_id', $request->ubicacion_id)
@@ -292,7 +337,7 @@ class InventarioController extends Controller
                         ];
                     });
 
-                    Log::info("✅ Usando fila_inicio/fila_fin: del {$filaInicio} al {$filaFin} (" . $filas->count() . " filas)");
+                    Log::info(" Usando fila_inicio/fila_fin: del {$filaInicio} al {$filaFin} (" . $filas->count() . " filas)");
                     return response()->json($filas);
                 }
             }
@@ -314,7 +359,7 @@ class InventarioController extends Controller
                     ];
                 });
 
-                Log::info("✅ Calculado desde cajones: del {$minFila} al {$maxFila} (" . $filas->count() . " filas)");
+                Log::info(" Calculado desde cajones: del {$minFila} al {$maxFila} (" . $filas->count() . " filas)");
                 return response()->json($filas);
             }
 
@@ -345,7 +390,7 @@ class InventarioController extends Controller
                         ];
                     });
 
-                    Log::info("✅ Calculado con num_filas: del {$inicio} al {$fin} (" . $filas->count() . " filas)");
+                    Log::info(" Calculado con num_filas: del {$inicio} al {$fin} (" . $filas->count() . " filas)");
                     return response()->json($filas);
                 }
             }
@@ -489,7 +534,7 @@ class InventarioController extends Controller
                 'item'
             ])->findOrFail($id);
 
-            // ⚠️ VALIDACIÓN CRÍTICA: Verificar que la bodega no cambie
+            //  VALIDACIÓN CRÍTICA: Verificar que la bodega no cambie
             if ($inventario->bodega_id != $request->bodega_id) {
                 return response()->json([
                     'status' => 'error',
@@ -532,14 +577,68 @@ class InventarioController extends Controller
                 ], 400);
             }
 
-            // Actualizar inventario manteniendo la misma bodega
+            // VALIDACIÓN NUEVA: Verificar si la ubicación destino está ocupada por otro item
+            $subdivisionPerchaId = $request->filled('subdivision_percha_id') ? $request->subdivision_percha_id : null;
+            $filaId = $request->filled('fila_id') ? $request->fila_id : null;
+            $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
+            $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
+
+            $ubicacionOcupada = Inventario::with(['item'])
+                ->where('bodega_id', $inventario->bodega_id)
+                ->where('ubicacion_id', $request->ubicacion_id)
+                ->where('id', '!=', $id) //  Excluir el inventario que se está reubicando
+                ->where(function ($query) use ($subdivisionPerchaId) {
+                    if ($subdivisionPerchaId) {
+                        $query->where('subdivision_percha_id', $subdivisionPerchaId);
+                    } else {
+                        $query->whereNull('subdivision_percha_id');
+                    }
+                })
+                ->where(function ($query) use ($filaId) {
+                    if ($filaId) {
+                        $query->where('fila_id', $filaId);
+                    } else {
+                        $query->whereNull('fila_id');
+                    }
+                })
+                ->where(function ($query) use ($cajonId) {
+                    if ($cajonId) {
+                        $query->where('cajon_id', $cajonId);
+                    } else {
+                        $query->whereNull('cajon_id');
+                    }
+                })
+                ->where(function ($query) use ($subdivision) {
+                    if ($subdivision) {
+                        $query->where('subdivision', $subdivision);
+                    } else {
+                        $query->whereNull('subdivision');
+                    }
+                })
+                ->where('estado', 1)
+                ->first();
+
+            if ($ubicacionOcupada) {
+                DB::rollBack();
+
+                $itemOcupante = $ubicacionOcupada->item;
+                $mensaje = ' La ubicación destino ya está ocupada por el item: ' .
+                    $itemOcupante->codigo . ' - ' . $itemOcupante->nombre;
+
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $mensaje
+                ], 400);
+            }
+
+            // Si la ubicación no está ocupada, proceder con la reubicación
             $inventario->update([
-                'bodega_id' => $inventario->bodega_id, // ⚠️ MANTIENE LA MISMA BODEGA
+                'bodega_id' => $inventario->bodega_id, //  MANTIENE LA MISMA BODEGA
                 'ubicacion_id' => $request->ubicacion_id,
-                'subdivision_percha_id' => $request->subdivision_percha_id ?? null,
-                'fila_id' => $request->fila_id ?? null,
-                'cajon_id' => $request->cajon_id ?? null,
-                'subdivision' => $request->subdivision ?? null,
+                'subdivision_percha_id' => $subdivisionPerchaId,
+                'fila_id' => $filaId,
+                'cajon_id' => $cajonId,
+                'subdivision' => $subdivision,
                 'id_auditoria' => auth()->id(),
             ]);
 
@@ -558,12 +657,12 @@ class InventarioController extends Controller
                 'subdivision_origen' => $ubicacionOrigen['subdivision_origen'],
 
                 // Destino (misma bodega)
-                'bodega_destino_id' => $inventario->bodega_id, // ⚠️ MISMA BODEGA
+                'bodega_destino_id' => $inventario->bodega_id, //  MISMA BODEGA
                 'ubicacion_destino_id' => $request->ubicacion_id,
-                'subdivision_percha_destino_id' => $request->subdivision_percha_id,
-                'fila_destino_id' => $request->fila_id,
-                'cajon_destino_id' => $request->cajon_id,
-                'subdivision_destino' => $request->subdivision,
+                'subdivision_percha_destino_id' => $subdivisionPerchaId,
+                'fila_destino_id' => $filaId,
+                'cajon_destino_id' => $cajonId,
+                'subdivision_destino' => $subdivision,
 
                 'cantidad' => $inventario->stock,
                 'observaciones' => $request->observaciones,

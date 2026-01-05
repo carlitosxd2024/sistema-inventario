@@ -184,7 +184,7 @@
         </form>
     </div>
 
-    {{-- TABLA DE INVENTARIO CORREGIDA --}}
+    {{-- TABLA DE INVENTARIO --}}
     <div class="card mt-2">
         <div class="card-header bg-primary py-2">
             <h3 class="card-title mb-0"><i class="fas fa-list"></i> <b>Inventario Registrado</b></h3>
@@ -214,7 +214,7 @@
                             </td>
                             <td class="text-center">{{ $inv->bodega->nombre }}</td>
                             <td class="text-center">
-                                {{ $inv->ubicacion->tipo ?? 'N/A' }}-{{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
+                                {{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
                             </td>
 
                             {{-- SUBDIVISIÓN PERCHA --}}
@@ -993,7 +993,7 @@
                 const form = $(this);
                 const url = form.attr('action');
 
-                // ⚠️ VALIDACIÓN CRÍTICA: Verificar que la bodega esté presente
+                //  VALIDACIÓN CRÍTICA: Verificar que la bodega esté presente
                 const bodegaId = $('#r_bodega').val();
                 if (!bodegaId) {
                     $('#alertReubicacion')
