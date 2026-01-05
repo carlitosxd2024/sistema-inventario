@@ -97,26 +97,28 @@
                                         {{ $inventario->ubicacion->nombre_principal }}</td>
                                 </tr>
                                 <tr>
+                                    <th>Subdivisión:</th>
+                                    <td>{{ $inventario->subdivisionPercha?->nombre ?? 'N/A' }}</td>
+                                </tr>
+                                <tr>
                                     <th>Fila:</th>
-                                    <td>{{ $inventario->cajon->fila_numero ?? 'N/A' }}</td>
+                                    <td>Fila {{ $inventario->fila_id ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Cajón:</th>
                                     <td>{{ $inventario->cajon->nombre_cajon ?? 'N/A' }}</td>
                                 </tr>
-                                <tr>
-                                    <th>Subdivisión:</th>
-                                    <td>{{ $inventario->subdivision ?? 'N/A' }}</td>
-                                </tr>
+
                                 <tr>
                                     <th>Coordenada Completa:</th>
                                     <td>
                                         <span class="badge badge-dark">
                                             {{ $inventario->bodega->nombre }} >
                                             {{ $inventario->ubicacion->nombre_principal }} >
-                                            {{ $inventario->cajon->fila_numero ?? 'N/A' }} >
+                                            {{ $inventario->subdivisionPercha?->nombre ?? 'N/A' }} >
+                                           Fila {{ $inventario->fila_id ?? 'N/A' }} >
                                             {{ $inventario->cajon->nombre_cajon ?? 'N/A' }} >
-                                            {{ $inventario->subdivision ?? 'N/A' }}
+
 
                                         </span>
                                     </td>
@@ -208,7 +210,7 @@
         </div>
     </div>
 
-    
+
 
 @stop
 
