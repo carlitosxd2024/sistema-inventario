@@ -157,8 +157,11 @@
                         $('#header-estado').removeClass().addClass('widget-user-header ' + d.color);
                         $('#res-codigo').text('CÓDIGO: ' + d.codigo);
                         $('#res-estado').text(d.estado.toUpperCase());
-                        $('#res-tipo-texto').text(tipoActual === 'COMPRA' ? 'REQUERIMIENTO DE COMPRA' :
-                            'BODEGA TEMPORAL');
+                        $('#res-tipo-texto').text(
+                            tipoActual === 'COMPRA' ? 'REQUERIMIENTO DE COMPRA' :
+                            tipoActual === 'SUMINISTRO' ? 'REQUERIMIENTO DE SUMINISTROS (ÍTEMS)' :
+                            'BODEGA TEMPORAL'
+                        );
 
                         // Datos del Solicitante
                         $('#res-usuario').text(d.usuario);
@@ -166,7 +169,7 @@
                         $('#res-descripcion').text(d.descripcion || 'Sin descripción');
 
                         // Lógica según Tipo (Compra vs Temporal)
-                        if (tipoActual === 'COMPRA') {
+                        if (tipoActual === 'COMPRA' || tipoActual === 'SUMINISTRO') {
                             $('#label-centro').html(
                                 '<i class="fas fa-shopping-cart"></i> Productos Solicitados');
 
@@ -224,23 +227,53 @@
 
                             // Suponiendo que 'd.es_bodeguero' es un booleano que envías desde el controller
                             if (d.puede_procesar) {
-                                if (d.estado === 'Aprobado') {
-                                    btn.show().attr('disabled', false)
-                                        .removeClass('btn-primary btn-secondary')
-                                        .addClass('btn-success')
-                                        .html(
-                                            '<i class="fas fa-boxes"></i> Recibir Productos en Matriz')
-                                        .off('click').on('click', function() {
-                                            confirmarRecepcionCompra(d.id);
-                                        });
-                                } else if (d.estado === 'Entregado') {
-                                    btn.show().attr('disabled', true)
-                                        .removeClass('btn-success btn-primary')
-                                        .addClass('btn-secondary')
-                                        .html('<i class="fas fa-check-circle"></i> Compra Recibida');
-                                } else {
-                                    btn.hide();
+
+                                if (tipoActual === 'SUMINISTRO') {
+
+                                    if (d.estado === 'Aprobado') {
+                                        btn.show().attr('disabled', false)
+                                            .removeClass('btn-primary btn-secondary').addClass(
+                                                'btn-success')
+                                            .html(
+                                                '<i class="fas fa-truck-loading"></i> Despachar Suministros'
+                                            )
+                                            .off('click').on('click', function() {
+                                                despacharSuministro(d.id);
+                                            });
+                                    } else if (d.estado === 'Despachado') {
+                                        btn.show().attr('disabled', true)
+                                            .removeClass('btn-success').addClass('btn-secondary')
+                                            .html(
+                                                '<i class="fas fa-check-double"></i> Suministro Entregado'
+                                            );
+                                    } else {
+                                        btn.hide();
+                                    }
+
+                                } else if (tipoActual === 'COMPRA') {
+
+                                    if (d.estado === 'Aprobado') {
+                                        btn.show().attr('disabled', false)
+                                            .removeClass('btn-primary btn-secondary')
+                                            .addClass('btn-success')
+                                            .html(
+                                                '<i class="fas fa-boxes"></i> Recibir Productos en Matriz'
+                                            )
+                                            .off('click').on('click', function() {
+                                                confirmarRecepcionCompra(d.id);
+                                            });
+                                    } else if (d.estado === 'Entregado') {
+                                        btn.show().attr('disabled', true)
+                                            .removeClass('btn-success btn-primary')
+                                            .addClass('btn-secondary')
+                                            .html(
+                                                '<i class="fas fa-check-circle"></i> Compra Recibida');
+                                    } else {
+                                        btn.hide();
+                                    }
+
                                 }
+
                             } else {
                                 btn.hide();
                             }

@@ -14,6 +14,7 @@ return new class extends Migration {
             $table->id();
             $table->string('codigo')->unique()->nullable();
             $table->foreignId('user_id')->constrained('users');
+            $table->foreignId('responsable_id')->nullable()->constrained('users');
             $table->date('fecha_solicitud');
             $table->text('descripcion')->nullable();
             $table->text('observacion_despacho')->nullable();

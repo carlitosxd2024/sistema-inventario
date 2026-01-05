@@ -12,6 +12,7 @@ class SolicitudSuministro extends Model
     protected $fillable = [
         'codigo',
         'user_id',
+        'responsable_id',
         'fecha_solicitud',
         'descripcion',
         'observacion_despacho',

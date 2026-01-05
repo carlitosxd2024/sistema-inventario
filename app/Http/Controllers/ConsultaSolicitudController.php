@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\SolicitudesExport;
+use App\Models\SolicitudSuministro;
 
 class ConsultaSolicitudController extends Controller
 {
@@ -31,11 +32,12 @@ class ConsultaSolicitudController extends Controller
             'Aprobado' => 'bg-success',
             'Rechazado' => 'bg-danger',
             'Recibido' => 'bg-info',
+            'Despachado' => 'bg-primary',
             'Entregado' => 'bg-success',
         ];
 
-        // CASO 1: REQUERIMIENTO DE COMPRA (REQ-)
-        if (str_starts_with($codigo, 'REQ-')) {
+        // CASO 1: REQUERIMIENTO DE COMPRA (REQC-)
+        if (str_starts_with($codigo, 'REQC-')) {
             // IMPORTANTE: Cargamos 'detalles.item' en lugar de solo 'item'
             $solicitud = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
                 ->where('codigo', $codigo)
@@ -85,7 +87,53 @@ class ConsultaSolicitudController extends Controller
             ]);
         }
 
-        // CASO 2: SOLICITUD TEMPORAL (TEMP-)
+        // --- CASO 2: REQUERIMIENTO DE ITEMS / SUMINISTROS (REQI-) ---
+        if (str_starts_with($codigo, 'REQI-')) {
+            $solicitud = SolicitudSuministro::with(['usuario.departamento', 'detalles.item'])
+                ->where('codigo', $codigo)
+                ->first();
+
+            if (!$solicitud)
+                return response()->json(['success' => false, 'message' => 'Requerimiento de Suministro no encontrado.']);
+
+            $propietarioDeptoId = (int) $solicitud->usuario->departamentos_id;
+
+            // Validación de Departamento
+            if (!$esBodeguero && $propietarioDeptoId !== $miDepartamentoId) {
+                return response()->json(['success' => false, 'restricted' => true, 'message' => 'Acceso Denegado: Esta solicitud pertenece a otro Departamento']);
+            }
+
+            $listaProductos = $solicitud->detalles->map(function ($detalle) {
+                return [
+                    'nombre' => $detalle->item->nombre,
+                    'cantidad' => $detalle->cantidad,
+                    'codigo_item' => $detalle->item->codigo,
+                    'marca' => $detalle->item->marca ?? 'N/A',
+                    'modelo' => $detalle->item->modelo ?? 'N/A',
+                    'unidad' => $detalle->item->unidadMedida ?? 'N/A'
+                ];
+            });
+
+            return response()->json([
+                'success' => true,
+                'tipo' => 'SUMINISTRO',
+                'data' => [
+                    'id' => $solicitud->id,
+                    'codigo' => $solicitud->codigo,
+                    'usuario' => $solicitud->usuario->name,
+                    'departamento' => $solicitud->usuario->departamento->nombre ?? 'N/A',
+                    'productos' => $listaProductos,
+                    'fecha' => date('d/m/Y', strtotime($solicitud->fecha_solicitud)),
+                    'descripcion' => $solicitud->descripcion,
+                    'observacion' => $solicitud->observacion_despacho,
+                    'estado' => $solicitud->estado,
+                    'color' => $colores[$solicitud->estado] ?? 'bg-dark',
+                    'puede_procesar' => $esBodeguero
+                ]
+            ]);
+        }
+
+        // CASO 3: SOLICITUD TEMPORAL (TEMP-)
         if (str_starts_with($codigo, 'TEMP-')) {
             $solicitud = SolicitudTemporal::with(['user.departamento', 'bodega'])
                 ->where('codigo', $codigo)
@@ -123,7 +171,7 @@ class ConsultaSolicitudController extends Controller
             ]);
         }
 
-        return response()->json(['success' => false, 'message' => 'El formato de código no es reconocido (Use REQ- o TEMP-).']);
+        return response()->json(['success' => false, 'message' => 'El formato de código no es reconocido (Use REQ(C/I)- o TEMP-).']);
     }
 
     public function procesar(Request $request)

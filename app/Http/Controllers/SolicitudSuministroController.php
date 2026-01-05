@@ -47,6 +47,7 @@ class SolicitudSuministroController extends Controller
 
                 $solicitud = SolicitudSuministro::create([
                     'user_id' => auth()->id(),
+                    'responsable_id' => null,
                     'fecha_solicitud' => $request->fecha_solicitud,
                     'descripcion' => $request->descripcion,
                     'estado' => $estadoInicial,
