@@ -405,5 +405,38 @@
                 }
             });
         }
+
+        function despacharSuministro(id) {
+            Swal.fire({
+                title: '¿Confirmar Despacho?',
+                text: "Se descontará el stock de los productos seleccionados y se marcará como entregado.",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                confirmButtonText: 'Sí, despachar',
+                input: 'textarea',
+                inputPlaceholder: 'Ingrese alguna observación opcional del despacho...',
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: "{{ route('admin.solicitudes.suministros_despachar') }}", // Debes crear esta ruta
+                        type: 'POST',
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            id: id,
+                            observacion: result.value // Lo que escribió en el textarea
+                        },
+                        success: function(res) {
+                            if (res.success) {
+                                Swal.fire('Despachado', res.message, 'success');
+                                $('#btn-buscar').click(); // Recargar datos
+                            } else {
+                                Swal.fire('Error', res.message, 'error');
+                            }
+                        }
+                    });
+                }
+            });
+        }
     </script>
 @stop

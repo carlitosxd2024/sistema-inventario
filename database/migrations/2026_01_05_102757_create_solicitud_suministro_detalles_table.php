@@ -14,6 +14,7 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('solicitud_id')->constrained('solicitud_suministros')->onDelete('cascade');
             $table->foreignId('item_id')->constrained('items');
+            $table->foreignId('bodega_id')->constrained('bodegas');
             $table->integer('cantidad');
             $table->timestamps();
         });

@@ -71,7 +71,7 @@
                                             data-marca="{{ $producto->marca->nombre }}"
                                             data-modelo="{{ $producto->modelo }}"
                                             data-unidad="{{ $producto->unidadMedida->nombre }}"
-                                            data-stock="{{ $producto->stock_total ?? 0 }}"
+                                            data-stock="{{ $producto->stock_matriz ?? 0 }}"
                                             data-autorizacion="{{ $producto->autorizaciones }}">
                                             {{ $producto->codigo }} -
                                             {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
@@ -109,7 +109,8 @@
                                                 <th>Nº</th>
                                                 <th>Producto / Item</th>
                                                 <th class="text-center">Cant. Solicitada</th>
-                                                <th class="text-center">Stock Disponible</th>
+                                                <th class="text-center">Stock Disponible (Matriz)</th>
+                                                <th class="text-center">Bodega a Solicitar</th>
                                                 <th style="width: 50px">Acción</th>
                                             </tr>
                                         </thead>
@@ -167,6 +168,13 @@
 
 @section('js')
     <script>
+        // Convertimos las bodegas de PHP a un objeto JS
+        const bodegasDestino = @json($bodegasDestino);
+        // Definimos la ruta usando Laravel, pero dejamos ":item" y ":bodega" como marcas
+        const URL_CONSULTAR_STOCK =
+            "{{ route('admin.inventario.consultar_stock', ['item_id' => ':item', 'bodega_id' => ':bodega']) }}";
+    </script>
+    <script>
         let contadorFilas = 0;
 
         $('#btn-agregar').click(function() {
@@ -185,18 +193,6 @@
                 return;
             }
 
-            let existe = false;
-            $('input[name="items[]"]').each(function() {
-                if ($(this).val() == idProducto) {
-                    existe = true;
-                }
-            });
-
-            if (existe) {
-                Swal.fire('Producto Duplicado', 'Este producto ya ha sido agregado a la lista.', 'error');
-                return;
-            }
-
             if (requiereAutorizacion == 1) {
                 Swal.fire({
                     title: '¡Atención!',
@@ -206,6 +202,11 @@
                     confirmButtonColor: '#17a2b8' // Color info (azul cian)
                 });
             }
+
+            let opcionesBodegas = '<option value="">Seleccione bodega...</option>';
+            bodegasDestino.forEach(bodega => {
+                opcionesBodegas += `<option value="${bodega.id}">${bodega.nombre}</option>`;
+            });
 
             contadorFilas++;
 
@@ -232,6 +233,11 @@
                                 <i class="fas fa-eye"></i> Detalle bodegas
                             </button>
                         </div>
+                    </td>
+                    <td class="text-center align-middle" style="width: 250px">
+                        <select name="bodegas_destino[]" class="form-control form-control-sm select2-tabla" required>
+                            ${opcionesBodegas}
+                        </select>
                     </td>
                     <td class="text-center align-middle" style="width: 50px">
                         <button type="button" class="btn btn-danger btn-sm shadow-sm" onclick="eliminarFila(${contadorFilas})">
@@ -260,6 +266,49 @@
             });
         }
 
+        $(document).on('change', '.select2-tabla', function() {
+            let select = $(this);
+            let bodegaId = select.val();
+            let fila = select.closest('tr');
+            let itemId = fila.find('input[name="items[]"]').val();
+            let cantidadPedida = parseFloat(fila.find('.input-cantidad-tabla').val());
+            let nombreProd = fila.data('nombre-prod');
+            let nombreBodega = select.find('option:selected').text();
+
+            if (!bodegaId || !itemId) return;
+
+            // Sustituimos los placeholders :item y :bodega por las variables de JS
+            let urlFinal = URL_CONSULTAR_STOCK
+                .replace(':item', itemId)
+                .replace(':bodega', bodegaId);
+
+            $.ajax({
+                url: urlFinal, // Usamos la ruta generada por Laravel
+                type: 'GET',
+                dataType: 'json',
+                success: function(response) {
+                    let stockDisponible = parseFloat(response.stock);
+
+                    if (cantidadPedida > stockDisponible) {
+                        Swal.fire({
+                            title: 'Stock Insuficiente',
+                            html: `En la <b>${nombreBodega}</b> solo hay <b>${stockDisponible}</b> cantidades de ${nombreProd}.<br>` +
+                                `La cantidad solicitada (<b>${cantidadPedida}</b>) supera lo disponible.<br>` +
+                                `<b>Seleccione otra Bodega</b>`,
+                            icon: 'error',
+                            confirmButtonColor: '#d33'
+                        });
+
+                        // Limpiamos el select
+                        select.val(null).trigger('change');
+                    }
+                },
+                error: function(xhr) {
+                    console.error("Error en la consulta:", xhr.responseText);
+                }
+            });
+        });
+
         $(document).ready(function() {
             // Inicializar Select2
             $('#select_producto').select2({
@@ -272,38 +321,26 @@
             // Lógica de Guardado
             $('#btn-guardar').click(function(e) {
                 let form = $('#form-suministro');
-                let productosSinStock = [];
+                let valid = true;
 
                 if ($('input[name="items[]"]').length === 0) {
                     Swal.fire('Atención', 'Debe añadir al menos un producto a la lista.', 'warning');
                     return;
                 }
 
-                if (!form[0].checkValidity()) {
-                    form[0].reportValidity();
-                    return;
-                }
-
-                // Validar stock fila por fila
-                $('.fila-producto').each(function() {
-                    let stockDisponible = parseFloat($(this).data('stock-original'));
-                    let cantidadSolicitada = parseFloat($(this).find('.input-cantidad-tabla')
-                        .val());
-                    let nombreProducto = $(this).data('nombre-prod');
-
-                    if (cantidadSolicitada > stockDisponible) {
-                        productosSinStock.push(nombreProducto);
+                //Verificar que todas las filas tengan una bodega seleccionada
+                $('.select2-tabla').each(function() {
+                    if (!$(this).val()) {
+                        $(this).addClass('is-invalid');
+                        valid = false;
+                    } else {
+                        $(this).removeClass('is-invalid');
                     }
                 });
 
-                // Si hay errores de stock, frenamos el proceso
-                if (productosSinStock.length > 0) {
-                    let lista = productosSinStock.join(', ');
-                    Swal.fire({
-                        title: 'Stock insuficiente',
-                        html: `Los siguientes productos superan el stock disponible:<br><br><b>${lista}</b><br><br>Por favor, ajuste las cantidades o elimínelos de la lista.`,
-                        icon: 'error'
-                    });
+                if (!valid) {
+                    Swal.fire('Atención', 'Debe asignar una bodega de destino a todos los artículos.',
+                        'warning');
                     return;
                 }
 

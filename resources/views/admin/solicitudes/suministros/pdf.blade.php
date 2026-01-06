@@ -159,27 +159,32 @@
     <table class="tabla-seccion">
         <thead>
             <tr>
-                <th style="width: 15%;">Código</th>
-                <th style="width: 50%;">Descripción del Ítem</th>
+                <th style="width: 12%;">Código</th>
+                <th style="width: 38%;">Descripción del Ítem</th>
                 <th style="width: 20%;">Marca/Modelo</th>
-                <th style="width: 15%;">Cantidad</th>
+                <th style="width: 20%;">Bodega Origen</th>
+                <th style="width: 10%;">Cant.</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($solicitud->detalles as $detalle)
                 <tr>
-                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">
                         {{ $detalle->item->codigo }}
                     </td>
-                    <td style="border: 1px solid #ddd; padding: 10px;">
+                    <td style="border: 1px solid #ddd; padding: 8px;">
                         <b>{{ $detalle->item->nombre }}</b><br>
                         <small>U. Medida: {{ $detalle->item->unidadMedida->nombre ?? 'N/A' }}</small>
                     </td>
-                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center;">
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center;">
                         {{ $detalle->item->marca->nombre ?? 'S/M' }}<br>
                         <small>{{ $detalle->item->modelo ?? '' }}</small>
                     </td>
-                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
+                    <td
+                        style="border: 1px solid #ddd; padding: 8px; text-align: center; color: #1a2a6c; font-weight: bold;">
+                        {{ $detalle->bodega->nombre ?? 'No especificada' }}
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 8px; text-align: center; font-size: 14px;">
                         <strong>{{ $detalle->cantidad }}</strong>
                     </td>
                 </tr>

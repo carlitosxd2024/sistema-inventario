@@ -505,6 +505,15 @@ class InventarioController extends Controller
 
         return response()->json($detalle);
     }
+
+    public function consultarStock($item_id, $bodega_id)
+    {
+        $stock = Inventario::where('item_id', $item_id)
+            ->where('bodega_id', $bodega_id)
+            ->value('stock') ?? 0; 
+
+        return response()->json(['stock' => $stock]);
+    }
     /**
      * Reubicar un item del inventario
      */

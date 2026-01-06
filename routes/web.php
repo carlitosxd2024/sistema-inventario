@@ -139,6 +139,7 @@ Route::middleware(['auth', 'can:Ver solicitud compras'])->group(function () {
 Route::middleware(['auth', 'can:Ver solicitud suministros'])->group(function () {
     Route::get('admin/solicitudes/suministros_create', [App\Http\Controllers\SolicitudSuministroController::class, 'create'])->name('admin.solicitudes.suministros_create');
     Route::post('admin/solicitudes/suministros_store', [App\Http\Controllers\SolicitudSuministroController::class, 'store'])->name('admin.solicitudes.suministros_store');
+    Route::post('admin/solicitudes/suministros-despachar', [App\Http\Controllers\SolicitudSuministroController::class, 'despachar'])->name('admin.solicitudes.suministros_despachar');
 });
 
 //Ruta para Aprobacion Solicitudes Compras
@@ -259,5 +260,6 @@ Route::middleware(['auth'])->group(function () {
     )->name('admin.inventarios.show');
 
     Route::get('/admin/inventario/get_detalle/{id}', [App\Http\Controllers\InventarioController::class, 'getDetalleStock'])->name('admin.inventario.get_detalle');
+    Route::get('/admin/inventario/consultar-stock/{item_id}/{bodega_id}', [App\Http\Controllers\InventarioController::class, 'consultarStock'])->name('admin.inventario.consultar_stock');
 
 });

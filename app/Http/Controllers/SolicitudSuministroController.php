@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bodega;
 use App\Models\Item;
 use App\Models\SolicitudSuministro;
 use App\Models\SolicitudSuministroDetalle;
@@ -14,15 +15,27 @@ class SolicitudSuministroController extends Controller
 
     public function create()
     {
-        // Obtenemos productos con stock para que el usuario sepa qué hay disponible
+        // Obtenemos productos filtrando el stock SUMADO SOLO de Bodega Matriz
         $productos = Item::with(['marca', 'unidadMedida'])
             ->where('estado', '1')
-            ->withSum('inventarios as stock_total', 'stock')
+            ->withSum([
+                'inventarios as stock_matriz' => function ($query) {
+                    $query->whereHas('bodega', function ($q) {
+                        $q->whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ']);
+                    });
+                }
+            ], 'stock')
+            ->get();
+
+        $bodegasDestino = Bodega::where('estado', '1')
             ->get();
 
         $fecha_hoy = date('Y-m-d');
 
-        return view('admin.solicitudes.suministros.create', compact('productos', 'fecha_hoy'));
+        return view(
+            'admin.solicitudes.suministros.create',
+            compact('productos', 'bodegasDestino', 'fecha_hoy')
+        );
     }
 
     public function store(Request $request)
@@ -32,6 +45,8 @@ class SolicitudSuministroController extends Controller
             'items.*' => 'required|exists:items,id',
             'cantidades' => 'required|array|min:1',
             'cantidades.*' => 'required|integer|min:1',
+            'bodegas_destino' => 'required|array|min:1',
+            'bodegas_destino.*' => 'required|exists:bodegas,id',
             'fecha_solicitud' => 'required|date',
             'descripcion' => 'nullable|string',
         ]);
@@ -39,6 +54,22 @@ class SolicitudSuministroController extends Controller
         try {
             $solicitud = DB::transaction(function () use ($request) {
 
+                foreach ($request->items as $index => $item_id) {
+                    $bodega_id = $request->bodegas_destino[$index];
+                    $cantidad_pedida = $request->cantidades[$index];
+
+                    $stockActual = DB::table('inventarios')
+                        ->where('item_id', $item_id)
+                        ->where('bodega_id', $bodega_id)
+                        ->value('stock') ?? 0;
+
+                    if ($cantidad_pedida > $stockActual) {
+                        $itemNombre = Item::find($item_id)->nombre;
+                        throw new \Exception("Stock insuficiente para {$itemNombre} en la bodega seleccionada.");
+                    }
+                }
+
+                // Determinar estado inicial
                 $requiereRevision = Item::whereIn('id', $request->items)
                     ->where('autorizaciones', 1)
                     ->exists();
@@ -60,6 +91,7 @@ class SolicitudSuministroController extends Controller
                     SolicitudSuministroDetalle::create([
                         'solicitud_id' => $solicitud->id,
                         'item_id' => $item_id,
+                        'bodega_id' => $request->bodegas_destino[$index],
                         'cantidad' => $request->cantidades[$index],
                     ]);
                 }
@@ -67,7 +99,7 @@ class SolicitudSuministroController extends Controller
                 return $solicitud;
             });
 
-            $solicitud->load(['usuario', 'detalles.item']);
+            $solicitud->load(['usuario', 'detalles.item', 'detalles.bodega']);
 
             $pdf = PDF::loadView('admin.solicitudes.suministros.pdf', [
                 'solicitud' => $solicitud,
@@ -90,17 +122,56 @@ class SolicitudSuministroController extends Controller
             return response()->json([
                 'icon' => 'error',
                 'title' => 'Error',
-                'text' => 'Ocurrió un error: ' . $e->getMessage()
-            ], 500);
+                'text' => $e->getMessage()
+            ], 422);
         }
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(SolicitudSuministro $solicitudSuministro)
+    public function despachar(Request $request)
     {
-        //
+        try {
+            $resultado = DB::transaction(function () use ($request) {
+
+                $solicitud = SolicitudSuministro::with('detalles.item')->findOrFail($request->id);
+
+                if ($solicitud->estado === 'Despachado') {
+                    throw new \Exception("Esta solicitud ya fue despachada anteriormente.");
+                }
+
+                // 2. Recorrer los productos para descontar stock
+                foreach ($solicitud->detalles as $detalle) {
+                    $producto = $detalle->item;
+                    $cantidadADespachar = $detalle->cantidad;
+
+                    // Verificar stock nuevamente por seguridad (concurrencia)
+                    if ($producto->stock_total < $cantidadADespachar) {
+                        throw new \Exception("Stock insuficiente para el producto: {$producto->nombre}. Disponible: {$producto->stock_total}");
+                    }
+
+                    // 3. Descontar el stock (Ajusta 'stock_total' al nombre de tu columna en la tabla items)
+                    $producto->decrement('stock_total', $cantidadADespachar);
+                }
+
+                $solicitud->update([
+                    'estado' => 'Despachado',
+                    'responsable_id' => auth()->id(),
+                    'observacion_despacho' => $request->observacion,
+                ]);
+
+                return "Solicitud {$solicitud->codigo} despachada con éxito.";
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => $resultado
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al despachar: ' . $e->getMessage()
+            ], 422);
+        }
     }
 
     /**

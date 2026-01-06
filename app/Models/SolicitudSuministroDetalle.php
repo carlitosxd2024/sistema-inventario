@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SolicitudSuministroDetalle extends Model
 {
-    protected $fillable = ['solicitud_id', 'item_id', 'cantidad'];
+    protected $fillable = ['solicitud_id', 'item_id', 'bodega_id', 'cantidad'];
 
     public function item()
     {
@@ -17,5 +17,10 @@ class SolicitudSuministroDetalle extends Model
     public function solicitud()
     {
         return $this->belongsTo(SolicitudSuministro::class, 'solicitud_id');
+    }
+
+    public function bodega()
+    {
+        return $this->belongsTo(Bodega::class, 'bodega_id');
     }
 }

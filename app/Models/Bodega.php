@@ -35,4 +35,8 @@ class Bodega extends Model
     {
         return $this->hasMany(Inventario::class, 'bodega_id');
     }
+    public function detallesSuministros()
+    {
+        return $this->hasMany(SolicitudSuministroDetalle::class, 'bodega_id');
+    }
 }
