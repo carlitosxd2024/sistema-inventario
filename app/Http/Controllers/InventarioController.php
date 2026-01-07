@@ -876,7 +876,7 @@ class InventarioController extends Controller
     {
         $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
             ->where('item_id', $id)
-            ->where('stock', '>', 0) //  Solo mostrar ubicaciones con stock
+            ->where('stock', '>=', 0) //  Solo mostrar ubicaciones con stock
             ->get();
 
         return response()->json($detalle);

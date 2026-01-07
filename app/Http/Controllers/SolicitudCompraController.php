@@ -27,6 +27,14 @@ class SolicitudCompraController extends Controller
         $productos = Item::with(['marca', 'unidadMedida'])
             ->where('estado', '1')
             ->withSum('inventarios as stock_total', 'stock')
+            // Contamos si existe registro en Bodega Matriz
+            ->withCount([
+                'inventarios as existe_en_matriz' => function ($query) {
+                    $query->whereHas('bodega', function ($q) {
+                        $q->whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ']);
+                    });
+                }
+            ])
             ->get();
 
         $fecha_hoy = date('Y-m-d');

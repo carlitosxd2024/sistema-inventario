@@ -89,7 +89,7 @@ class ConsultaSolicitudController extends Controller
 
         // --- CASO 2: REQUERIMIENTO DE ITEMS / SUMINISTROS (REQI-) ---
         if (str_starts_with($codigo, 'REQI-')) {
-            $solicitud = SolicitudSuministro::with(['usuario.departamento', 'detalles.item'])
+            $solicitud = SolicitudSuministro::with(['usuario.departamento', 'detalles.item', 'detalles.bodega'])
                 ->where('codigo', $codigo)
                 ->first();
 
@@ -103,14 +103,51 @@ class ConsultaSolicitudController extends Controller
                 return response()->json(['success' => false, 'restricted' => true, 'message' => 'Acceso Denegado: Esta solicitud pertenece a otro Departamento']);
             }
 
-            $listaProductos = $solicitud->detalles->map(function ($detalle) {
+            $listaProductos = $solicitud->detalles->map(function ($detalle) use ($esBodeguero) {
+                $ubicacionTexto = null;
+
+                // Solo consultamos y armamos la ubicación si el usuario es Bodeguero
+                if ($esBodeguero) {
+                    $inv = Inventario::with(['ubicacion', 'subdivisionPercha', 'fila', 'cajon'])
+                        ->where('item_id', $detalle->item_id)
+                        ->where('bodega_id', $detalle->bodega_id)
+                        ->first();
+
+                    if ($inv) {
+                        $partes = [];
+                        if ($inv->ubicacion)
+                            $partes[] = $inv->ubicacion->nombre_principal;
+                        if ($inv->subdivisionPercha)
+                            $partes[] = "Sub-Percha: " . $inv->subdivisionPercha->nombre;
+                        if ($inv->fila)
+                            $partes[] = "Fila: " . $inv->fila_id;
+                        if ($inv->cajon)
+                            $partes[] = "Cajón: " . $inv->cajon->nombre_cajon;
+                        if ($inv->subdivision)
+                            $partes[] = "Sub: " . $inv->subdivision;
+
+                        $ubicacionTexto = implode(' | ', $partes);
+                    } else {
+                        $ubicacionTexto = 'No asignada';
+                    }
+                }
+
+                $stockActual = DB::table('inventarios')
+                    ->where('item_id', $detalle->item_id)
+                    ->where('bodega_id', $detalle->bodega_id)
+                    ->value('stock') ?? 0;
+
                 return [
                     'nombre' => $detalle->item->nombre,
                     'cantidad' => $detalle->cantidad,
                     'codigo_item' => $detalle->item->codigo,
                     'marca' => $detalle->item->marca ?? 'N/A',
                     'modelo' => $detalle->item->modelo ?? 'N/A',
-                    'unidad' => $detalle->item->unidadMedida ?? 'N/A'
+                    'unidad' => $detalle->item->unidadMedida ?? 'N/A',
+                    'bodega' => $detalle->bodega->nombre ?? 'N/A',
+                    'stock_v' => $stockActual,
+                    'devolucion' => (bool) $detalle->item->devolucion,
+                    'ubicacion' => $ubicacionTexto // Si no es bodeguero, viaja como null
                 ];
             });
 

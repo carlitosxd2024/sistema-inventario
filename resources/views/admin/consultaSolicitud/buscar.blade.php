@@ -49,7 +49,7 @@
 
                     <div class="card-footer bg-white">
                         <div class="row mt-3">
-                            <div class="col-sm-4 border-right">
+                            <div class="col-sm-4 border-right" id="col-solicitante">
                                 <div class="description-block">
                                     <h5 class="description-header text-primary"><i class="fas fa-user"></i> Solicitante</h5>
                                     <span class="description-text text-muted text-uppercase" id="res-usuario">---</span>
@@ -57,7 +57,7 @@
                                     <small class="text-muted" id="res-departamento">---</small>
                                 </div>
                             </div>
-                            <div class="col-sm-4 border-right">
+                            <div class="col-sm-4 border-right" id="col-detalle">
                                 <div class="description-block">
                                     <h5 class="description-header text-primary" id="label-centro">
                                         <i class="fas fa-box"></i> Detalle
@@ -68,7 +68,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-sm-4">
+                            <div class="col-sm-4" id="col-fecha">
                                 <div class="description-block">
                                     <h5 class="description-header text-primary"><i class="fas fa-calendar-alt"></i>
                                         Fecha/Vigencia</h5>
@@ -86,10 +86,10 @@
 
                             {{-- Bloque para observaciones de rechazo o revisión --}}
                             <div id="wrapper-observacion" style="display: none;">
-                                <h6 class="font-weight-bold text-danger"><i class="fas fa-comment-dots"></i> Observación del
-                                    Supervisor:</h6>
+                                <h6 class="font-weight-bold text-danger"><i class="fas fa-comment-dots"></i> Observación:
+                                </h6>
                                 <p class="text-justify border border-danger p-3 rounded bg-light text-danger"
-                                    id="res-observacion"></p>
+                                    id="res-observacion" style="white-space: pre-line;"></p>
                             </div>
                         </div>
 
@@ -170,17 +170,27 @@
 
                         // Lógica según Tipo (Compra vs Temporal)
                         if (tipoActual === 'COMPRA' || tipoActual === 'SUMINISTRO') {
+
+                            $('#col-solicitante').removeClass('col-sm-4').addClass('col-sm-3');
+                            $('#col-detalle').removeClass('col-sm-4').addClass('col-sm-6');
+                            $('#col-fecha').removeClass('col-sm-4').addClass('col-sm-3');
+
                             $('#label-centro').html(
                                 '<i class="fas fa-shopping-cart"></i> Productos Solicitados');
 
+                            let esSuministro = (tipoActual === 'SUMINISTRO');
+
                             // Construir tabla o lista de productos
                             let tablaItems = `
-                                <div class="table-responsive mt-2">
-                                    <table class="table table-sm table-bordered">
-                                        <thead class="bg-light">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered table-striped mt-2 w-100">
+                                        <thead class="bg-primary text-white">
                                             <tr>
-                                                <th>Ítem</th>
-                                                <th>Cant.</th>
+                                                <th style="width: 50%;">Ítem</th>
+                                                ${esSuministro ? '<th style="width: 20%;">Bodega Origen</th>' : ''}
+                                                ${esSuministro ? '<th style="width: 10%;">Stock</th>' : ''}
+                                                ${esSuministro ? '<th style="width: 10%;">¿Dev?</th>' : ''}
+                                                <th style="width: 10%;">Cant.</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -197,12 +207,43 @@
                                     Und: ${prod.unidad.nombre || '---'}
                                 </small>`;
 
+                                // Si prod.ubicacion existe (no es null ni vacío), añadimos el bloque
+                                if (prod.ubicacion) {
+                                    detallesExtra += `
+                                    <div class="mt-1">
+                                        <small class="text-primary font-weight-bold">
+                                            <i class="fas fa-map-marker-alt text-danger"></i> UBICACIÓN: 
+                                            <span class="text-dark">${prod.ubicacion}</span>
+                                        </small>
+                                    </div>`;
+                                }
+
+                                // Si es suministro, preparamos las celdas de bodega y stock
+                                let columnaBodega = esSuministro ?
+                                    `<td class="text-center"><span class="badge badge-info">${prod.bodega}</span></td>` :
+                                    '';
+
+                                // Color del stock: Rojo si es menor a lo pedido (alerta visual)
+                                let colorStock = (prod.stock_v < prod.cantidad) ?
+                                    'text-danger font-weight-bold' : 'text-success';
+                                let columnaStock = esSuministro ?
+                                    `<td class="text-center ${colorStock}">${prod.stock_v}</td>` :
+                                    '';
+                                let columnaDevolucion = esSuministro ?
+                                    `<td class="text-center">${prod.devolucion ? 
+                                        '<span class="badge badge-warning">SI</span>' : 
+                                        '<span class="badge badge-light">NO</span>'}</td>` :
+                                    '';
+
                                 tablaItems += `
                                     <tr>
                                         <td class="text-left">
                                             <span class="font-weight-bold text-uppercase">${prod.nombre}</span>
                                             ${detallesExtra}
-                                        </td>                                                                                              
+                                        </td>
+                                        ${columnaBodega}
+                                        ${columnaStock}
+                                        ${columnaDevolucion}
                                         <td class="text-center"><b>${prod.cantidad}</b></td>
                                     </tr>
                                 `;
@@ -279,6 +320,10 @@
                             }
 
                         } else {
+
+                            $('#col-solicitante').removeClass('col-sm-3').addClass('col-sm-4');
+                            $('#col-detalle').removeClass('col-sm-6').addClass('col-sm-4');
+                            $('#col-fecha').removeClass('col-sm-3').addClass('col-sm-4');
                             // CASO TEMPORAL (Mantenemos la vista original de texto simple)
                             $('#label-centro').html('<i class="fas fa-warehouse"></i> Bodega');
                             $('#contenedor-items-dinamico').html(
@@ -409,30 +454,47 @@
         function despacharSuministro(id) {
             Swal.fire({
                 title: '¿Confirmar Despacho?',
-                text: "Se descontará el stock de los productos seleccionados y se marcará como entregado.",
+                text: "Se descontará el stock de los productos seleccionados y se marcará como despachado.",
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#28a745',
                 confirmButtonText: 'Sí, despachar',
                 input: 'textarea',
                 inputPlaceholder: 'Ingrese alguna observación opcional del despacho...',
+                didOpen: () => {
+                    const textarea = Swal.getInput();
+                    textarea.style.resize = 'none';
+                    textarea.style.height = '100px';
+                }
             }).then((result) => {
                 if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Procesando despacho...',
+                        text: 'Por favor espere mientras actualizamos el inventario.',
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+
                     $.ajax({
-                        url: "{{ route('admin.solicitudes.suministros_despachar') }}", // Debes crear esta ruta
+                        url: "{{ route('admin.solicitudes.suministros_despachar') }}",
                         type: 'POST',
                         data: {
                             _token: "{{ csrf_token() }}",
                             id: id,
-                            observacion: result.value // Lo que escribió en el textarea
+                            observacion: result.value
                         },
                         success: function(res) {
                             if (res.success) {
                                 Swal.fire('Despachado', res.message, 'success');
-                                $('#btn-buscar').click(); // Recargar datos
+                                $('#btn-buscar').click();
                             } else {
                                 Swal.fire('Error', res.message, 'error');
                             }
+                        },
+                        error: function(err) {
+                            Swal.fire('Error', 'No se pudo procesar la solicitud', 'error');
                         }
                     });
                 }

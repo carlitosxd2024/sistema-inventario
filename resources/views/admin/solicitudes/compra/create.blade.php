@@ -71,7 +71,8 @@
                                             data-marca="{{ $producto->marca->nombre }}"
                                             data-modelo="{{ $producto->modelo }}"
                                             data-unidad="{{ $producto->unidadMedida->nombre }}"
-                                            data-stock="{{ $producto->stock_total ?? 0 }}">
+                                            data-stock="{{ $producto->stock_total ?? 0 }}"
+                                            data-existe-inv="{{ $producto->existe_en_matriz > 0 ? '1' : '0' }}">
                                             {{ $producto->codigo }} -
                                             {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
                                             {{ $producto->modelo }} -
@@ -179,9 +180,21 @@
             let unidad = selectedOpt.data('unidad');
             let stockTotal = selectedOpt.data('stock');
             let cantidad = $('#input_cantidad').val();
+            let existeEnInventario = selectedOpt.data('existe-inv');
 
             if (!idProducto || cantidad < 1) {
                 Swal.fire('Error', 'Seleccione un producto y cantidad válida', 'error');
+                return;
+            }
+
+            if (existeEnInventario == '0') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Ítem sin Registro en Matriz',
+                    html: 'Este producto no está vinculado a la <b>BODEGA MATRIZ</b>.<br>' +
+                        'Para realizar una compra, el ítem debe tener una ubicación asignada en inventarios.',
+                    confirmButtonColor: '#f39c12'
+                });
                 return;
             }
 

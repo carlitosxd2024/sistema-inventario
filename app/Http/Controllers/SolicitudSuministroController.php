@@ -25,6 +25,7 @@ class SolicitudSuministroController extends Controller
                     });
                 }
             ], 'stock')
+            ->withCount('inventarios')
             ->get();
 
         $bodegasDestino = Bodega::where('estado', '1')
@@ -131,46 +132,65 @@ class SolicitudSuministroController extends Controller
     {
         try {
             $resultado = DB::transaction(function () use ($request) {
-
-                $solicitud = SolicitudSuministro::with('detalles.item')->findOrFail($request->id);
+                $solicitud = SolicitudSuministro::with(['detalles.item', 'detalles.bodega'])->findOrFail($request->id);
 
                 if ($solicitud->estado === 'Despachado') {
-                    throw new \Exception("Esta solicitud ya fue despachada anteriormente.");
+                    throw new \Exception("Esta solicitud ya fue despachada.");
                 }
 
-                // 2. Recorrer los productos para descontar stock
-                foreach ($solicitud->detalles as $detalle) {
-                    $producto = $detalle->item;
-                    $cantidadADespachar = $detalle->cantidad;
+                $notasAuto = ""; // Para registrar si hubo faltantes automáticamente
 
-                    // Verificar stock nuevamente por seguridad (concurrencia)
-                    if ($producto->stock_total < $cantidadADespachar) {
-                        throw new \Exception("Stock insuficiente para el producto: {$producto->nombre}. Disponible: {$producto->stock_total}");
+                foreach ($solicitud->detalles as $detalle) {
+                    $bodegaId = $detalle->bodega_id;
+                    $cantidadPedida = $detalle->cantidad;
+
+                    $inventario = DB::table('inventarios')
+                        ->where('item_id', $detalle->item_id)
+                        ->where('bodega_id', $bodegaId)
+                        ->first();
+
+                    // Si no hay registro o el stock es 0, saltamos este producto
+                    if (!$inventario || $inventario->stock <= 0) {
+                        $notasAuto .= "- {$detalle->item->nombre}: No se despachó (Stock 0).\n";
+                        continue;
                     }
 
-                    // 3. Descontar el stock (Ajusta 'stock_total' al nombre de tu columna en la tabla items)
-                    $producto->decrement('stock_total', $cantidadADespachar);
+                    // Determinamos cuánto podemos despachar realmente
+                    $cantidadReal = ($inventario->stock >= $cantidadPedida)
+                        ? $cantidadPedida
+                        : $inventario->stock;
+
+                    if ($cantidadReal < $cantidadPedida) {
+                        $notasAuto .= "- {$detalle->item->nombre}: Solo se despacharon {$cantidadReal} de {$cantidadPedida} (Stock insuficiente).\n";
+                    }
+
+                    // Descontamos solo lo que había disponible
+                    DB::table('inventarios')
+                        ->where('id', $inventario->id)
+                        ->update([
+                            'stock' => $inventario->stock - $cantidadReal,
+                            'id_auditoria' => auth()->id(),
+                            'updated_at' => now()          
+                        ]);
                 }
+
+                // Concatenamos la observación del usuario con las notas automáticas del sistema
+                $observacionFinal = "OBSERVACIÓN USUARIO: " . ($request->observacion ?? 'Ninguna') . "\n\n" .
+                    "NOTAS DE SISTEMA:\n" . ($notasAuto ?: "Todo despachado correctamente.");
 
                 $solicitud->update([
                     'estado' => 'Despachado',
                     'responsable_id' => auth()->id(),
-                    'observacion_despacho' => $request->observacion,
+                    'observacion_despacho' => $observacionFinal,
                 ]);
 
-                return "Solicitud {$solicitud->codigo} despachada con éxito.";
+                return "Proceso completado. Revise las notas de despacho para ver faltantes.";
             });
 
-            return response()->json([
-                'success' => true,
-                'message' => $resultado
-            ]);
+            return response()->json(['success' => true, 'message' => $resultado]);
 
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Error al despachar: ' . $e->getMessage()
-            ], 422);
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
 

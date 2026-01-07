@@ -72,7 +72,8 @@
                                             data-modelo="{{ $producto->modelo }}"
                                             data-unidad="{{ $producto->unidadMedida->nombre }}"
                                             data-stock="{{ $producto->stock_matriz ?? 0 }}"
-                                            data-autorizacion="{{ $producto->autorizaciones }}">
+                                            data-autorizacion="{{ $producto->autorizaciones }}"
+                                            data-existe-inv="{{ $producto->inventarios_count > 0 ? '1' : '0' }}">
                                             {{ $producto->codigo }} -
                                             {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
                                             {{ $producto->modelo }} -
@@ -187,9 +188,20 @@
             let stockTotal = selectedOpt.data('stock');
             let requiereAutorizacion = selectedOpt.data('autorizacion');
             let cantidad = $('#input_cantidad').val();
+            let existeEnInventario = selectedOpt.data('existe-inv');
 
             if (!idProducto || cantidad < 1) {
                 Swal.fire('Error', 'Seleccione un producto y cantidad válida', 'error');
+                return;
+            }
+
+            if (existeEnInventario == '0') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Ítem sin registro de Inventario',
+                    html: 'Este producto no ha sido vinculado a ninguna Bodega.<br>No se puede solicitar hasta que Bodega lo registre.',
+                    confirmButtonColor: '#f39c12'
+                });
                 return;
             }
 
