@@ -247,6 +247,12 @@ class InventarioController extends Controller
                     }
                 }
             }
+            //  INVENTARIO BASE (item creado sin ubicación)
+            $inventarioBase = Inventario::where('item_id', $request->item_id)
+                ->where('bodega_id', $request->bodega_id)
+                ->where('estado', 1)
+                ->whereNull('ubicacion_id')
+                ->first();
 
             // LÓGICA DE ASIGNACIÓN
             // Si existe un registro del mismo item en la misma ubicación exacta, actualizar
@@ -285,17 +291,30 @@ class InventarioController extends Controller
                 ->first();
 
             if ($existente) {
-                // Actualizar stock existente
-                $existente->increment('stock', $stockItemAsignar);
-                $mensaje = ' Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
-            } else {
-                // Marcar como inactivos los registros del mismo item en otras ubicaciones con stock 0
-                Inventario::where('item_id', $request->item_id)
-                    ->where('stock', '<=', 0)
-                    ->where('estado', 1)
-                    ->update(['estado' => 0]);
 
-                // Crear nuevo registro
+                // 1️⃣ Ya existe el item EXACTO en la misma ubicación
+                $existente->increment('stock', $stockItemAsignar);
+
+                $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
+
+            } elseif ($inventarioBase) {
+
+                // 2️⃣ EXISTE INVENTARIO BASE → SOLO ACTUALIZAR (NO CREAR)
+                $inventarioBase->update([
+                    'ubicacion_id' => $request->ubicacion_id,
+                    'subdivision_percha_id' => $subdivisionPerchaId,
+                    'fila_id' => $filaId,
+                    'cajon_id' => $cajonId,
+                    'subdivision' => $subdivision,
+                    'stock' => $stockItemAsignar,
+                    'id_auditoria' => auth()->id(),
+                ]);
+
+                $mensaje = 'Item asignado correctamente a la ubicación';
+
+            } else {
+
+                // 3️⃣ CASO EXTREMO (no debería pasar)
                 Inventario::create([
                     'item_id' => $request->item_id,
                     'bodega_id' => $request->bodega_id,
@@ -306,10 +325,10 @@ class InventarioController extends Controller
                     'subdivision' => $subdivision,
                     'stock' => $stockItemAsignar,
                     'id_auditoria' => auth()->id(),
-                    'estado' => true,
+                    'estado' => 1,
                 ]);
 
-                $mensaje = ' Item asignado correctamente a la ubicación';
+                $mensaje = 'Item asignado correctamente';
             }
 
             DB::commit();

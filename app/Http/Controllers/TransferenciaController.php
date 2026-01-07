@@ -76,7 +76,68 @@ class TransferenciaController extends Controller
     }
 
     /**
+     * 🆕 NUEVA FUNCIÓN: Obtener ubicación actual del item
+     */
+    public function getUbicacionActualItem($itemId)
+    {
+        try {
+            Log::info("🔍 Buscando ubicación actual del item: {$itemId}");
+
+            // Buscar el inventario activo del item (solo con stock > 0)
+            $inventario = Inventario::with([
+                'bodega',
+                'ubicacion',
+                'subdivisionPercha',
+                'cajon'
+            ])
+                ->where('item_id', $itemId)
+                ->where('stock', '>', 0)
+                ->where('estado', 1)
+                ->whereNotNull('ubicacion_id')
+                ->first();
+
+            if (!$inventario) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'El item no tiene una ubicación asignada o no tiene stock disponible'
+                ], 404);
+            }
+
+            // Construir respuesta con toda la información
+            $ubicacionCompleta = [
+                'bodega_origen_id' => $inventario->bodega_id,
+                'bodega_nombre' => $inventario->bodega->nombre,
+                'ubicacion_origen_id' => $inventario->ubicacion_id,
+                'ubicacion_tipo' => $inventario->ubicacion->tipo,
+                'ubicacion_nombre' => $inventario->ubicacion->nombre_principal,
+                'subdivision_percha_origen_id' => $inventario->subdivision_percha_id,
+                'subdivision_percha_nombre' => $inventario->subdivisionPercha ? $inventario->subdivisionPercha->nombre : null,
+                'fila_origen_id' => $inventario->fila_id,
+                'cajon_origen_id' => $inventario->cajon_id,
+                'cajon_nombre' => $inventario->cajon ? $inventario->cajon->nombre_cajon : null,
+                'subdivision_origen' => $inventario->subdivision,
+                'stock' => $inventario->stock,
+            ];
+
+            Log::info("✅ Ubicación encontrada:", $ubicacionCompleta);
+
+            return response()->json([
+                'status' => 'success',
+                'data' => $ubicacionCompleta
+            ], 200);
+
+        } catch (\Exception $e) {
+            Log::error('❌ Error al obtener ubicación del item: ' . $e->getMessage());
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Error al obtener la ubicación del item'
+            ], 500);
+        }
+    }
+
+    /**
      * Guardar nueva transferencia
+     * MEJORADO: Validar items con/sin stock
      */
     public function store(Request $request)
     {
@@ -88,6 +149,8 @@ class TransferenciaController extends Controller
             'bodega_destino_id' => 'required|exists:bodegas,id|different:bodega_origen_id',
             'ubicacion_destino_id' => 'required|exists:ubicacions,id',
             'observaciones' => 'nullable|string|max:500',
+            'accion_item_anterior' => 'nullable|in:eliminar,reemplazar',
+            'inventario_reemplazado_id' => 'nullable|exists:inventarios,id',
         ], [
             'item_id.required' => 'Debe seleccionar un item',
             'cantidad.required' => 'La cantidad es obligatoria',
@@ -101,6 +164,17 @@ class TransferenciaController extends Controller
 
         try {
             DB::beginTransaction();
+
+            // ===== PROCESAR DECISIÓN DEL MODAL (si viene) =====
+            if ($request->filled('accion_item_anterior') && $request->filled('inventario_reemplazado_id')) {
+                $accion = $request->accion_item_anterior;
+                $inventarioReemplazadoId = $request->inventario_reemplazado_id;
+
+                if ($accion === 'eliminar') {
+                    Inventario::where('id', $inventarioReemplazadoId)->update(['estado' => 0]);
+                    Log::info("🗑️ Item con stock 0 eliminado del inventario destino: ID {$inventarioReemplazadoId}");
+                }
+            }
 
             // Verificar stock disponible en origen
             $inventarioOrigen = Inventario::where('item_id', $request->item_id)
@@ -132,6 +206,77 @@ class TransferenciaController extends Controller
                 ], 400);
             }
 
+            $subdivisionPerchaDestinoId = $request->filled('subdivision_percha_destino_id') ? $request->subdivision_percha_destino_id : null;
+            $filaDestinoId = $request->filled('fila_destino_id') ? $request->fila_destino_id : null;
+            $cajonDestinoId = $request->filled('cajon_destino_id') ? $request->cajon_destino_id : null;
+            $subdivisionDestino = $request->filled('subdivision_destino') ? $request->subdivision_destino : null;
+
+            // ===== VALIDACIÓN: Verificar si hay un item en la ubicación destino =====
+            $itemEnDestino = Inventario::with('item')
+                ->where('bodega_id', $request->bodega_destino_id)
+                ->where('ubicacion_id', $request->ubicacion_destino_id)
+                ->where('estado', 1)
+                ->where(function ($query) use ($subdivisionPerchaDestinoId) {
+                    if ($subdivisionPerchaDestinoId) {
+                        $query->where('subdivision_percha_id', $subdivisionPerchaDestinoId);
+                    } else {
+                        $query->whereNull('subdivision_percha_id');
+                    }
+                })
+                ->where(function ($query) use ($filaDestinoId) {
+                    if ($filaDestinoId) {
+                        $query->where('fila_id', $filaDestinoId);
+                    } else {
+                        $query->whereNull('fila_id');
+                    }
+                })
+                ->where(function ($query) use ($cajonDestinoId) {
+                    if ($cajonDestinoId) {
+                        $query->where('cajon_id', $cajonDestinoId);
+                    } else {
+                        $query->whereNull('cajon_id');
+                    }
+                })
+                ->where(function ($query) use ($subdivisionDestino) {
+                    if ($subdivisionDestino) {
+                        $query->where('subdivision', $subdivisionDestino);
+                    } else {
+                        $query->whereNull('subdivision');
+                    }
+                })
+                ->first();
+
+            if ($itemEnDestino) {
+                // CASO 1: Ubicación destino ocupada por item con STOCK > 0
+                if ($itemEnDestino->stock > 0) {
+                    DB::rollBack();
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => '❌ La ubicación destino está ocupada por el item: ' .
+                            $itemEnDestino->item->codigo . ' - ' . $itemEnDestino->item->nombre .
+                            ' (Stock: ' . $itemEnDestino->stock . ')'
+                    ], 400);
+                }
+
+                // CASO 2: Ubicación destino ocupada por item con STOCK 0
+                if ($itemEnDestino->stock <= 0) {
+                    // Si no viene decisión del usuario, solicitar
+                    if (!$request->filled('accion_item_anterior')) {
+                        DB::rollBack();
+                        return response()->json([
+                            'status' => 'decision_required',
+                            'tipo' => 'transferencia',
+                            'inventario_reemplazado_id' => $itemEnDestino->id,
+                            'item' => [
+                                'codigo' => $itemEnDestino->item->codigo,
+                                'nombre' => $itemEnDestino->item->nombre,
+                            ],
+                            'mensaje' => 'La ubicación destino contiene un item sin stock. ¿Desea eliminarlo?'
+                        ], 409);
+                    }
+                }
+            }
+
             // Crear transferencia
             $transferencia = Transferencia::create([
                 'codigo_transferencia' => Transferencia::generarCodigo(),
@@ -142,18 +287,18 @@ class TransferenciaController extends Controller
                 // Origen
                 'bodega_origen_id' => $request->bodega_origen_id,
                 'ubicacion_origen_id' => $request->ubicacion_origen_id,
-                'subdivision_percha_origen_id' => $request->subdivision_percha_origen_id,
-                'fila_origen_id' => $request->fila_origen_id,
-                'cajon_origen_id' => $request->cajon_origen_id,
-                'subdivision_origen' => $request->subdivision_origen,
+                'subdivision_percha_origen_id' => $inventarioOrigen->subdivision_percha_id,
+                'fila_origen_id' => $inventarioOrigen->fila_id,
+                'cajon_origen_id' => $inventarioOrigen->cajon_id,
+                'subdivision_origen' => $inventarioOrigen->subdivision,
 
                 // Destino
                 'bodega_destino_id' => $request->bodega_destino_id,
                 'ubicacion_destino_id' => $request->ubicacion_destino_id,
-                'subdivision_percha_destino_id' => $request->subdivision_percha_destino_id,
-                'fila_destino_id' => $request->fila_destino_id,
-                'cajon_destino_id' => $request->cajon_destino_id,
-                'subdivision_destino' => $request->subdivision_destino,
+                'subdivision_percha_destino_id' => $subdivisionPerchaDestinoId,
+                'fila_destino_id' => $filaDestinoId,
+                'cajon_destino_id' => $cajonDestinoId,
+                'subdivision_destino' => $subdivisionDestino,
 
                 'observaciones' => $request->observaciones,
                 'estado' => 'pendiente',
@@ -345,89 +490,6 @@ class TransferenciaController extends Controller
         }
     }
 
-    /**
-     * Obtener stock disponible de un item en una ubicación
-     */
-    public function getStockDisponible(Request $request)
-    {
-        try {
-            $inventario = Inventario::where('item_id', $request->item_id)
-                ->where('bodega_id', $request->bodega_id)
-                ->where('ubicacion_id', $request->ubicacion_id)
-                ->where('estado', 1)
-                ->first();
-
-            if (!$inventario) {
-                return response()->json([
-                    'stock' => 0,
-                    'message' => 'No hay inventario en esta ubicación'
-                ], 200);
-            }
-
-            return response()->json([
-                'stock' => $inventario->stock,
-                'message' => "Stock disponible: {$inventario->stock}"
-            ], 200);
-
-        } catch (\Exception $e) {
-            return response()->json([
-                'stock' => 0,
-                'message' => 'Error al obtener el stock'
-            ], 500);
-        }
-    }
-
-    /**
-     * Obtener ubicaciones con stock de un item en una bodega
-     */
-    /**
-     * Obtener ubicaciones con stock de un item en una bodega
-     */
-    public function getUbicacionesConStock($itemId, $bodegaId)
-    {
-        try {
-            \Log::info("🔍 API Transferencias - Buscando ubicaciones", [
-                'item_id' => $itemId,
-                'bodega_id' => $bodegaId
-            ]);
-
-            $ubicaciones = \App\Models\Inventario::with(['ubicacion', 'subdivisionPercha', 'cajon'])
-                ->where('item_id', $itemId)
-                ->where('bodega_id', $bodegaId)
-                ->where('stock', '>', 0)
-                ->where('estado', 1)
-                ->get()
-                ->map(function ($inv) {
-                    $label = $inv->ubicacion->nombre_principal ?? 'Sin ubicación';
-
-                    if ($inv->subdivisionPercha) {
-                        $label .= ' > ' . $inv->subdivisionPercha->nombre;
-                    }
-                    if ($inv->fila_id) {
-                        $label .= ' > Fila ' . $inv->fila_id;
-                    }
-                    if ($inv->cajon) {
-                        $label .= ' > ' . $inv->cajon->nombre_cajon;
-                    }
-
-                    $label .= " (Stock: {$inv->stock})";
-
-                    return [
-                        'id' => $inv->ubicacion_id,
-                        'label' => $label,
-                        'stock' => $inv->stock,
-                    ];
-                });
-
-            \Log::info("✅ Ubicaciones encontradas: " . $ubicaciones->count());
-
-            return response()->json($ubicaciones);
-
-        } catch (\Exception $e) {
-            \Log::error('❌ Error al obtener ubicaciones: ' . $e->getMessage());
-            return response()->json(['error' => $e->getMessage()], 500);
-        }
-    }
     /**
      * Cancelar transferencia
      */
