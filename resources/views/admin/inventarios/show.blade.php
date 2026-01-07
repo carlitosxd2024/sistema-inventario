@@ -67,6 +67,10 @@
                                     <td>{{ $inventario->item->marca->nombre ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
+                                    <th>Modelo:</th>
+                                    <td>{{ $inventario->item->modelo ?? 'N/A' }}</td>
+                                </tr>
+                                <tr>
                                     <th>Unidad de Medida:</th>
                                     <td>{{ $inventario->item->unidadMedida->nombre ?? 'N/A' }}</td>
                                 </tr>
@@ -102,22 +106,27 @@
                                 </tr>
                                 <tr>
                                     <th>Fila:</th>
-                                    <td>Fila {{ $inventario->fila_id ?? 'N/A' }}</td>
+                                    <td> {{ $inventario->fila_id ?? 'N/A' }}</td>
                                 </tr>
                                 <tr>
                                     <th>Cajón:</th>
                                     <td>{{ $inventario->cajon->nombre_cajon ?? 'N/A' }}</td>
                                 </tr>
-
+                                <tr>
+                                    <th>Subdivision cajón:</th>
+                                    <td>{{ $inventario->subdivision ?? 'N/A' }}</td>
+                                </tr>
                                 <tr>
                                     <th>Coordenada Completa:</th>
                                     <td>
                                         <span class="badge badge-dark">
                                             {{ $inventario->bodega->nombre }} >
+                                            {{ $inventario->ubicacion->tipo ?? 'N/A' }} -
                                             {{ $inventario->ubicacion->nombre_principal }} >
                                             {{ $inventario->subdivisionPercha?->nombre ?? 'N/A' }} >
-                                           Fila {{ $inventario->fila_id ?? 'N/A' }} >
+                                            Fila {{ $inventario->fila_id ?? 'N/A' }} >
                                             {{ $inventario->cajon->nombre_cajon ?? 'N/A' }} >
+                                            {{ $inventario->subdivision ?? 'N/A' }}
 
 
                                         </span>

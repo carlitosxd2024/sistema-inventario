@@ -230,12 +230,15 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/reubicar/{id}',
         [App\Http\Controllers\InventarioController::class, 'reubicar']
     )->name('admin.inventarios.reubicar');
-
-    // HISTORIAL DE MOVIMIENTOS (NUEVA RUTA)
     Route::get(
-        '/admin/inventarios/historial/{itemId}',
-        [App\Http\Controllers\InventarioController::class, 'historialMovimientos']
-    )->name('admin.inventarios.historial');
+        '/admin/inventarios/{id}/data',
+        [App\Http\Controllers\InventarioController::class, 'data']
+    )->name('admin.inventarios.data');
+
+    // En routes/web.php o en tu archivo de rutas de admin
+
+    Route::get('admin/inventarios/api/item-bodega/{itemId}', [App\Http\Controllers\InventarioController::class, 'getItemBodega'])
+        ->name('admin.inventarios.api.item-bodega');
 
     Route::get(
         '/admin/inventarios/{inventario}',
@@ -262,4 +265,64 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/inventario/get_detalle/{id}', [App\Http\Controllers\InventarioController::class, 'getDetalleStock'])->name('admin.inventario.get_detalle');
     Route::get('/admin/inventario/consultar-stock/{item_id}/{bodega_id}', [App\Http\Controllers\InventarioController::class, 'consultarStock'])->name('admin.inventario.consultar_stock');
 
+});
+//==========================================
+// RUTAS DE TRANSFERENCIAS ENTRE BODEGAS
+//==========================================
+
+// API SIN PERMISOS (debe ir primero)
+Route::middleware(['auth'])->group(function () {
+    Route::get(
+        'admin/transferencias/ubicaciones-con-stock/{itemId}/{bodegaId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getUbicacionesConStock']
+    )->name('admin.transferencias.ubicaciones_con_stock');
+
+});
+
+// RUTAS PRINCIPALES CON PERMISOS
+Route::middleware(['auth'])->group(function () {
+
+    // Listado
+    Route::get(
+        'admin/transferencias',
+        [App\Http\Controllers\TransferenciaController::class, 'index']
+    )->name('admin.transferencias.index');
+
+    // Crear
+    Route::get(
+        'admin/transferencias/create',
+        [App\Http\Controllers\TransferenciaController::class, 'create']
+    )->name('admin.transferencias.create');
+
+    Route::post(
+        'admin/transferencias/store',
+        [App\Http\Controllers\TransferenciaController::class, 'store']
+    )->name('admin.transferencias.store');
+
+    // Acciones
+    Route::post(
+        'admin/transferencias/{id}/aprobar',
+        [App\Http\Controllers\TransferenciaController::class, 'aprobar']
+    )->name('admin.transferencias.aprobar');
+
+    Route::post(
+        'admin/transferencias/{id}/rechazar',
+        [App\Http\Controllers\TransferenciaController::class, 'rechazar']
+    )->name('admin.transferencias.rechazar');
+
+    Route::post(
+        'admin/transferencias/{id}/completar',
+        [App\Http\Controllers\TransferenciaController::class, 'completar']
+    )->name('admin.transferencias.completar');
+
+    Route::post(
+        'admin/transferencias/{id}/cancelar',
+        [App\Http\Controllers\TransferenciaController::class, 'cancelar']
+    )->name('admin.transferencias.cancelar');
+
+    // Detalles (DEBE IR AL FINAL)
+    Route::get(
+        'admin/transferencias/{id}',
+        [App\Http\Controllers\TransferenciaController::class, 'show']
+    )->name('admin.transferencias.show');
 });

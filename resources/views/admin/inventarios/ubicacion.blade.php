@@ -19,7 +19,7 @@
     @if (session('error'))
         <div class="alert alert-danger alert-dismissible fade show">
             <button type="button" class="close" data-dismiss="alert">&times;</button>
-            <i class="fas fa-exclamation-triangle"></i> {{ session('error') }}
+            <i class="fas fa-exclamation-triangle"></i> {!! session('error') !!}
         </div>
     @endif
 
@@ -85,20 +85,27 @@
         </div>
         <form method="POST" action="{{ route('admin.inventarios.asignar') }}" id="formAsignar">
             @csrf
+            <input type="hidden" name="accion_item_anterior" id="accion_item_anterior">
+            <input type="hidden" name="inventario_reemplazado_id" id="inventario_reemplazado_id">
+
             <div class="card-body py-2">
                 <div class="row">
-                    {{-- ITEM --}}
+                    {{-- ITEM - SOLO MOSTRAR ITEMS CON BODEGA ASIGNADA --}}
                     <div class="col-md-4 col-sm-6">
                         <div class="form-group mb-2">
                             <label class="mb-1">Item <span class="text-danger">*</span></label>
                             <select name="item_id" class="form-control form-control-sm" required style="width: 100%;">
                                 <option value="">-- Seleccione un Item --</option>
-                                @foreach (\App\Models\Item::where('estado', 1)->orderBy('codigo')->get() as $item)
-                                    <option value="{{ $item->id }}" {{ old('item_id') == $item->id ? 'selected' : '' }}>
+                                @foreach (\App\Models\Item::where('estado', 1)->whereNotNull('bodegas_id')->with('bodega')->orderBy('codigo')->get() as $item)
+                                    <option value="{{ $item->id }}" data-bodega-id="{{ $item->bodegas_id }}"
+                                        data-bodega-nombre="{{ $item->bodega->nombre ?? '' }}"
+                                        {{ old('item_id') == $item->id ? 'selected' : '' }}>
                                         {{ $item->codigo }} - {{ $item->nombre }}
+
                                     </option>
                                 @endforeach
                             </select>
+
                         </div>
                     </div>
 
@@ -107,7 +114,7 @@
                         <div class="form-group mb-2">
                             <label class="mb-1">Bodega <span class="text-danger">*</span></label>
                             <select name="bodega_id" id="a_bodega" class="form-control form-control-sm" required>
-                                <option value="">-- Seleccione una Bodega --</option>
+                                <option value=""></option>
                                 @foreach ($bodegas as $bodega)
                                     <option value="{{ $bodega->id }}"
                                         {{ old('bodega_id') == $bodega->id ? 'selected' : '' }}>
@@ -124,7 +131,7 @@
                             <label class="mb-1">Ubicación <span class="text-danger">*</span></label>
                             <select name="ubicacion_id" id="a_ubicacion" class="form-control form-control-sm" required
                                 disabled>
-                                <option value="">-- Primero seleccione Bodega --</option>
+                                <option value="">-- Seleccione una ubicación --</option>
                             </select>
                         </div>
                     </div>
@@ -144,7 +151,7 @@
                         <div class="form-group mb-2">
                             <label class="mb-1">Fila <small class="text-muted"></small></label>
                             <select name="fila_id" id="a_fila" class="form-control form-control-sm" disabled>
-                                <option value="">-- Primero seleccione Ubicación --</option>
+                                <option value="">-- Primero seleccione una Subdivisión --</option>
                             </select>
                         </div>
                     </div>
@@ -171,7 +178,7 @@
                     {{-- BOTONES --}}
                     <div class="col-md-4 col-sm-12 d-flex align-items-end">
                         <div class="form-group mb-2 w-100">
-                            <button type="submit" class="btn btn-success btn-sm mr-1">
+                            <button type="button" id="btnAsignarItem" class="btn btn-success btn-sm mr-1">
                                 <i class="fas fa-save"></i> Asignar
                             </button>
                             <button type="reset" class="btn btn-secondary btn-sm" id="btnLimpiar">
@@ -207,14 +214,14 @@
                 <tbody>
                     @forelse ($inventarios as $inv)
                         <tr>
-                            <td class="text-center">{{ $loop->iteration }}</td>
+                            <td class="text-center">{{ $inv->id }}</td>
                             <td class="text-center">
                                 <strong>{{ $inv->item->codigo }}</strong><br>
                                 <small>{{ $inv->item->nombre }}</small>
                             </td>
                             <td class="text-center">{{ $inv->bodega->nombre }}</td>
                             <td class="text-center">
-                                {{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
+                                {{ $inv->ubicacion->tipo ?? 'N/A' }} - {{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
                             </td>
 
                             {{-- SUBDIVISIÓN PERCHA --}}
@@ -277,6 +284,40 @@
         </div>
     </div>
 
+    {{-- MODAL DE DECISIÓN (Para item con stock 0) --}}
+    <div class="modal fade" id="modalDecision" tabindex="-1" role="dialog" data-backdrop="static"
+        data-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title">
+                        <i class="fas fa-exclamation-triangle"></i> Item con Stock 0 Detectado
+                    </h5>
+                </div>
+                <div class="modal-body">
+                    {{--  NUEVO: Alerta dentro del modal --}}
+                    <div id="alertModalDecision" class="alert d-none mb-3"></div>
+
+                    <div class="alert alert-warning">
+                        <h6 class="font-weight-bold">La ubicación seleccionada contiene:</h6>
+                        <p class="mb-0" id="itemAnteriorInfo"></p>
+                    </div>
+                    <p class="mb-3"><strong>¿Qué desea hacer con este item?</strong></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="btnReubicarAnterior">
+                        <i class="fas fa-exchange-alt"></i> Reubicarlo
+                    </button>
+                    <button type="button" class="btn btn-danger" id="btnNoReubicarAnterior">
+                        <i class="fas fa-trash-alt"></i> No Reubicarlo (Eliminar de inventario)
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     {{-- MODAL DE REUBICACIÓN --}}
     <div class="modal fade" id="modalReubicar" tabindex="-1" role="dialog">
@@ -293,6 +334,9 @@
                 <form id="formReubicar" method="POST">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="accion_item_anterior" id="r_accion_item_anterior">
+                    <input type="hidden" name="inventario_reemplazado_id" id="r_inventario_reemplazado_id">
+
                     <div id="alertReubicacion" class="alert d-none"></div>
 
                     <div class="modal-body">
@@ -311,11 +355,7 @@
                             <div class="col-md-6">
                                 <div class="form-group">
                                     <label>Bodega</label>
-
-                                    {{-- Visible, bloqueado --}}
                                     <input type="text" id="r_bodega_nombre" class="form-control" readonly>
-
-                                    {{-- Hidden, se envía al backend --}}
                                     <input type="hidden" name="bodega_id" id="r_bodega">
                                 </div>
                             </div>
@@ -376,7 +416,7 @@
                         <button type="button" class="btn btn-secondary" data-dismiss="modal">
                             <i class="fas fa-times"></i> Cancelar
                         </button>
-                        <button type="submit" class="btn btn-warning">
+                        <button type="button" class="btn btn-warning" id="btnReubicar">
                             <i class="fas fa-exchange-alt"></i> Reubicar
                         </button>
                     </div>
@@ -444,7 +484,35 @@
 
     <script>
         $(document).ready(function() {
-            // Inicializar DataTable solo si hay filas
+            $(document).ready(function() {
+
+                $('#a_bodega').prop('disabled', true).css({
+                    'background-color': '#e9ecef',
+                    'cursor': 'not-allowed'
+                });
+            });
+            // Variables globales para manejar el contexto de decisión
+            let contextoDecision = {
+                tipo: null,
+                itemReemplazadoId: null,
+                itemReemplazadoInfo: null,
+                datosOriginales: null,
+                formOriginal: null
+            };
+
+            // ========================================
+            // CONFIGURACIÓN GLOBAL DE AJAX
+            // ========================================
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            // ========================================
+            // DATATABLE
+            // ========================================
             @if ($inventarios->count() > 0)
                 try {
                     let table = $('#tablaInventario').DataTable({
@@ -465,53 +533,51 @@
                             }
                         },
                         order: [
-                            [0, 'desc']
+                            [1, 'asc']
                         ],
                         pageLength: 25,
                         columnDefs: [{
                             orderable: false,
-                            targets: 7
+                            targets: 8
                         }],
                         dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
                         buttons: [{
-                                extend: 'excelHtml5',
-                                text: '<i class="fas fa-file-excel"></i> Excel',
-                                className: 'btn btn-success btn-sm',
-                                filename: 'ReporteInventario',
-                                title: 'Inventario por Ubicación',
-                                exportOptions: {
-                                    columns: ':not(.no-export)'
-                                }
-                            },
-                            {
-                                extend: 'pdfHtml5',
-                                text: '<i class="fas fa-file-pdf"></i> PDF',
-                                className: 'btn btn-danger btn-sm',
-                                filename: 'ReporteInventario',
-                                title: 'Inventario por Ubicación',
-                                orientation: 'landscape',
-                                pageSize: 'A4',
-                                exportOptions: {
-                                    columns: ':not(.no-export)'
-                                }
+                            extend: 'excelHtml5',
+                            text: '<i class="fas fa-file-excel"></i> Excel',
+                            className: 'btn btn-success btn-sm',
+                            filename: 'ReporteInventario',
+                            title: 'Inventario por Ubicación',
+                            exportOptions: {
+                                columns: ':not(.no-export)'
                             }
-                        ],
+                        }, {
+                            extend: 'pdfHtml5',
+                            text: '<i class="fas fa-file-pdf"></i> PDF',
+                            className: 'btn btn-danger btn-sm',
+                            filename: 'ReporteInventario',
+                            title: 'Inventario por Ubicación',
+                            orientation: 'landscape',
+                            pageSize: 'A4',
+                            exportOptions: {
+                                columns: ':not(.no-export)'
+                            }
+                        }],
                         destroy: true
                     });
 
                     let filtroBodega = `
-                        <div class="d-inline-flex align-items-center ml-2">
-                            <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
-                                Filtro por bodega:
-                            </label>
-                            <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-                                <option value="">--- Selecciona una ---</option>
-                                @foreach ($bodegas as $bodega)
-                                    <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    `;
+                <div class="d-inline-flex align-items-center ml-2">
+                    <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+                        Filtro por bodega:
+                    </label>
+                    <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+                        <option value="">--- Selecciona una ---</option>
+                        @foreach ($bodegas as $bodega)
+                            <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            `;
 
                     $('.dt-buttons').append(filtroBodega);
 
@@ -527,16 +593,50 @@
                 } catch (error) {
                     console.error('Error inicializando DataTable:', error);
                 }
-            @else
-                console.log('Tabla vacía - DataTable no inicializado');
             @endif
 
-            // Función para cargar opciones en select
+            // ========================================
+            // FUNCIONES AUXILIARES
+            // ========================================
+
+            function mostrarMensajeExito(mensaje) {
+                $('.alert').remove();
+                const alertHtml = `
+            <div class="alert alert-success alert-dismissible fade show">
+                <button type="button" class="close" data-dismiss="alert">&times;</button>
+                <i class="fas fa-check-circle"></i> ${mensaje}
+            </div>
+        `;
+                $(alertHtml).insertBefore('.card:first');
+
+                // Auto-hide después de 5 segundos
+                setTimeout(() => {
+                    $('.alert').fadeOut('slow', function() {
+                        $(this).remove();
+                    });
+                }, 5000);
+            }
+
+            function mostrarMensajeError(mensaje) {
+                $('.alert').remove();
+                const alertHtml = `
+            <div class="alert alert-danger alert-dismissible fade show">
+                <button type="button" class="close" data-dismiss="alert">&times;</button>
+                <i class="fas fa-exclamation-triangle"></i> ${mensaje}
+            </div>
+        `;
+                $(alertHtml).insertBefore('.card:first');
+
+                // Scroll al top para que se vea el mensaje
+                $('html, body').animate({
+                    scrollTop: 0
+                }, 'fast');
+            }
+
             const cargarOpciones = (url, selectElement, placeholder = '-- Seleccione --') => {
                 console.log('Cargando desde URL:', url);
 
-                selectElement.prop('disabled', true)
-                    .html(`<option value="">Cargando...</option>`);
+                selectElement.prop('disabled', true).html(`<option value="">Cargando...</option>`);
 
                 $.ajax({
                     url: url,
@@ -544,22 +644,18 @@
                     dataType: 'json',
                     success: function(data) {
                         console.log('Datos recibidos:', data);
-
                         selectElement.html(`<option value="">${placeholder}</option>`);
 
                         if (Array.isArray(data) && data.length > 0) {
                             selectElement.prop('disabled', false);
-
                             data.forEach(item => {
                                 selectElement.append(
                                     `<option value="${item.id}">${item.label ?? item.nombre ?? item.nombre_principal}</option>`
                                 );
                             });
-
                         } else {
                             selectElement.html(
-                                `<option value="">No hay opciones disponibles</option>`
-                            );
+                                `<option value="">No hay opciones disponibles</option>`);
                         }
                     },
                     error: function(xhr) {
@@ -570,24 +666,23 @@
                 });
             };
 
-            // Limpiar selects dependientes
             const limpiarSelectsDependientes = () => {
                 $('#a_ubicacion').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Bodega --</option>');
-                $('#a_fila').prop('disabled', true).html(
+                $('#select_subdivisiones_percha').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Ubicación --</option>');
+                $('#a_fila').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Subdivisión --</option>');
                 $('#a_cajon').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Fila --</option>');
                 $('#a_subdivision').prop('disabled', true).html(
-                    '<option value="">-- Primero seleccione un Cajón --</option>'
-                );
+                    '<option value="">-- Primero seleccione un Cajón --</option>');
             };
 
             // ========================================
-            // FORMULARIO DE ASIGNACIÓN
+            // FORMULARIO DE ASIGNACIÓN - CASCADAS
             // ========================================
 
-            // Bodega -> Ubicaciones
             $('#a_bodega').on('change', function() {
                 const bodegaId = $(this).val();
                 limpiarSelectsDependientes();
@@ -601,24 +696,23 @@
                 }
             });
 
-            // Ubicación -> Subdivisiones Percha
             $('#a_ubicacion').on('change', function() {
                 const ubicacionId = $(this).val();
                 const selectSubPercha = $('#select_subdivisiones_percha');
 
-                selectSubPercha.prop('disabled', true)
-                    .html('<option value="">Cargando...</option>');
-                $('#a_fila').prop('disabled', true)
-                    .html('<option value="">-- Primero seleccione Subdivisión Percha --</option>');
-                $('#a_cajon').prop('disabled', true)
-                    .html('<option value="">-- Primero seleccione Fila --</option>');
-                $('#a_subdivision').prop('disabled', true)
-                    .html('<option value="">-- Primero seleccione un Cajón --</option>');
+                selectSubPercha.prop('disabled', true).html('<option value="">Cargando...</option>');
+                $('#a_fila').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Subdivisión Percha --</option>');
+                $('#a_cajon').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Fila --</option>');
+                $('#a_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione un Cajón --</option>');
 
                 if (ubicacionId) {
                     $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`,
                         function(data) {
-                            selectSubPercha.html('<option value="">-- Seleccione una Fila --</option>');
+                            selectSubPercha.html(
+                                '<option value="">-- Seleccione una Subdivisión --</option>');
 
                             if (Array.isArray(data) && data.length > 0) {
                                 selectSubPercha.prop('disabled', false);
@@ -629,32 +723,28 @@
                                 });
                             } else {
                                 selectSubPercha.html(
-                                    '<option value="">No hay filas para esta ubicación</option>'
-                                );
+                                    '<option value="">No hay filas para esta ubicación</option>');
                             }
                         }).fail(function(xhr) {
                         console.error('Error al cargar filas:', xhr.responseText);
-                        selectSubPercha.prop('disabled', false)
-                            .html('<option value="">Error al cargar filas</option>');
+                        selectSubPercha.prop('disabled', false).html(
+                            '<option value="">Error al cargar filas</option>');
                     });
                 }
             });
 
-            // Subdivisión Percha -> Filas
             $('#select_subdivisiones_percha').on('change', function() {
                 const perchaFilaId = $(this).val();
                 const filaSelect = $('#a_fila');
 
-                filaSelect.prop('disabled', true)
-                    .html('<option value="">Cargando...</option>');
-                $('#a_cajon').prop('disabled', true)
-                    .html('<option value="">-- Primero seleccione Fila --</option>');
-                $('#a_subdivision').prop('disabled', true)
-                    .html('<option value="">-- Primero seleccione un Cajón --</option>');
+                filaSelect.prop('disabled', true).html('<option value="">Cargando...</option>');
+                $('#a_cajon').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione Fila --</option>');
+                $('#a_subdivision').prop('disabled', true).html(
+                    '<option value="">-- Primero seleccione un Cajón --</option>');
 
                 if (perchaFilaId) {
-                    $.getJSON(
-                        `{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${perchaFilaId}`,
+                    $.getJSON(`{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${perchaFilaId}`,
                         function(data) {
                             filaSelect.html('<option value="">-- Seleccione una Fila --</option>');
 
@@ -668,105 +758,383 @@
                             } else {
                                 filaSelect.html('<option value="">No hay filas registradas</option>');
                             }
-                        }
-                    ).fail(function(xhr) {
+                        }).fail(function(xhr) {
                         console.error('Error al cargar filas:', xhr.responseText);
                         filaSelect.html('<option value="">Error al cargar filas</option>');
                     });
                 }
             });
 
-            // Fila -> Cajones
             $('#a_fila').on('change', function() {
-                const filaNumero = $(this).val();
+                const filaSeleccionadaId = $(this).val();
                 const ubicacionId = $('#a_ubicacion').val();
 
-                $('#a_cajon').prop('disabled', true)
-                    .html('<option value="">Cargando...</option>');
+                $('#a_cajon').prop('disabled', true).html('<option value="">Cargando...</option>');
 
-                if (filaNumero && ubicacionId) {
+                if (filaSeleccionadaId && ubicacionId) {
                     cargarOpciones(
-                        `{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaNumero}`,
+                        `{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaSeleccionadaId}`,
                         $('#a_cajon'),
-                        '-- Seleccione un Cajón  --'
+                        '-- Seleccione un Cajón --'
                     );
                 }
             });
 
-            // Cajón -> Subdivisiones
             $('#a_cajon').on('change', function() {
                 const cajonId = $(this).val();
 
-                $('#a_subdivision').prop('disabled', true)
-                    .html('<option value="">Cargando...</option>');
+                $('#a_subdivision').prop('disabled', true).html('<option value="">Cargando...</option>');
 
                 if (cajonId) {
                     cargarOpciones(
                         `{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`,
                         $('#a_subdivision'),
-                        '-- Seleccione una Subdivisión  --'
+                        '-- Seleccione una Subdivisión --'
                     );
                 }
             });
 
-            // Botón limpiar
             $('#btnLimpiar').on('click', function() {
                 limpiarSelectsDependientes();
             });
+            // ========================================
+            // AUTOCARGAR Y BLOQUEAR BODEGA AL SELECCIONAR ITEM
+            // ========================================
+
+            $('select[name="item_id"]').on('change', function() {
+                const itemId = $(this).val();
+                const selectedOption = $(this).find('option:selected');
+
+                // Limpiar selects dependientes
+                limpiarSelectsDependientes();
+
+                if (!itemId) {
+                    // Si no hay item seleccionado, limpiar bodega pero mantenerla bloqueada
+                    $('#a_bodega').val('');
+                    return;
+                }
+                // Obtener datos del item desde data-attributes
+                const bodegaId = selectedOption.data('bodega-id');
+                const bodegaNombre = selectedOption.data('bodega-nombre');
+
+                if (bodegaId) {
+                    console.log(`📦 Cargando bodega automática: ${bodegaNombre} (ID: ${bodegaId})`);
+
+                    // Seleccionar la bodega automáticamente
+                    $('#a_bodega').val(bodegaId).trigger('change');
+
+                    // 🔒 BLOQUEAR el select de bodega
+                    $('#a_bodega').prop('disabled', true);
+
+                    // Agregar estilo visual para indicar que está bloqueado
+                    $('#a_bodega').css({
+                        'background-color': '#e9ecef',
+                        'cursor': 'not-allowed'
+                    });
+
+                } else {
+                    // Si el item no tiene bodega asignada, mostrar alerta
+                    mostrarNotificacion('Este item no tiene una bodega asignada', 'warning');
+                    $('#a_bodega').val('').prop('disabled', false);
+                }
+            });
 
             // ========================================
-            // MODAL DE REUBICACIÓN - VERSIÓN MEJORADA
+            // MODIFICAR BOTÓN LIMPIAR PARA DESBLOQUEAR BODEGA
             // ========================================
 
-            // Abrir modal de reubicación
-            $(document).on('click', '.btn-reubicar', function() {
-                const inventarioId = $(this).data('id');
-                const itemNombre = $(this).data('item');
-                const bodegaId = $(this).data('bodega');
-                const ubicacionId = $(this).data('ubicacion');
-                const subdivisionPerchaId = $(this).data('subdivision-percha');
-                const filaId = $(this).data('fila');
-                const cajonId = $(this).data('cajon');
-                const subdivision = $(this).data('subdivision');
-                const bodegaNombre = $(this).data('bodega-nombre');
+            $('#btnLimpiar').on('click', function() {
+                limpiarSelectsDependientes();
 
-                console.log('📦 Datos del inventario:', {
-                    inventarioId,
-                    itemNombre,
-                    bodegaId,
-                    ubicacionId,
-                    subdivisionPerchaId,
-                    filaId,
-                    cajonId,
-                    subdivision,
-                    bodegaNombre
+                // Mantener bodega SIEMPRE bloqueada
+                $('#a_bodega').prop('disabled', true).css({
+                    'background-color': '#e9ecef',
+                    'cursor': 'not-allowed'
                 });
+            });
 
-                // Limpiar el formulario
+
+            // Función auxiliar para mostrar notificaciones pequeñas
+            function mostrarNotificacion(mensaje, tipo = 'info') {
+                // Remover notificación anterior si existe
+                $('.notificacion-temp').remove();
+
+                const iconos = {
+                    'info': 'fa-info-circle',
+                    'success': 'fa-check-circle',
+                    'warning': 'fa-exclamation-triangle',
+                    'danger': 'fa-times-circle'
+                };
+
+                const notificacion = $(`
+        <div class="alert alert-${tipo} alert-dismissible fade show notificacion-temp" 
+             style="position: fixed; top: 80px; right: 20px; z-index: 9999; min-width: 300px;">
+            <button type="button" class="close" data-dismiss="alert">&times;</button>
+            <i class="fas ${iconos[tipo]}"></i> ${mensaje}
+        </div>
+    `);
+
+                $('body').append(notificacion);
+
+                // Auto-ocultar después de 3 segundos
+                setTimeout(() => {
+                    notificacion.fadeOut('slow', function() {
+                        $(this).remove();
+                    });
+                }, 3000);
+            }
+            // ========================================
+            // BOTÓN ASIGNAR - CON DETECCIÓN AJAX
+            // ========================================
+
+            $('#btnAsignarItem').on('click', function() {
+                // 🔓 Habilitar temporalmente bodega para enviar el formulario
+                $('#a_bodega').prop('disabled', false);
+
+                const form = $('#formAsignar');
+
+                if (!form[0].checkValidity()) {
+                    form[0].reportValidity();
+                    // 🔒 Volver a bloquear si hay error de validación
+                    $('#a_bodega').prop('disabled', true);
+                    return;
+                }
+
+                const url = form.attr('action');
+                const formData = form.serialize();
+
+                console.log('📤 Enviando asignación AJAX:', formData);
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    data: formData,
+                    dataType: 'json',
+                    success: function(response) {
+                        console.log('✅ Respuesta exitosa:', response);
+
+                        if (response.status === 'success') {
+                            mostrarMensajeExito(response.message);
+                            $('#a_bodega').prop('disabled', true).css({
+                                'background-color': '#e9ecef',
+                                'cursor': 'not-allowed'
+                            });
+                            // Limpiar formulario
+                            form[0].reset();
+                            limpiarSelectsDependientes();
+
+                            // Recargar después de 2 segundos
+                            setTimeout(() => location.reload(), 2000);
+                        }
+                    },
+                    error: function(xhr) {
+                        console.log('⚠️ Error o decisión requerida:', xhr);
+                        console.log('Status:', xhr.status);
+                        console.log('Response:', xhr.responseJSON);
+                        $('#a_bodega').prop('disabled', true).css({
+                            'background-color': '#e9ecef',
+                            'cursor': 'not-allowed'
+                        });
+                        if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON
+                            .status === 'decision_required') {
+                            const data = xhr.responseJSON;
+
+                            contextoDecision = {
+                                tipo: data.tipo,
+                                itemReemplazadoId: data.inventario_reemplazado_id,
+                                itemReemplazadoInfo: data.item,
+                                datosOriginales: form.serializeArray(),
+                                formOriginal: form
+                            };
+
+                            console.log('🔔 Abriendo modal de decisión:', contextoDecision);
+
+                            $('#itemAnteriorInfo').html(
+                                `<strong>Código:</strong> ${data.item.codigo}<br>` +
+                                `<strong>Nombre:</strong> ${data.item.nombre}<br>` +
+                                `<strong>Stock:</strong> 0`
+                            );
+
+                            $('#modalDecision').modal('show');
+
+                        } else {
+                            let errorMsg = 'Error al asignar el item';
+
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                errorMsg = xhr.responseJSON.message;
+                            } else if (xhr.responseText) {
+                                try {
+                                    const response = JSON.parse(xhr.responseText);
+                                    errorMsg = response.message || errorMsg;
+                                } catch (e) {
+                                    errorMsg = xhr.responseText;
+                                }
+                            }
+
+                            mostrarMensajeError(errorMsg);
+                        }
+                    }
+                });
+            });
+
+            // ========================================
+            // BOTONES DEL MODAL DE DECISIÓN
+            // ========================================
+
+            $('#btnReubicarAnterior').on('click', function() {
+                console.log('🔄 Usuario decidió: REUBICAR item anterior');
+
+                $('#modalDecision').modal('hide');
+
+                const itemId = contextoDecision.itemReemplazadoId;
+
+                $.ajax({
+                    url: `{{ url('admin/inventarios') }}/${itemId}/data`,
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(inventario) {
+                        abrirModalReubicacion(inventario);
+                    },
+                    error: function() {
+                        mostrarMensajeError('Error al cargar los datos del item a reubicar');
+                    }
+                });
+            });
+
+            $('#btnNoReubicarAnterior').on('click', function() {
+                console.log('🗑️ Usuario decidió: NO REUBICAR (eliminar)');
+
+                // Deshabilitar botones mientras procesa
+                $('#modalDecision .modal-footer button').prop('disabled', true);
+
+                // Mostrar alerta de procesamiento
+                $('#alertModalDecision')
+                    .removeClass('d-none alert-success alert-danger')
+                    .addClass('alert-info')
+                    .html('<i class="fas fa-spinner fa-spin"></i> Procesando...');
+
+                // 🔹 VIENE DE REUBICAR
+                if (contextoDecision.formOriginal.attr('id') === 'formReubicar') {
+
+                    $('#r_accion_item_anterior').val('reemplazar');
+                    $('#r_inventario_reemplazado_id').val(contextoDecision.itemReemplazadoId);
+
+                    const form = $('#formReubicar');
+                    const formData = form.serialize();
+
+                    $.ajax({
+                        url: form.attr('action'),
+                        type: 'POST',
+                        data: formData,
+                        dataType: 'json',
+                        success: function(response) {
+                            // Mostrar mensaje de éxito en el modal
+                            $('#alertModalDecision')
+                                .removeClass('alert-info alert-danger')
+                                .addClass('alert-success')
+                                .html('<i class="fas fa-check-circle"></i> ' + (response
+                                    .message || 'Item reemplazado correctamente'));
+
+                            // Recargar después de 2 segundos
+                            setTimeout(() => location.reload(), 2000);
+                        },
+                        error: function(xhr) {
+                            // Mostrar error en el modal
+                            let msg = 'Error al procesar la operación';
+                            if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+
+                            $('#alertModalDecision')
+                                .removeClass('alert-info alert-success')
+                                .addClass('alert-danger')
+                                .html('<i class="fas fa-exclamation-triangle"></i> ' + msg);
+
+                            // Rehabilitar botones
+                            $('#modalDecision .modal-footer button').prop('disabled', false);
+                        }
+                    });
+
+                    return;
+                }
+
+                // 🔹 VIENE DE ASIGNAR
+                $('#accion_item_anterior').val('eliminar');
+                $('#inventario_reemplazado_id').val(contextoDecision.itemReemplazadoId);
+
+                const form = contextoDecision.formOriginal;
+                const formData = form.serialize();
+
+                $.ajax({
+                    url: form.attr('action'),
+                    type: 'POST',
+                    data: formData,
+                    dataType: 'json',
+                    success: function(response) {
+                        // Mostrar mensaje de éxito en el modal
+                        $('#alertModalDecision')
+                            .removeClass('alert-info alert-danger')
+                            .addClass('alert-success')
+                            .html('<i class="fas fa-check-circle"></i> ' + (response.message ||
+                                'Item asignado correctamente'));
+
+                        // Recargar después de 2 segundos
+                        setTimeout(() => location.reload(), 2000);
+                    },
+                    error: function(xhr) {
+                        // Mostrar error en el modal
+                        let msg = 'Error al procesar la asignación';
+                        if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
+
+                        $('#alertModalDecision')
+                            .removeClass('alert-info alert-success')
+                            .addClass('alert-danger')
+                            .html('<i class="fas fa-exclamation-triangle"></i> ' + msg);
+
+                        // Rehabilitar botones
+                        $('#modalDecision .modal-footer button').prop('disabled', false);
+                    }
+                });
+            });
+
+            // También puedes limpiar la alerta cuando se cierra el modal
+            $('#modalDecision').on('hidden.bs.modal', function() {
+                $('#alertModalDecision').addClass('d-none').removeClass(
+                    'alert-success alert-danger alert-info').html('');
+                $('#modalDecision .modal-footer button').prop('disabled', false);
+            });
+
+
+            // ========================================
+            // MODAL DE REUBICACIÓN
+            // ========================================
+
+            function abrirModalReubicacion(data) {
+                const inventarioId = data.id || $(data).data('id');
+                const itemNombre = data.item ?
+                    `${data.item.codigo} - ${data.item.nombre}` :
+                    $(data).data('item');
+
+                const bodegaId = data.bodega_id || $(data).data('bodega');
+                const ubicacionId = data.ubicacion_id || $(data).data('ubicacion');
+                const subdivisionPerchaId = data.subdivision_percha_id || $(data).data('subdivision-percha');
+                const filaId = data.fila_id || $(data).data('fila');
+                const cajonId = data.cajon_id || $(data).data('cajon');
+                const subdivision = data.subdivision || $(data).data('subdivision');
+                const bodegaNombre = data.bodega_nombre || $(data).data('bodega-nombre');
+
                 $('#formReubicar')[0].reset();
-                $('#alertReubicacion').addClass('d-none').removeClass('alert-success alert-danger').html(
-                    '');
+                $('#alertReubicacion').addClass('d-none').removeClass('alert-success alert-danger').html('');
 
-                // Configurar valores iniciales
                 $('#r_inventario_id').val(inventarioId);
                 $('#r_item_nombre').text(itemNombre);
-
-                // ⚠️ CORRECCIÓN CRÍTICA: Establecer la bodega correctamente
                 $('#r_bodega').val(bodegaId);
-                $('#r_bodega_nombre').val(bodegaNombre);
+                $('#r_bodega_nombre').val(
+                    data.bodega ? data.bodega.nombre : bodegaNombre
+                );
 
-                console.log('✅ Bodega establecida:', {
-                    hidden: $('#r_bodega').val(),
-                    visible: $('#r_bodega_nombre').val()
-                });
 
-                // Configurar URL del formulario
-                $('#formReubicar').attr('action',
-                    `{{ url('admin/inventarios/reubicar') }}/${inventarioId}`);
+                $('#formReubicar').attr('action', `{{ url('admin/inventarios/reubicar') }}/${inventarioId}`);
 
-                // Resetear todos los selects a estado inicial
-                $('#r_ubicacion').prop('disabled', true).html(
-                    '<option value="">Cargando ubicaciones...</option>');
+                $('#r_ubicacion').prop('disabled', true).html('<option value="">Cargando ubicaciones...</option>');
                 $('#r_subdivision_percha').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Ubicación --</option>');
                 $('#r_fila').prop('disabled', true).html(
@@ -776,12 +1144,9 @@
                 $('#r_subdivision').prop('disabled', true).html(
                     '<option value="">-- Primero seleccione Cajón --</option>');
 
-                // Cargar ubicaciones de la bodega actual
                 if (bodegaId) {
-                    $.getJSON(`{{ url('admin/inventarios/api/ubicaciones') }}/${bodegaId}`, function(
-                        ubicaciones) {
-                        $('#r_ubicacion').html(
-                            '<option value="">-- Seleccione una Ubicación --</option>');
+                    $.getJSON(`{{ url('admin/inventarios/api/ubicaciones') }}/${bodegaId}`, function(ubicaciones) {
+                        $('#r_ubicacion').html('<option value="">-- Seleccione una Ubicación --</option>');
 
                         if (Array.isArray(ubicaciones) && ubicaciones.length > 0) {
                             $('#r_ubicacion').prop('disabled', false);
@@ -790,11 +1155,10 @@
                                     `<option value="${ub.id}">${ub.label}</option>`);
                             });
 
-                            // Establecer ubicación actual y cargar subdivisiones
                             if (ubicacionId) {
                                 $('#r_ubicacion').val(ubicacionId);
-                                cargarSubdivisionesModal(ubicacionId, subdivisionPerchaId, filaId,
-                                    cajonId, subdivision);
+                                cargarSubdivisionesModal(ubicacionId, subdivisionPerchaId, filaId, cajonId,
+                                    subdivision);
                             }
                         } else {
                             $('#r_ubicacion').html(
@@ -802,16 +1166,18 @@
                         }
                     }).fail(function(xhr) {
                         console.error('❌ Error al cargar ubicaciones:', xhr.responseText);
-                        $('#r_ubicacion').html(
-                            '<option value="">Error al cargar ubicaciones</option>');
+                        $('#r_ubicacion').html('<option value="">Error al cargar ubicaciones</option>');
                     });
                 }
 
-                // Mostrar modal
                 $('#modalReubicar').modal('show');
+            }
+
+            $(document).on('click', '.btn-reubicar', function() {
+                abrirModalReubicacion(this);
             });
 
-            // Función auxiliar para cargar subdivisiones y datos relacionados en el modal
+            // Funciones auxiliares de carga para modal
             function cargarSubdivisionesModal(ubicacionId, subdivisionPerchaId, filaId, cajonId, subdivision) {
                 $.getJSON(`{{ url('admin/inventarios/api/subdivisiones_por_fila') }}/${ubicacionId}`, function(
                     subdivisiones) {
@@ -833,7 +1199,6 @@
                 });
             }
 
-            // Función auxiliar para cargar filas en el modal
             function cargarFilasModal(subdivisionPerchaId, filaId, ubicacionId, cajonId, subdivision) {
                 $.getJSON(`{{ url('admin/inventarios/api/filas_por_sub_percha') }}/${subdivisionPerchaId}`,
                     function(filas) {
@@ -854,7 +1219,6 @@
                     });
             }
 
-            // Función auxiliar para cargar cajones en el modal
             function cargarCajonesModal(ubicacionId, filaId, cajonId, subdivision) {
                 $.getJSON(`{{ url('admin/inventarios/api/cajones') }}/${ubicacionId}/${filaId}`, function(
                     cajones) {
@@ -875,7 +1239,6 @@
                 });
             }
 
-            // Función auxiliar para cargar subdivisiones de cajón en el modal
             function cargarSubdivisionesDeCajonModal(cajonId, subdivision) {
                 $.getJSON(`{{ url('admin/inventarios/api/subdivisiones') }}/${cajonId}`, function(subs) {
                     $('#r_subdivision').html('<option value="">-- Seleccione --</option>');
@@ -894,10 +1257,7 @@
                 });
             }
 
-            // ⚠️ IMPORTANTE: Eventos de cambio en el modal - LA BODEGA NO DEBE CAMBIAR
-            // Removemos el evento change de bodega porque no debe poder cambiarla
-
-            // Evento de cambio de ubicación
+            // Eventos cascada modal reubicación
             $('#r_ubicacion').on('change', function() {
                 const ubicacionId = $(this).val();
 
@@ -927,7 +1287,6 @@
                 }
             });
 
-            // Evento de cambio de subdivisión percha
             $('#r_subdivision_percha').on('change', function() {
                 const perchaFilaId = $(this).val();
 
@@ -953,7 +1312,6 @@
                 }
             });
 
-            // Evento de cambio de fila
             $('#r_fila').on('change', function() {
                 const filaNumero = $(this).val();
                 const ubicacionId = $('#r_ubicacion').val();
@@ -971,7 +1329,6 @@
                 }
             });
 
-            // Evento de cambio de cajón
             $('#r_cajon').on('change', function() {
                 const cajonId = $(this).val();
 
@@ -986,42 +1343,25 @@
                 }
             });
 
-            // Submit formulario de reubicación
-            $('#formReubicar').on('submit', function(e) {
-                e.preventDefault();
+            // Submit formulario reubicación
+            $('#btnReubicar').on('click', function() {
+                const form = $('#formReubicar');
 
-                const form = $(this);
-                const url = form.attr('action');
-
-                //  VALIDACIÓN CRÍTICA: Verificar que la bodega esté presente
-                const bodegaId = $('#r_bodega').val();
-                if (!bodegaId) {
-                    $('#alertReubicacion')
-                        .removeClass('d-none alert-success')
-                        .addClass('alert-danger')
-                        .html(
-                            '<i class="fas fa-exclamation-triangle"></i> Error: No se ha establecido la bodega correctamente.'
-                        );
+                if (!form[0].checkValidity()) {
+                    form[0].reportValidity();
                     return;
                 }
 
+                const url = form.attr('action');
                 const formData = form.serialize();
 
-                console.log('📤 Enviando datos de reubicación:', {
-                    url: url,
-                    bodega_id: bodegaId,
-                    formData: formData
-                });
-
-                // Deshabilitar botón submit
-                const btnSubmit = form.find('button[type="submit"]');
-                btnSubmit.prop('disabled', true).html(
-                    '<i class="fas fa-spinner fa-spin"></i> Reubicando...');
+                console.log('📤 Enviando reubicación AJAX:', formData);
 
                 $.ajax({
                     url: url,
                     type: 'POST',
                     data: formData,
+                    dataType: 'json',
                     success: function(response) {
                         console.log('✅ Reubicación exitosa:', response);
 
@@ -1030,33 +1370,48 @@
                             .addClass('alert-success')
                             .html('<i class="fas fa-check-circle"></i> ' + response.message);
 
-                        // Recargar página después de 2 segundos
-                        setTimeout(() => {
-                            location.reload();
-                        }, 2000);
+                        setTimeout(() => location.reload(), 2000);
                     },
                     error: function(xhr) {
-                        console.error('❌ Error en reubicación:', xhr);
+                        console.log('⚠️ Error / decisión:', xhr);
+
+                        // 👇 CLAVE: MISMA LÓGICA QUE ASIGNAR
+                        if (xhr.status === 409 && xhr.responseJSON?.status ===
+                            'decision_required') {
+
+                            contextoDecision = {
+                                tipo: xhr.responseJSON.tipo,
+                                itemReemplazadoId: xhr.responseJSON
+                                    .inventario_reemplazado_id,
+                                itemReemplazadoInfo: xhr.responseJSON.item,
+                                datosOriginales: form.serializeArray(),
+                                formOriginal: form
+                            };
+
+                            $('#itemAnteriorInfo').html(
+                                `<strong>Código:</strong> ${xhr.responseJSON.item.codigo}<br>` +
+                                `<strong>Nombre:</strong> ${xhr.responseJSON.item.nombre}<br>` +
+                                `<strong>Stock:</strong> 0`
+                            );
+
+                            $('#modalReubicar').modal('hide');
+                            $('#modalDecision').modal('show');
+                            return;
+                        }
 
                         let msg = 'Error al reubicar el item';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
+                        if (xhr.responseJSON?.message) msg = xhr.responseJSON.message;
 
                         $('#alertReubicacion')
                             .removeClass('d-none alert-success')
                             .addClass('alert-danger')
                             .html('<i class="fas fa-exclamation-triangle"></i> ' + msg);
-
-                        btnSubmit.prop('disabled', false).html(
-                            '<i class="fas fa-exchange-alt"></i> Reubicar');
                     }
                 });
             });
-            // Ocultar alertas automáticamente
-            setTimeout(function() {
-                $('.alert').fadeOut('slow');
-            }, 20000);
+
+
+
         });
     </script>
 @endsection

@@ -52,6 +52,11 @@ class InventarioController extends Controller
 
     /**
      * Guardar asignación de inventario
+     * MEJORADO: Lógica correcta para manejar items con/sin stock
+     */
+    /**
+     * Guardar asignación de inventario
+     * MEJORADO: Lógica correcta para manejar items con/sin stock
      */
     public function asignar(Request $request)
     {
@@ -63,6 +68,8 @@ class InventarioController extends Controller
             'fila_id' => 'nullable',
             'cajon_id' => 'nullable|exists:percha_cajons,id',
             'subdivision' => 'nullable|string|max:50',
+            'accion_item_anterior' => 'nullable|in:reubicar,eliminar',
+            'inventario_reemplazado_id' => 'nullable|exists:inventarios,id',
         ], [
             'item_id.required' => 'Debe seleccionar un item',
             'bodega_id.required' => 'Debe seleccionar una bodega',
@@ -73,16 +80,23 @@ class InventarioController extends Controller
             $ubicacion = Ubicacion::find($request->ubicacion_id);
 
             if (!$ubicacion) {
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'La ubicación seleccionada no existe.'
+                    ], 404);
+                }
                 return redirect()->back()->with('error', 'La ubicación seleccionada no existe.');
             }
 
             $item = Item::findOrFail($request->item_id);
-            $cantidad = $item->cantidad;
+            $stockItemAsignar = $item->cantidad;
 
-            //  VALIDACIÓN 1: Verificar si el item ya tiene una ubicación asignada
+            // VALIDACIÓN 1: Verificar si el item ya tiene una ubicación asignada (con stock > 0)
             $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
                 ->where('item_id', $request->item_id)
                 ->where('estado', 1)
+                ->where('stock', '>', 0)
                 ->whereNotNull('ubicacion_id')
                 ->first();
 
@@ -90,7 +104,7 @@ class InventarioController extends Controller
                 $ubicacionActual = $inventarioExistente->bodega->nombre ?? 'Bodega no disponible';
 
                 if ($inventarioExistente->ubicacion) {
-                    $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->nombre_principal;
+                    $ubicacionActual .= ' > ' . $inventarioExistente->ubicacion->tipo . '-' . $inventarioExistente->ubicacion->nombre_principal;
                 }
                 if ($inventarioExistente->subdivisionPercha) {
                     $ubicacionActual .= ' > ' . $inventarioExistente->subdivisionPercha->nombre;
@@ -102,7 +116,15 @@ class InventarioController extends Controller
                     $ubicacionActual .= ' > Cajón: ' . $inventarioExistente->cajon->nombre_cajon;
                 }
 
-                $mensaje = 'Este item ya está asignado a: ' . $ubicacionActual;
+                $mensaje = ' Este item ya está asignado a: ' . $ubicacionActual;
+
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $mensaje
+                    ], 400);
+                }
+
                 return redirect()->back()->with('error', $mensaje);
             }
 
@@ -113,11 +135,12 @@ class InventarioController extends Controller
             $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
             $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
 
-            //  VALIDACIÓN 2: Verificar si la ubicación específica está ocupada por otro item
-            $ubicacionOcupada = Inventario::with(['item'])
+            // VALIDACIÓN 2: Verificar si hay un item en la ubicación destino
+            $itemEnUbicacion = Inventario::with('item')
                 ->where('bodega_id', $request->bodega_id)
                 ->where('ubicacion_id', $request->ubicacion_id)
-                ->where('item_id', '!=', $request->item_id) //  Importante: excluir el item actual
+                ->where('item_id', '!=', $request->item_id)
+                ->where('estado', 1)
                 ->where(function ($query) use ($subdivisionPerchaId) {
                     if ($subdivisionPerchaId) {
                         $query->where('subdivision_percha_id', $subdivisionPerchaId);
@@ -146,20 +169,87 @@ class InventarioController extends Controller
                         $query->whereNull('subdivision');
                     }
                 })
-                ->where('estado', 1)
                 ->first();
 
-            if ($ubicacionOcupada) {
-                DB::rollBack();
+            if ($itemEnUbicacion) {
+                $stockItemEnUbicacion = $itemEnUbicacion->stock;
 
-                $itemOcupante = $ubicacionOcupada->item;
-                $mensaje = ' Esta ubicación ya está ocupada por el item: ' .
-                    $itemOcupante->codigo . ' - ' . $itemOcupante->nombre;
+                // ===== MATRIZ DE DECISIÓN =====
+                // Item con STOCK > 0 → Ubicación con item STOCK > 0
+                if ($stockItemAsignar > 0 && $stockItemEnUbicacion > 0) {
+                    DB::rollBack();
+                    $itemOcupante = $itemEnUbicacion->item;
+                    $mensaje = ' Esta ubicación ya está ocupada por el item: ' .
+                        $itemOcupante->codigo . ' - ' . $itemOcupante->nombre .
+                        ' (Stock: ' . $stockItemEnUbicacion . ')';
 
-                return redirect()->back()->with('error', $mensaje);
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => $mensaje
+                        ], 400);
+                    }
+
+                    return redirect()->back()->with('error', $mensaje);
+                }
+
+                // Item con STOCK 0 → Ubicación con item STOCK > 0
+                if ($stockItemAsignar <= 0 && $stockItemEnUbicacion > 0) {
+                    DB::rollBack();
+                    $itemOcupante = $itemEnUbicacion->item;
+                    $mensaje = ' No se puede asignar un item sin stock a una ubicación ocupada. ' .
+                        'La ubicación está ocupada por: ' . $itemOcupante->codigo . ' - ' . $itemOcupante->nombre .
+                        ' (Stock: ' . $stockItemEnUbicacion . ')';
+
+                    if ($request->ajax() || $request->wantsJson()) {
+                        return response()->json([
+                            'status' => 'error',
+                            'message' => $mensaje
+                        ], 400);
+                    }
+
+                    return redirect()->back()->with('error', $mensaje);
+                }
+
+                // Item con STOCK > 0 → Ubicación con item STOCK 0
+                // Item con STOCK 0 → Ubicación con item STOCK 0
+                if ($stockItemEnUbicacion <= 0) {
+                    // Si ya viene con una decisión del modal
+                    if ($request->filled('accion_item_anterior') && $request->filled('inventario_reemplazado_id')) {
+                        $accion = $request->accion_item_anterior;
+                        $inventarioReemplazadoId = $request->inventario_reemplazado_id;
+
+                        if ($accion === 'eliminar') {
+                            // Marcar como inactivo el item con stock 0
+                            Inventario::where('id', $inventarioReemplazadoId)->update(['estado' => 0]);
+                            Log::info("🗑️ Item con stock 0 eliminado del inventario: ID {$inventarioReemplazadoId}");
+                        } elseif ($accion === 'reubicar') {
+                            DB::rollBack();
+
+                            return response()->json([
+                                'status' => 'reubicar',
+                                'inventario_id' => $inventarioReemplazadoId
+                            ], 200);
+                        }
+                    } else {
+                        // Primera vez: Solicitar decisión al usuario
+                        DB::rollBack();
+                        return response()->json([
+                            'status' => 'decision_required',
+                            'tipo' => 'asignacion',
+                            'inventario_reemplazado_id' => $itemEnUbicacion->id,
+                            'item' => [
+                                'codigo' => $itemEnUbicacion->item->codigo,
+                                'nombre' => $itemEnUbicacion->item->nombre,
+                            ],
+                            'mensaje' => 'La ubicación contiene un item sin stock. ¿Qué desea hacer?'
+                        ], 409);
+                    }
+                }
             }
 
-            //  Si no está ocupada, proceder con la asignación
+            // LÓGICA DE ASIGNACIÓN
+            // Si existe un registro del mismo item en la misma ubicación exacta, actualizar
             $existente = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_id)
                 ->where('ubicacion_id', $request->ubicacion_id)
@@ -195,9 +285,17 @@ class InventarioController extends Controller
                 ->first();
 
             if ($existente) {
-                $existente->increment('stock', $cantidad);
-                $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
+                // Actualizar stock existente
+                $existente->increment('stock', $stockItemAsignar);
+                $mensaje = ' Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
             } else {
+                // Marcar como inactivos los registros del mismo item en otras ubicaciones con stock 0
+                Inventario::where('item_id', $request->item_id)
+                    ->where('stock', '<=', 0)
+                    ->where('estado', 1)
+                    ->update(['estado' => 0]);
+
+                // Crear nuevo registro
                 Inventario::create([
                     'item_id' => $request->item_id,
                     'bodega_id' => $request->bodega_id,
@@ -206,22 +304,285 @@ class InventarioController extends Controller
                     'fila_id' => $filaId,
                     'cajon_id' => $cajonId,
                     'subdivision' => $subdivision,
-                    'stock' => $cantidad,
+                    'stock' => $stockItemAsignar,
                     'id_auditoria' => auth()->id(),
                     'estado' => true,
                 ]);
 
-                $mensaje = 'Item asignado correctamente a la ubicación';
+                $mensaje = ' Item asignado correctamente a la ubicación';
             }
 
             DB::commit();
+
+            // Verificar si es una petición AJAX
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'status' => 'success',
+                    'message' => $mensaje
+                ], 200);
+            }
+
             return redirect()->back()->with('success', $mensaje);
 
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Error al asignar inventario: ' . $e->getMessage());
             Log::error('Stack trace: ' . $e->getTraceAsString());
-            return redirect()->back()->with('error', 'Error al asignar el item: ' . $e->getMessage());
+
+            // Verificar si es una petición AJAX
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => '❌ Error al asignar el item: ' . $e->getMessage()
+                ], 500);
+            }
+
+            return redirect()->back()->with('error', '❌ Error al asignar el item: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Reubicar un item del inventario
+     *  MEJORADO: Ignora items con stock 0 en validaciones
+     */
+    public function reubicar(Request $request, $id)
+    {
+        $request->validate([
+            'bodega_id' => 'required|exists:bodegas,id',
+            'ubicacion_id' => 'required|exists:ubicacions,id',
+            'subdivision_percha_id' => 'nullable|exists:percha_filas,id',
+            'fila_id' => 'nullable',
+            'cajon_id' => 'nullable|exists:percha_cajons,id',
+            'subdivision' => 'nullable|string|max:50',
+            'observaciones' => 'nullable|string|max:500',
+            'accion_item_anterior' => 'nullable|in:eliminar,reubicar,reemplazar',
+            'inventario_reemplazado_id' => 'nullable|exists:inventarios,id'
+        ], [
+            'bodega_id.required' => 'La bodega es obligatoria',
+            'ubicacion_id.required' => 'Debe seleccionar una ubicación',
+        ]);
+
+        try {
+            DB::beginTransaction();
+            // === PROCESAR DECISIÓN DEL MODAL (REUBICAR) ===
+            if (
+                $request->filled('accion_item_anterior') &&
+                $request->filled('inventario_reemplazado_id')
+            ) {
+
+                // PROCESAR ITEM CON STOCK 0 (REEMPLAZO)
+                if ($request->accion_item_anterior === 'reemplazar') {
+
+                    Inventario::where('id', $request->inventario_reemplazado_id)
+                        ->update(['estado' => 0]);
+
+
+                }
+
+
+                // REUBICAR ITEM CON STOCK 0
+                if ($request->accion_item_anterior === 'reubicar') {
+
+                    DB::commit();
+
+                    return response()->json([
+                        'status' => 'reubicar',
+                        'inventario_id' => $request->inventario_reemplazado_id
+                    ], 200);
+                }
+            }
+
+            $inventario = Inventario::with([
+                'bodega',
+                'ubicacion',
+                'fila',
+                'cajon',
+                'item'
+            ])->findOrFail($id);
+
+
+
+            //  VALIDACIÓN CRÍTICA: Verificar que la bodega no cambie
+            if ($inventario->bodega_id != $request->bodega_id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => ' No se permite cambiar de bodega. Solo puede reubicar dentro de la misma bodega.'
+                ], 400);
+            }
+
+            // Validar que la ubicación nueva pertenezca a la misma bodega
+            $ubicacionNueva = Ubicacion::find($request->ubicacion_id);
+            if (!$ubicacionNueva || $ubicacionNueva->bodega_id != $inventario->bodega_id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => ' La ubicación seleccionada no pertenece a la bodega actual.'
+                ], 400);
+            }
+
+            // Guardar ubicación origen
+            $ubicacionOrigen = [
+                'bodega_origen_id' => $inventario->bodega_id,
+                'ubicacion_origen_id' => $inventario->ubicacion_id,
+                'subdivision_percha_origen_id' => $inventario->subdivision_percha_id,
+                'fila_origen_id' => $inventario->fila_id,
+                'cajon_origen_id' => $inventario->cajon_id,
+                'subdivision_origen' => $inventario->subdivision,
+            ];
+
+            // Validar que la nueva ubicación sea diferente
+            $mismaUbicacion = (
+                $inventario->ubicacion_id == $request->ubicacion_id &&
+                $inventario->subdivision_percha_id == $request->subdivision_percha_id &&
+                $inventario->fila_id == $request->fila_id &&
+                $inventario->cajon_id == $request->cajon_id &&
+                $inventario->subdivision == $request->subdivision
+            );
+
+            if ($mismaUbicacion) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => ' La nueva ubicación debe ser diferente a la actual.'
+                ], 400);
+            }
+
+            $subdivisionPerchaId = $request->filled('subdivision_percha_id') ? $request->subdivision_percha_id : null;
+            $filaId = $request->filled('fila_id') ? $request->fila_id : null;
+            $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
+            $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
+
+            //  VALIDACIÓN MEJORADA: Verificar si la ubicación destino está ocupada (solo items con stock > 0)
+            // BUSCAR CUALQUIER ITEM EN LA UBICACIÓN DESTINO
+            $itemEnDestino = Inventario::with('item')
+                ->where('bodega_id', $inventario->bodega_id)
+                ->where('ubicacion_id', $request->ubicacion_id)
+                ->where('id', '!=', $id)
+                ->where(function ($query) use ($subdivisionPerchaId) {
+                    $subdivisionPerchaId
+                        ? $query->where('subdivision_percha_id', $subdivisionPerchaId)
+                        : $query->whereNull('subdivision_percha_id');
+                })
+                ->where(function ($query) use ($filaId) {
+                    $filaId !== null
+                        ? $query->where('fila_id', $filaId)
+                        : $query->whereNull('fila_id');
+                })
+                ->where(function ($query) use ($cajonId) {
+                    $cajonId
+                        ? $query->where('cajon_id', $cajonId)
+                        : $query->whereNull('cajon_id');
+                })
+                ->where(function ($query) use ($subdivision) {
+                    $subdivision
+                        ? $query->where('subdivision', $subdivision)
+                        : $query->whereNull('subdivision');
+                })
+                ->where('estado', 1)
+                ->first();
+
+            if ($itemEnDestino) {
+
+                // CASO 1: ITEM CON STOCK > 0 → BLOQUEAR
+                if ($itemEnDestino->stock > 0) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'La ubicación destino está ocupada por el item ' .
+                            $itemEnDestino->item->codigo . ' - ' .
+                            $itemEnDestino->item->nombre .
+                            ' (Stock: ' . $itemEnDestino->stock . ')'
+                    ], 400);
+                }
+
+                // CASO 2: ITEM CON STOCK = 0 → DECISIÓN
+                if ($itemEnDestino->stock <= 0) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'status' => 'decision_required',
+                        'tipo' => 'reubicacion',
+                        'inventario_reemplazado_id' => $itemEnDestino->id,
+                        'item' => [
+                            'codigo' => $itemEnDestino->item->codigo,
+                            'nombre' => $itemEnDestino->item->nombre,
+                        ],
+                        'mensaje' => 'La ubicación contiene un item sin stock. ¿Qué desea hacer?'
+                    ], 409);
+                }
+            }
+
+
+            //  MEJORA: Marcar como inactivos los registros del mismo item con stock 0 en otras ubicaciones
+            Inventario::where('item_id', $inventario->item_id)
+                ->where('id', '!=', $id)
+                ->where('stock', '<=', 0)
+                ->where('estado', 1)
+                ->update(['estado' => 0]);
+
+            // Actualizar la ubicación del inventario
+            $inventario->update([
+                'bodega_id' => $inventario->bodega_id,
+                'ubicacion_id' => $request->ubicacion_id,
+                'subdivision_percha_id' => $subdivisionPerchaId,
+                'fila_id' => $filaId,
+                'cajon_id' => $cajonId,
+                'subdivision' => $subdivision,
+                'id_auditoria' => auth()->id(),
+            ]);
+
+            // Registrar el movimiento
+            \App\Models\Movimiento::create([
+                'inventario_id' => $inventario->id,
+                'item_id' => $inventario->item_id,
+                'usuario_id' => auth()->id(),
+
+                // Origen
+                'bodega_origen_id' => $ubicacionOrigen['bodega_origen_id'],
+                'ubicacion_origen_id' => $ubicacionOrigen['ubicacion_origen_id'],
+                'subdivision_percha_origen_id' => $ubicacionOrigen['subdivision_percha_origen_id'],
+                'fila_origen_id' => $ubicacionOrigen['fila_origen_id'],
+                'cajon_origen_id' => $ubicacionOrigen['cajon_origen_id'],
+                'subdivision_origen' => $ubicacionOrigen['subdivision_origen'],
+
+                // Destino
+                'bodega_destino_id' => $inventario->bodega_id,
+                'ubicacion_destino_id' => $request->ubicacion_id,
+                'subdivision_percha_destino_id' => $subdivisionPerchaId,
+                'fila_destino_id' => $filaId,
+                'cajon_destino_id' => $cajonId,
+                'subdivision_destino' => $subdivision,
+
+                'cantidad' => $inventario->stock,
+                'observaciones' => $request->observaciones,
+                'tipo_movimiento' => 'reubicacion',
+            ]);
+
+            DB::commit();
+
+            Log::info(' Item reubicado correctamente', [
+                'inventario_id' => $inventario->id,
+                'item' => $inventario->item->codigo,
+                'bodega' => $inventario->bodega->nombre,
+                'ubicacion_origen' => $ubicacionOrigen['ubicacion_origen_id'],
+                'ubicacion_destino' => $request->ubicacion_id,
+                'stock' => $inventario->stock,
+                'usuario' => auth()->user()->name,
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => ' Item reubicado correctamente dentro de ' . $inventario->bodega->nombre
+            ]);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('❌ Error al reubicar item: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
+            return response()->json([
+                'status' => 'error',
+                'message' => '❌ Error al reubicar el item: ' . $e->getMessage()
+            ], 500);
         }
     }
 
@@ -302,8 +663,7 @@ class InventarioController extends Controller
     }
 
     /**
-     *  SOLUCIÓN DEFINITIVA - Obtener TODAS las filas de una subdivisión
-     * Muestra todas las filas del rango, tengan o no cajones
+     * Obtener TODAS las filas de una subdivisión
      */
     public function getFilasPorSubPercha($perchaFilaId)
     {
@@ -325,7 +685,6 @@ class InventarioController extends Controller
                 Schema::hasColumn('percha_filas', 'fila_inicio') &&
                 Schema::hasColumn('percha_filas', 'fila_fin')
             ) {
-
                 $filaInicio = $perchaFila->fila_inicio;
                 $filaFin = $perchaFila->fila_fin;
 
@@ -337,7 +696,7 @@ class InventarioController extends Controller
                         ];
                     });
 
-                    Log::info(" Usando fila_inicio/fila_fin: del {$filaInicio} al {$filaFin} (" . $filas->count() . " filas)");
+                    Log::info(" Usando fila_inicio/fila_fin: del {$filaInicio} al {$filaFin}");
                     return response()->json($filas);
                 }
             }
@@ -359,16 +718,15 @@ class InventarioController extends Controller
                     ];
                 });
 
-                Log::info(" Calculado desde cajones: del {$minFila} al {$maxFila} (" . $filas->count() . " filas)");
+                Log::info(" Calculado desde cajones: del {$minFila} al {$maxFila}");
                 return response()->json($filas);
             }
 
-            // ESTRATEGIA 3: Usar num_filas y calcular inicio basado en subdivisiones anteriores
+            // ESTRATEGIA 3: Usar num_filas
             if (Schema::hasColumn('percha_filas', 'num_filas')) {
                 $numFilas = $perchaFila->num_filas ?? 0;
 
                 if ($numFilas > 0) {
-                    // Calcular el inicio sumando las filas de subdivisiones anteriores
                     $subdivisionesAnteriores = PerchaFila::where('ubicacion_id', $perchaFila->ubicacion_id)
                         ->where('id', '<', $perchaFilaId)
                         ->where('estado', 1)
@@ -390,13 +748,13 @@ class InventarioController extends Controller
                         ];
                     });
 
-                    Log::info(" Calculado con num_filas: del {$inicio} al {$fin} (" . $filas->count() . " filas)");
+                    Log::info(" Calculado con num_filas: del {$inicio} al {$fin}");
                     return response()->json($filas);
                 }
             }
 
-            // ESTRATEGIA 4: Último recurso - generar 5 filas por defecto
-            Log::warning("⚠️ No hay configuración. Generando 5 filas por defecto");
+            // ESTRATEGIA 4: Generar 5 filas por defecto
+            Log::warning("⚠️ Generando 5 filas por defecto");
 
             $subdivisionesAnteriores = PerchaFila::where('ubicacion_id', $perchaFila->ubicacion_id)
                 ->where('id', '<', $perchaFilaId)
@@ -413,12 +771,10 @@ class InventarioController extends Controller
                 ];
             });
 
-            Log::info("🔧 Generadas por defecto: del {$inicio} al {$fin}");
             return response()->json($filas);
 
         } catch (\Exception $e) {
             Log::error('❌ Error al obtener filas: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
             return response()->json([], 500);
         }
     }
@@ -501,242 +857,61 @@ class InventarioController extends Controller
     {
         $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
             ->where('item_id', $id)
+            ->where('stock', '>', 0) //  Solo mostrar ubicaciones con stock
             ->get();
 
         return response()->json($detalle);
     }
 
-    public function consultarStock($item_id, $bodega_id)
-    {
-        $stock = Inventario::where('item_id', $item_id)
-            ->where('bodega_id', $bodega_id)
-            ->value('stock') ?? 0; 
-
-        return response()->json(['stock' => $stock]);
-    }
     /**
-     * Reubicar un item del inventario
+     * Ver historial de movimientos de un item
      */
-    public function reubicar(Request $request, $id)
+    /**
+     * Obtener la bodega de un item
+     */
+    public function getItemBodega($itemId)
     {
-        $request->validate([
-            'bodega_id' => 'required|exists:bodegas,id',
-            'ubicacion_id' => 'required|exists:ubicacions,id',
-            'subdivision_percha_id' => 'nullable|exists:percha_filas,id',
-            'fila_id' => 'nullable',
-            'cajon_id' => 'nullable|exists:percha_cajons,id',
-            'subdivision' => 'nullable|string|max:50',
-            'observaciones' => 'nullable|string|max:500',
-        ], [
-            'bodega_id.required' => 'La bodega es obligatoria',
-            'ubicacion_id.required' => 'Debe seleccionar una ubicación',
-        ]);
-
         try {
-            DB::beginTransaction();
+            // Buscar el item
+            $item = \App\Models\Item::findOrFail($itemId);
 
-            $inventario = Inventario::with([
-                'bodega',
-                'ubicacion',
-                'fila',
-                'cajon',
-                'item'
-            ])->findOrFail($id);
-
-            //  VALIDACIÓN CRÍTICA: Verificar que la bodega no cambie
-            if ($inventario->bodega_id != $request->bodega_id) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => '❌ No se permite cambiar de bodega. Solo puede reubicar dentro de la misma bodega.'
-                ], 400);
-            }
-
-            // Validar que la ubicación nueva pertenezca a la misma bodega
-            $ubicacionNueva = Ubicacion::find($request->ubicacion_id);
-            if (!$ubicacionNueva || $ubicacionNueva->bodega_id != $inventario->bodega_id) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => '❌ La ubicación seleccionada no pertenece a la bodega actual.'
-                ], 400);
-            }
-
-            // Guardar ubicación origen
-            $ubicacionOrigen = [
-                'bodega_origen_id' => $inventario->bodega_id,
-                'ubicacion_origen_id' => $inventario->ubicacion_id,
-                'subdivision_percha_origen_id' => $inventario->subdivision_percha_id,
-                'fila_origen_id' => $inventario->fila_id,
-                'cajon_origen_id' => $inventario->cajon_id,
-                'subdivision_origen' => $inventario->subdivision,
-            ];
-
-            // Validar que la nueva ubicación sea diferente
-            $mismaUbicacion = (
-                $inventario->ubicacion_id == $request->ubicacion_id &&
-                $inventario->subdivision_percha_id == $request->subdivision_percha_id &&
-                $inventario->fila_id == $request->fila_id &&
-                $inventario->cajon_id == $request->cajon_id &&
-                $inventario->subdivision == $request->subdivision
-            );
-
-            if ($mismaUbicacion) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'La nueva ubicación debe ser diferente a la actual.'
-                ], 400);
-            }
-
-            // VALIDACIÓN NUEVA: Verificar si la ubicación destino está ocupada por otro item
-            $subdivisionPerchaId = $request->filled('subdivision_percha_id') ? $request->subdivision_percha_id : null;
-            $filaId = $request->filled('fila_id') ? $request->fila_id : null;
-            $cajonId = $request->filled('cajon_id') ? $request->cajon_id : null;
-            $subdivision = $request->filled('subdivision') ? $request->subdivision : null;
-
-            $ubicacionOcupada = Inventario::with(['item'])
-                ->where('bodega_id', $inventario->bodega_id)
-                ->where('ubicacion_id', $request->ubicacion_id)
-                ->where('id', '!=', $id) //  Excluir el inventario que se está reubicando
-                ->where(function ($query) use ($subdivisionPerchaId) {
-                    if ($subdivisionPerchaId) {
-                        $query->where('subdivision_percha_id', $subdivisionPerchaId);
-                    } else {
-                        $query->whereNull('subdivision_percha_id');
-                    }
-                })
-                ->where(function ($query) use ($filaId) {
-                    if ($filaId) {
-                        $query->where('fila_id', $filaId);
-                    } else {
-                        $query->whereNull('fila_id');
-                    }
-                })
-                ->where(function ($query) use ($cajonId) {
-                    if ($cajonId) {
-                        $query->where('cajon_id', $cajonId);
-                    } else {
-                        $query->whereNull('cajon_id');
-                    }
-                })
-                ->where(function ($query) use ($subdivision) {
-                    if ($subdivision) {
-                        $query->where('subdivision', $subdivision);
-                    } else {
-                        $query->whereNull('subdivision');
-                    }
-                })
-                ->where('estado', 1)
+            // Obtener el inventario más reciente del item para determinar su bodega
+            $inventario = \App\Models\Inventario::where('item_id', $itemId)
+                ->with('bodega')
+                ->latest()
                 ->first();
 
-            if ($ubicacionOcupada) {
-                DB::rollBack();
-
-                $itemOcupante = $ubicacionOcupada->item;
-                $mensaje = ' La ubicación destino ya está ocupada por el item: ' .
-                    $itemOcupante->codigo . ' - ' . $itemOcupante->nombre;
-
+            if ($inventario && $inventario->bodega) {
                 return response()->json([
-                    'status' => 'error',
-                    'message' => $mensaje
-                ], 400);
+                    'bodega_id' => $inventario->bodega_id,
+                    'bodega_nombre' => $inventario->bodega->nombre
+                ]);
             }
 
-            // Si la ubicación no está ocupada, proceder con la reubicación
-            $inventario->update([
-                'bodega_id' => $inventario->bodega_id, //  MANTIENE LA MISMA BODEGA
-                'ubicacion_id' => $request->ubicacion_id,
-                'subdivision_percha_id' => $subdivisionPerchaId,
-                'fila_id' => $filaId,
-                'cajon_id' => $cajonId,
-                'subdivision' => $subdivision,
-                'id_auditoria' => auth()->id(),
-            ]);
-
-            // Registrar el movimiento
-            \App\Models\Movimiento::create([
-                'inventario_id' => $inventario->id,
-                'item_id' => $inventario->item_id,
-                'usuario_id' => auth()->id(),
-
-                // Origen (bodega no cambia)
-                'bodega_origen_id' => $ubicacionOrigen['bodega_origen_id'],
-                'ubicacion_origen_id' => $ubicacionOrigen['ubicacion_origen_id'],
-                'subdivision_percha_origen_id' => $ubicacionOrigen['subdivision_percha_origen_id'],
-                'fila_origen_id' => $ubicacionOrigen['fila_origen_id'],
-                'cajon_origen_id' => $ubicacionOrigen['cajon_origen_id'],
-                'subdivision_origen' => $ubicacionOrigen['subdivision_origen'],
-
-                // Destino (misma bodega)
-                'bodega_destino_id' => $inventario->bodega_id, //  MISMA BODEGA
-                'ubicacion_destino_id' => $request->ubicacion_id,
-                'subdivision_percha_destino_id' => $subdivisionPerchaId,
-                'fila_destino_id' => $filaId,
-                'cajon_destino_id' => $cajonId,
-                'subdivision_destino' => $subdivision,
-
-                'cantidad' => $inventario->stock,
-                'observaciones' => $request->observaciones,
-                'tipo_movimiento' => 'reubicacion',
-            ]);
-
-            DB::commit();
-
-            Log::info('Item reubicado correctamente dentro de la misma bodega', [
-                'inventario_id' => $inventario->id,
-                'item' => $inventario->item->codigo,
-                'bodega' => $inventario->bodega->nombre,
-                'ubicacion_origen' => $ubicacionOrigen['ubicacion_origen_id'],
-                'ubicacion_destino' => $request->ubicacion_id,
-                'usuario' => auth()->user()->name,
-            ]);
+            // Si el item no tiene inventario, buscar si tiene bodega por defecto
+            // (ajusta esto según tu lógica de negocio)
+            if (isset($item->bodega_id)) {
+                return response()->json([
+                    'bodega_id' => $item->bodega_id,
+                    'bodega_nombre' => $item->bodega->nombre ?? 'Sin nombre'
+                ]);
+            }
 
             return response()->json([
-                'status' => 'success',
-                'message' => 'Item reubicado correctamente dentro de ' . $inventario->bodega->nombre
+                'bodega_id' => null,
+                'bodega_nombre' => null
             ]);
 
         } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('❌ Error al reubicar item: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
-
             return response()->json([
-                'status' => 'error',
-                'message' => '❌ Error al reubicar el item: ' . $e->getMessage()
+                'error' => 'Error al obtener bodega del item',
+                'message' => $e->getMessage()
             ], 500);
         }
     }
 
     /**
-     * Ver historial de movimientos de un item
-     */
-    public function historialMovimientos($itemId)
-    {
-        try {
-            $item = Item::findOrFail($itemId);
-
-            $movimientos = \App\Models\Movimiento::with([
-                'usuario',
-                'bodegaOrigen',
-                'ubicacionOrigen',
-                'subdivisionPerchaOrigen',
-                'cajonOrigen',
-                'ubicacionDestino',
-                'subdivisionPerchaDestino',
-                'cajonDestino'
-            ])
-                ->where('item_id', $itemId)
-                ->orderBy('created_at', 'desc')
-                ->paginate(20);
-
-            return view('admin.inventarios.historial', compact('item', 'movimientos'));
-
-        } catch (\Exception $e) {
-            Log::error('Error al cargar historial: ' . $e->getMessage());
-            return back()->with('error', 'No se pudo cargar el historial de movimientos');
-        }
-    }
-    /**
-     * Métodos heredados para compatibilidad
+     * Obtener filas (método heredado para compatibilidad)
      */
     public function getFilas($ubicacionId)
     {
@@ -769,5 +944,28 @@ class InventarioController extends Controller
             Log::error('Error al obtener filas: ' . $e->getMessage());
             return response()->json([], 500);
         }
+    }
+
+
+    public function data($id)
+    {
+        $inventario = Inventario::with([
+            'item',
+            'bodega',
+            'ubicacion',
+            'fila',
+            'cajon'
+        ])->findOrFail($id);
+
+        return response()->json($inventario);
+    }
+
+    public function consultarStock($item_id, $bodega_id)
+    {
+        $stock = Inventario::where('item_id', $item_id)
+            ->where('bodega_id', $bodega_id)
+            ->value('stock') ?? 0;
+
+        return response()->json(['stock' => $stock]);
     }
 }

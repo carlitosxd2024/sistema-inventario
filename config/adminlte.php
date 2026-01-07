@@ -372,6 +372,12 @@ return [
 
         ],
         [
+            'text' => 'Transferencias',
+            'url' => 'admin/transferencias',
+            'icon' => 'fas fa-exchange-alt',
+            'can' => 'Ver transferencias',
+        ],
+        [
             'text' => 'Solicitudes',
             'icon' => 'fas fa-file-import',
             'submenu' => [
