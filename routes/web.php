@@ -271,6 +271,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/admin/inventario/consultar-stock/{item_id}/{bodega_id}', [App\Http\Controllers\InventarioController::class, 'consultarStock'])->name('admin.inventario.consultar_stock');
 
 });
+
 //==========================================
 //  RUTAS API DE TRANSFERENCIAS
 //==========================================
