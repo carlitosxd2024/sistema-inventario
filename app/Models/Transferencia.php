@@ -143,9 +143,7 @@ class Transferencia extends Model
     /**
      * Ejecutar transferencia (movimiento físico)
      */
-    /**
-     * Ejecutar transferencia (movimiento físico)
-     */
+   
     public function ejecutar()
     {
         DB::beginTransaction();
@@ -166,13 +164,19 @@ class Transferencia extends Model
                 throw new \Exception('No se encontró inventario en origen');
             }
 
+            //  Restar el stock, NO cambiar el estado
             $inventarioOrigen->stock -= $this->cantidad;
             $inventarioOrigen->save();
 
-            // Si el stock llega a 0, marcar como inactivo
-            if ($inventarioOrigen->stock <= 0) {
-                $inventarioOrigen->update(['estado' => 0]);
-            }
+           
+   
+
+            \Log::info("📦 Stock origen actualizado", [
+                'inventario_id' => $inventarioOrigen->id,
+                'item_id' => $this->item_id,
+                'stock_nuevo' => $inventarioOrigen->stock,
+                'mantiene_registro' => true
+            ]);
 
             // 2. Incrementar stock en destino (o crear registro)
             $inventarioDestino = Inventario::where('item_id', $this->item_id)
@@ -200,7 +204,6 @@ class Transferencia extends Model
                     }
                 })
                 ->where(function ($query) {
-                    //  CORRECCIÓN: Incluir subdivisión del cajón en la búsqueda
                     if ($this->subdivision_destino) {
                         $query->where('subdivision', $this->subdivision_destino);
                     } else {
@@ -213,19 +216,29 @@ class Transferencia extends Model
             if ($inventarioDestino) {
                 // Ya existe, solo incrementar
                 $inventarioDestino->increment('stock', $this->cantidad);
+
+                \Log::info("📦 Stock destino incrementado", [
+                    'inventario_id' => $inventarioDestino->id,
+                    'stock_nuevo' => $inventarioDestino->stock
+                ]);
             } else {
-                // No existe, crear nuevo registro con TODOS los campos incluyendo subdivision
-                Inventario::create([
+                // No existe, crear nuevo registro
+                $nuevoInventario = Inventario::create([
                     'item_id' => $this->item_id,
                     'bodega_id' => $this->bodega_destino_id,
                     'ubicacion_id' => $this->ubicacion_destino_id,
                     'subdivision_percha_id' => $this->subdivision_percha_destino_id,
                     'fila_id' => $this->fila_destino_id,
                     'cajon_id' => $this->cajon_destino_id,
-                    'subdivision' => $this->subdivision_destino, //  CRÍTICO: Este campo estaba bien, asegurar que llegue
+                    'subdivision' => $this->subdivision_destino,
                     'stock' => $this->cantidad,
                     'id_auditoria' => $this->id_auditoria,
                     'estado' => 1,
+                ]);
+
+                \Log::info("📦 Nuevo inventario destino creado", [
+                    'inventario_id' => $nuevoInventario->id,
+                    'stock' => $this->cantidad
                 ]);
             }
 
@@ -245,10 +258,10 @@ class Transferencia extends Model
                 'subdivision_percha_destino_id' => $this->subdivision_percha_destino_id,
                 'fila_destino_id' => $this->fila_destino_id,
                 'cajon_destino_id' => $this->cajon_destino_id,
-                'subdivision_destino' => $this->subdivision_destino, 
+                'subdivision_destino' => $this->subdivision_destino,
                 'cantidad' => $this->cantidad,
                 'observaciones' => 'Transferencia: ' . $this->codigo_transferencia,
-               
+             
             ]);
 
             // 4. Actualizar estado de transferencia a true (completada)
@@ -258,9 +271,21 @@ class Transferencia extends Model
             ]);
 
             DB::commit();
+
+            \Log::info("Transferencia ejecutada exitosamente", [
+                'codigo' => $this->codigo_transferencia,
+                'item' => $this->item->codigo ?? $this->item_id,
+                'cantidad' => $this->cantidad,
+                'origen' => $this->getUbicacionOrigenCompleta(),
+                'destino' => $this->getUbicacionDestinoCompleta()
+            ]);
+
             return true;
+
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error(' Error al ejecutar transferencia: ' . $e->getMessage());
+            \Log::error('Stack trace: ' . $e->getTraceAsString());
             throw $e;
         }
     }
