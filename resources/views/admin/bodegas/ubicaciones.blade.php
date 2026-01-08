@@ -762,54 +762,51 @@
                     success: function(response) {
                         const subdivisiones = response.subdivisiones;
 
-                        // Mostrar las subdivisiones en tarjetas
                         let html_list = '';
                         let filas_asignadas = [];
 
                         subdivisiones.forEach(sub => {
-                            // Rellenar las filas asignadas para el cálculo de disponibilidad
                             for (let i = sub.fila_inicio; i <= sub.fila_fin; i++) {
                                 filas_asignadas.push(i);
                             }
 
+                            //  Solo mostrar botón eliminar si NO tiene cajones Y NO tiene items
                             let btnEliminarHtml = '';
-                            if (sub.cajones_count === 0) {
+                            if (sub.cajones_count === 0 && !sub.tiene_items) {
                                 btnEliminarHtml = `
-                                    <button type="button" class="btn btn-sm btn-danger btn-delete-subdivision" 
-                                        data-id="${sub.id}" 
-                                        data-nombre="${sub.nombre}"
-                                        title="Eliminar Sub-ubicación">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                `;
+            <button type="button" class="btn btn-sm btn-danger btn-delete-subdivision" 
+                data-id="${sub.id}" 
+                data-nombre="${sub.nombre}"
+                title="Eliminar Sub-ubicación">
+                <i class="fas fa-trash"></i>
+            </button>
+        `;
                             }
 
                             html_list += `
-                                <div class="card shadow-sm mb-2 ${sub.color}">
-                                    <div class="card-body p-2 d-flex justify-content-between align-items-center">
-                                        <div>
-                                            <h6 class="m-0 text-white">${sub.nombre} <small class="badge badge-light">Filas ${sub.fila_inicio} - ${sub.fila_fin}</small></h6>
-                                            <p class="small text-white-50 m-0">${sub.descripcion || 'Sin descripción.'}</p>
-                                        </div>
-                                        <div>
-                                            <button type="button" class="btn btn-sm btn-light btn-edit-subdivision" title="Editar Sub-ubicación"
-                                                data-toggle="modal"
-                                                data-target="#modalEditarSububicacion"
-                                                data-id="${sub.id}"
-                                                data-nombre="${sub.nombre}"
-                                                data-descripcion="${sub.descripcion || ''}"
-                                                data-filas="${sub.fila_inicio} - ${sub.fila_fin}"
-                                                title="Editar Sub-ubicación">
-                                                <i class="fas fa-pen text-secondary"></i>
-                                            </button>
-                                            ${btnEliminarHtml}
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
+        <div class="card shadow-sm mb-2 ${sub.color}">
+            <div class="card-body p-2 d-flex justify-content-between align-items-center">
+                <div>
+                    <h6 class="m-0 text-white">${sub.nombre} <small class="badge badge-light">Filas ${sub.fila_inicio} - ${sub.fila_fin}</small></h6>
+                    <p class="small text-white-50 m-0">${sub.descripcion || 'Sin descripción.'}</p>
+                </div>
+                <div>
+                    <button type="button" class="btn btn-sm btn-light btn-edit-subdivision" title="Editar Sub-ubicación"
+                        data-toggle="modal"
+                        data-target="#modalEditarSububicacion"
+                        data-id="${sub.id}"
+                        data-nombre="${sub.nombre}"
+                        data-descripcion="${sub.descripcion || ''}"
+                        data-filas="${sub.fila_inicio} - ${sub.fila_fin}">
+                        <i class="fas fa-pen text-secondary"></i>
+                    </button>
+                    ${btnEliminarHtml}
+                </div>
+            </div>
+        </div>
+    `;
                         });
 
-                        // Calcular filas disponibles
                         let filas_disponibles = [];
                         for (let i = 1; i <= capacidadMaxima; i++) {
                             if (!filas_asignadas.includes(i)) {
@@ -817,7 +814,6 @@
                             }
                         }
 
-                        // Actualizar el contenedor de la lista y el info de filas disponibles
                         container.html(html_list.length > 0 ? html_list :
                             '<div class="alert alert-warning">Esta percha aún no tiene subdivisiones.</div>'
                         );
@@ -825,7 +821,6 @@
                             filas_disponibles.join(', ') : 'Ninguna');
 
                         dibujarVisualizacionFilas(capacidadMaxima, subdivisiones);
-
                     },
                     error: function(xhr) {
                         container.html(
@@ -977,31 +972,41 @@
                     cajones.forEach(cajon => {
                         const infoContenedor = $(`#info_cajon_fila_${cajon.fila_numero}`);
 
-                        // Si es el primer cajón de la fila, limpiamos el texto "Sin cajón asignado"
-                        if (infoContenedor.find('.text-muted').length > 0) infoContenedor
-                            .empty();
+                        if (infoContenedor.find('.text-muted').length > 0) {
+                            infoContenedor.empty();
+                        }
 
-                        // Insertamos el badge con botones de acción (Editar/Borrar)
+                        //  Solo mostrar botón eliminar si NO tiene items
+                        let btnEliminarHtml = '';
+                        if (!cajon.tiene_items) {
+                            btnEliminarHtml = `
+                <button type="button" 
+                    class="btn btn-xs btn-outline-danger btn-delete-cajon" 
+                    data-id="${cajon.id}" 
+                    title="Eliminar cajón">
+                    <i class="fas fa-trash fa-xs"></i>
+                </button>
+            `;
+                        }
+
                         infoContenedor.append(`
-                            <div class="badge badge-light border text-dark mr-1 mb-1 p-2 d-inline-flex align-items-center shadow-sm" id="cajon_item_${cajon.id}">
-                                <i class="fas fa-archive text-success mr-2"></i>
-                                <span class="mr-2">${cajon.nombre_cajon} (${cajon.numero_subdivisiones})</span>
-                                <div class="btn-group">
-                                    <button type="button" 
-                                        class="btn btn-xs btn-outline-primary btn-edit-cajon-data" 
-                                        data-id="${cajon.id}" 
-                                        data-nombre="${cajon.nombre_cajon}" 
-                                        data-subdivisiones="${cajon.numero_subdivisiones}"
-                                        data-nombres_sub='${JSON.stringify(cajon.nombres_subdivisiones)}' 
-                                        title="Editar contenido">
-                                        <i class="fas fa-pen fa-xs"></i>
-                                    </button>                                                                                              
-                                    <button type="button" class="btn btn-xs btn-outline-danger btn-delete-cajon" data-id="${cajon.id}" title="Eliminar cajón">
-                                        <i class="fas fa-trash fa-xs"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        `);
+            <div class="badge badge-light border text-dark mr-1 mb-1 p-2 d-inline-flex align-items-center shadow-sm" id="cajon_item_${cajon.id}">
+                <i class="fas fa-archive text-success mr-2"></i>
+                <span class="mr-2">${cajon.nombre_cajon} (${cajon.numero_subdivisiones})</span>
+                <div class="btn-group">
+                    <button type="button" 
+                        class="btn btn-xs btn-outline-primary btn-edit-cajon-data" 
+                        data-id="${cajon.id}" 
+                        data-nombre="${cajon.nombre_cajon}" 
+                        data-subdivisiones="${cajon.numero_subdivisiones}"
+                        data-nombres_sub='${JSON.stringify(cajon.nombres_subdivisiones)}' 
+                        title="Editar contenido">
+                        <i class="fas fa-pen fa-xs"></i>
+                    </button>
+                    ${btnEliminarHtml}
+                </div>
+            </div>
+        `);
                     });
                 }).fail(function() {
                     Swal.fire('Error', 'No se pudieron cargar los cajones.', 'error');
@@ -1059,8 +1064,8 @@
                                 if (response.success) {
                                     Swal.fire('¡Eliminado!', response.message,
                                         'success');
-    
-                                        debugger;
+
+                                    debugger;
                                     cargarSububicaciones(ubicacionId, capacidad);
                                 } else {
                                     Swal.fire('Error', response.message, 'error');

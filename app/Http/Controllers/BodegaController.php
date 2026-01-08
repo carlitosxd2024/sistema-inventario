@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bodega;
+use App\Models\Inventario;
 use App\Models\PerchaCajon;
 use App\Models\PerchaFila;
 use App\Models\Ubicacion;
@@ -295,7 +296,6 @@ class BodegaController extends Controller
             return response()->json(['error' => 'La ubicación no es una percha configurable.'], 400);
         }
 
-        // Usamos withCount para que Laravel agregue automáticamente el campo 'cajones_count'
         $subdivisiones = PerchaFila::where('ubicacion_id', $ubicacion->id)
             ->withCount('cajones')
             ->orderBy('fila_inicio')
@@ -305,6 +305,12 @@ class BodegaController extends Controller
 
         $subdivisionesMapeadas = $subdivisiones->map(function ($sub, $index) use ($colores) {
             $sub->color = $colores[$index % count($colores)];
+
+            //  Verificar si la subdivisión percha tiene items
+            $sub->tiene_items = Inventario::where('subdivision_percha_id', $sub->id)
+                ->where('estado', 1)
+                ->exists();
+
             return $sub;
         });
 
@@ -359,7 +365,23 @@ class BodegaController extends Controller
 
     public function getCajonesBySububicacion($id)
     {
-        $cajones = PerchaCajon::where('percha_fila_id', $id)->get();
+        $cajones = PerchaCajon::where('percha_fila_id', $id)
+            ->get()
+            ->map(function ($cajon) {
+                //  Verificar si el cajón tiene items (en el cajón o en sus subdivisiones)
+                $cajon->tiene_items = Inventario::where(function ($query) use ($cajon) {
+                    $query->where('cajon_id', $cajon->id)
+                        ->orWhere(function ($q) use ($cajon) {
+                            $q->where('cajon_id', $cajon->id)
+                                ->whereNotNull('subdivision');
+                        });
+                })
+                    ->where('estado', 1)
+                    ->exists();
+
+                return $cajon;
+            });
+
         return response()->json($cajones);
     }
 
