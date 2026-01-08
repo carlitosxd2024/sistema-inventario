@@ -5,6 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration {
+
     /**
      * Run the migrations.
      */
@@ -12,11 +13,11 @@ return new class extends Migration {
     {
         Schema::create('transferencias', function (Blueprint $table) {
             $table->id();
+
             $table->string('codigo_transferencia', 50)->unique();
 
-            // Usuario que solicita y autoriza
-            $table->foreignId('usuario_solicitante_id')->constrained('users');
-            $table->foreignId('usuario_autoriza_id')->nullable()->constrained('users');
+            // Auditoría (no visible en tabla)
+            $table->foreignId('id_auditoria')->constrained('users');
 
             // Item a transferir
             $table->foreignId('item_id')->constrained('items');
@@ -38,25 +39,18 @@ return new class extends Migration {
             $table->foreignId('cajon_destino_id')->nullable()->constrained('percha_cajons');
             $table->string('subdivision_destino', 50)->nullable();
 
-            // Estado y observaciones
-            $table->enum('estado', ['pendiente', 'aprobada', 'rechazada', 'completada', 'cancelada'])
-                ->default('pendiente');
-            $table->text('observaciones')->nullable();
-            $table->text('motivo_rechazo')->nullable();
+            // Fecha de la transferencia
+            $table->timestamp('fecha_transferencia');
 
-            // Fechas importantes
-            $table->timestamp('fecha_solicitud');
-            $table->timestamp('fecha_autorizacion')->nullable();
-            $table->timestamp('fecha_completada')->nullable();
+            // Estado: NULL por defecto
+            $table->boolean('estado')->nullable()->default(null);
 
-            $table->boolean('estado_activo')->default(true);
             $table->timestamps();
 
             // Índices para optimización
             $table->index('codigo_transferencia');
-            $table->index('estado');
             $table->index(['bodega_origen_id', 'bodega_destino_id']);
-            $table->index('fecha_solicitud');
+            $table->index('fecha_transferencia');
         });
     }
 

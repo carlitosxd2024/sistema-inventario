@@ -533,7 +533,7 @@
                             }
                         },
                         order: [
-                            [1, 'asc']
+                            [0, 'asc']
                         ],
                         pageLength: 25,
                         columnDefs: [{
@@ -888,7 +888,7 @@
             // ========================================
 
             $('#btnAsignarItem').on('click', function() {
-                // 🔓 Habilitar temporalmente bodega para enviar el formulario
+                //  Habilitar temporalmente bodega para enviar el formulario
                 $('#a_bodega').prop('disabled', false);
 
                 const form = $('#formAsignar');

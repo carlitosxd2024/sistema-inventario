@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 
 class Transferencia extends Model
 {
@@ -12,8 +13,7 @@ class Transferencia extends Model
 
     protected $fillable = [
         'codigo_transferencia',
-        'usuario_solicitante_id',
-        'usuario_autoriza_id',
+        'id_auditoria',
         'item_id',
         'cantidad',
         'bodega_origen_id',
@@ -28,20 +28,13 @@ class Transferencia extends Model
         'fila_destino_id',
         'cajon_destino_id',
         'subdivision_destino',
+        'fecha_transferencia',
         'estado',
-        'observaciones',
-        'motivo_rechazo',
-        'fecha_solicitud',
-        'fecha_autorizacion',
-        'fecha_completada',
-        'estado_activo',
     ];
 
     protected $casts = [
-        'fecha_solicitud' => 'datetime',
-        'fecha_autorizacion' => 'datetime',
-        'fecha_completada' => 'datetime',
-        'estado_activo' => 'boolean',
+        'fecha_transferencia' => 'datetime',
+        'estado' => 'boolean',
     ];
 
     /**
@@ -66,14 +59,9 @@ class Transferencia extends Model
     /**
      * RELACIONES
      */
-    public function usuarioSolicitante()
+    public function usuarioAuditoria()
     {
-        return $this->belongsTo(User::class, 'usuario_solicitante_id');
-    }
-
-    public function usuarioAutoriza()
-    {
-        return $this->belongsTo(User::class, 'usuario_autoriza_id');
+        return $this->belongsTo(User::class, 'id_auditoria');
     }
 
     public function item()
@@ -124,19 +112,14 @@ class Transferencia extends Model
     /**
      * SCOPES
      */
-    public function scopePendientes($query)
+    public function scopeActivas($query)
     {
-        return $query->where('estado', 'pendiente')->where('estado_activo', true);
+        return $query->where('estado', true);
     }
 
-    public function scopeAprobadas($query)
+    public function scopeInactivas($query)
     {
-        return $query->where('estado', 'aprobada')->where('estado_activo', true);
-    }
-
-    public function scopeCompletadas($query)
-    {
-        return $query->where('estado', 'completada')->where('estado_activo', true);
+        return $query->where('estado', false);
     }
 
     /**
@@ -158,54 +141,18 @@ class Transferencia extends Model
     }
 
     /**
-     * Aprobar transferencia
+     * Ejecutar transferencia (movimiento físico)
      */
-    public function aprobar($usuarioId, $observaciones = null)
+    /**
+     * Ejecutar transferencia (movimiento físico)
+     */
+    public function ejecutar()
     {
         DB::beginTransaction();
         try {
+            // Verificar stock
             if (!$this->verificarStockDisponible()) {
-                throw new \Exception('Stock insuficiente en la ubicación de origen');
-            }
-
-            $this->update([
-                'estado' => 'aprobada',
-                'usuario_autoriza_id' => $usuarioId,
-                'fecha_autorizacion' => now(),
-                'observaciones' => $observaciones ?? $this->observaciones,
-            ]);
-
-            DB::commit();
-            return true;
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
-    }
-
-    /**
-     * Rechazar transferencia
-     */
-    public function rechazar($usuarioId, $motivo)
-    {
-        $this->update([
-            'estado' => 'rechazada',
-            'usuario_autoriza_id' => $usuarioId,
-            'fecha_autorizacion' => now(),
-            'motivo_rechazo' => $motivo,
-        ]);
-    }
-
-    /**
-     * Completar transferencia (ejecutar el movimiento físico)
-     */
-    public function completar()
-    {
-        DB::beginTransaction();
-        try {
-            // Verificar stock nuevamente
-            if (!$this->verificarStockDisponible()) {
-                throw new \Exception('Stock insuficiente para completar la transferencia');
+                throw new \Exception('Stock insuficiente para ejecutar la transferencia');
             }
 
             // 1. Reducir stock en origen
@@ -252,12 +199,22 @@ class Transferencia extends Model
                         $query->whereNull('cajon_id');
                     }
                 })
+                ->where(function ($query) {
+                    //  CORRECCIÓN: Incluir subdivisión del cajón en la búsqueda
+                    if ($this->subdivision_destino) {
+                        $query->where('subdivision', $this->subdivision_destino);
+                    } else {
+                        $query->whereNull('subdivision');
+                    }
+                })
                 ->where('estado', 1)
                 ->first();
 
             if ($inventarioDestino) {
+                // Ya existe, solo incrementar
                 $inventarioDestino->increment('stock', $this->cantidad);
             } else {
+                // No existe, crear nuevo registro con TODOS los campos incluyendo subdivision
                 Inventario::create([
                     'item_id' => $this->item_id,
                     'bodega_id' => $this->bodega_destino_id,
@@ -265,10 +222,10 @@ class Transferencia extends Model
                     'subdivision_percha_id' => $this->subdivision_percha_destino_id,
                     'fila_id' => $this->fila_destino_id,
                     'cajon_id' => $this->cajon_destino_id,
-                    'subdivision' => $this->subdivision_destino,
+                    'subdivision' => $this->subdivision_destino, //  CRÍTICO: Este campo estaba bien, asegurar que llegue
                     'stock' => $this->cantidad,
-                    'id_auditoria' => $this->usuario_autoriza_id,
-                    'estado' => true,
+                    'id_auditoria' => $this->id_auditoria,
+                    'estado' => 1,
                 ]);
             }
 
@@ -276,7 +233,7 @@ class Transferencia extends Model
             Movimiento::create([
                 'inventario_id' => $inventarioOrigen->id,
                 'item_id' => $this->item_id,
-                'usuario_id' => $this->usuario_autoriza_id,
+                'usuario_id' => $this->id_auditoria,
                 'bodega_origen_id' => $this->bodega_origen_id,
                 'ubicacion_origen_id' => $this->ubicacion_origen_id,
                 'subdivision_percha_origen_id' => $this->subdivision_percha_origen_id,
@@ -288,16 +245,16 @@ class Transferencia extends Model
                 'subdivision_percha_destino_id' => $this->subdivision_percha_destino_id,
                 'fila_destino_id' => $this->fila_destino_id,
                 'cajon_destino_id' => $this->cajon_destino_id,
-                'subdivision_destino' => $this->subdivision_destino,
+                'subdivision_destino' => $this->subdivision_destino, 
                 'cantidad' => $this->cantidad,
                 'observaciones' => 'Transferencia: ' . $this->codigo_transferencia,
-                'tipo_movimiento' => 'transferencia',
+               
             ]);
 
-            // 4. Actualizar estado de transferencia
+            // 4. Actualizar estado de transferencia a true (completada)
             $this->update([
-                'estado' => 'completada',
-                'fecha_completada' => now(),
+                'estado' => true,
+                'fecha_transferencia' => now(),
             ]);
 
             DB::commit();
@@ -313,15 +270,13 @@ class Transferencia extends Model
      */
     public function getBadgeEstado()
     {
-        $badges = [
-            'pendiente' => '<span class="badge badge-warning">Pendiente</span>',
-            'aprobada' => '<span class="badge badge-info">Aprobada</span>',
-            'rechazada' => '<span class="badge badge-danger">Rechazada</span>',
-            'completada' => '<span class="badge badge-success">Completada</span>',
-            'cancelada' => '<span class="badge badge-secondary">Cancelada</span>',
-        ];
+        if (is_null($this->estado)) {
+            return '<span class="badge badge-secondary">Sin ejecutar</span>';
+        }
 
-        return $badges[$this->estado] ?? '<span class="badge badge-secondary">Desconocido</span>';
+        return $this->estado
+            ? '<span class="badge badge-success">Completada</span>'
+            : '<span class="badge badge-danger">Cancelada</span>';
     }
 
     /**

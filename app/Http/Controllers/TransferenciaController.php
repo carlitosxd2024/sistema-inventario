@@ -6,10 +6,12 @@ use App\Models\Transferencia;
 use App\Models\Bodega;
 use App\Models\Item;
 use App\Models\Inventario;
+use App\Models\Ubicacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use App\Models\PerchaCajon;
 
 class TransferenciaController extends Controller
 {
@@ -19,18 +21,23 @@ class TransferenciaController extends Controller
     public function index(Request $request)
     {
         $query = Transferencia::with([
-            'usuarioSolicitante',
-            'usuarioAutoriza',
+            'usuarioAuditoria',
             'item',
             'bodegaOrigen',
             'bodegaDestino',
             'ubicacionOrigen',
             'ubicacionDestino'
-        ])->where('estado_activo', true);
+        ]);
 
         // Filtros
         if ($request->filled('estado')) {
-            $query->where('estado', $request->estado);
+            if ($request->estado === 'sin_ejecutar') {
+                $query->whereNull('estado');
+            } elseif ($request->estado === 'completada') {
+                $query->where('estado', true);
+            } elseif ($request->estado === 'cancelada') {
+                $query->where('estado', false);
+            }
         }
 
         if ($request->filled('bodega_origen_id')) {
@@ -42,23 +49,22 @@ class TransferenciaController extends Controller
         }
 
         if ($request->filled('fecha_desde')) {
-            $query->whereDate('fecha_solicitud', '>=', $request->fecha_desde);
+            $query->whereDate('fecha_transferencia', '>=', $request->fecha_desde);
         }
 
         if ($request->filled('fecha_hasta')) {
-            $query->whereDate('fecha_solicitud', '<=', $request->fecha_hasta);
+            $query->whereDate('fecha_transferencia', '<=', $request->fecha_hasta);
         }
 
         $transferencias = $query->orderBy('created_at', 'desc')->paginate(15);
-
         $bodegas = Bodega::where('estado', 1)->orderBy('nombre')->get();
 
         // Estadísticas
         $estadisticas = [
-            'pendientes' => Transferencia::where('estado', 'pendiente')->where('estado_activo', true)->count(),
-            'aprobadas' => Transferencia::where('estado', 'aprobada')->where('estado_activo', true)->count(),
-            'completadas' => Transferencia::where('estado', 'completada')->where('estado_activo', true)->count(),
-            'rechazadas' => Transferencia::where('estado', 'rechazada')->where('estado_activo', true)->count(),
+            'sin_ejecutar' => Transferencia::whereNull('estado')->count(),
+            'completadas' => Transferencia::where('estado', true)->count(),
+            'canceladas' => Transferencia::where('estado', false)->count(),
+            'total' => Transferencia::count(),
         ];
 
         return view('admin.transferencias.index', compact('transferencias', 'bodegas', 'estadisticas'));
@@ -76,14 +82,25 @@ class TransferenciaController extends Controller
     }
 
     /**
-     * 🆕 NUEVA FUNCIÓN: Obtener ubicación actual del item
+     * Obtener ubicación actual del item
      */
-    public function getUbicacionActualItem($itemId)
+    /**
+     * Obtener ubicación actual del item EN UNA BODEGA ESPECÍFICA
+     */
+    public function getUbicacionActualItem($itemId, Request $request)
     {
         try {
-            Log::info("🔍 Buscando ubicación actual del item: {$itemId}");
+            $bodegaId = $request->query('bodega_id');
 
-            // Buscar el inventario activo del item (solo con stock > 0)
+            if (!$bodegaId) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Debe especificar la bodega de origen'
+                ], 400);
+            }
+
+            Log::info("🔍 Buscando ubicación del item: {$itemId} en bodega: {$bodegaId}");
+
             $inventario = Inventario::with([
                 'bodega',
                 'ubicacion',
@@ -91,6 +108,7 @@ class TransferenciaController extends Controller
                 'cajon'
             ])
                 ->where('item_id', $itemId)
+                ->where('bodega_id', $bodegaId)  // ✅ FILTRAR POR BODEGA
                 ->where('stock', '>', 0)
                 ->where('estado', 1)
                 ->whereNotNull('ubicacion_id')
@@ -99,11 +117,10 @@ class TransferenciaController extends Controller
             if (!$inventario) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => 'El item no tiene una ubicación asignada o no tiene stock disponible'
+                    'message' => 'El item no tiene una ubicación asignada en esta bodega o no tiene stock disponible'
                 ], 404);
             }
 
-            // Construir respuesta con toda la información
             $ubicacionCompleta = [
                 'bodega_origen_id' => $inventario->bodega_id,
                 'bodega_nombre' => $inventario->bodega->nombre,
@@ -136,8 +153,114 @@ class TransferenciaController extends Controller
     }
 
     /**
-     * Guardar nueva transferencia
-     * MEJORADO: Validar items con/sin stock
+     * Obtener ubicaciones de una bodega
+     */
+    public function getUbicaciones($bodegaId)
+    {
+        try {
+            $ubicaciones = Ubicacion::where('bodega_id', $bodegaId)
+                ->where('estado', 1)
+                ->orderBy('tipo')
+                ->orderBy('nombre_principal')
+                ->get()
+                ->map(function ($u) {
+                    return [
+                        'id' => $u->id,
+                        'label' => $u->tipo . ' - ' . $u->nombre_principal
+                    ];
+                });
+
+            return response()->json($ubicaciones);
+        } catch (\Exception $e) {
+            Log::error('Error al obtener ubicaciones: ' . $e->getMessage());
+            return response()->json([]);
+        }
+    }
+    public function getSubdivisionesCajon($cajonId)
+    {
+        $cajon = PerchaCajon::find($cajonId);
+
+        if (!$cajon || empty($cajon->nombres_subdivisiones)) {
+            return response()->json([]);
+        }
+
+        $data = collect($cajon->nombres_subdivisiones)->map(function ($nombre, $index) {
+            return [
+                'id' => $index + 1,
+                'nombre' => $nombre,
+            ];
+        });
+
+        return response()->json($data);
+    }
+
+    /**
+     * Obtener subdivisiones de percha de una ubicación
+     */
+    public function getSubdivisiones($ubicacionId)
+    {
+        try {
+            $subdivisiones = DB::table('percha_filas')
+                ->where('ubicacion_id', $ubicacionId)
+                ->where('estado', 1)
+                ->orderBy('nombre')
+                ->get(['id', 'nombre']);
+
+            return response()->json($subdivisiones);
+        } catch (\Exception $e) {
+            Log::error('Error al obtener subdivisiones: ' . $e->getMessage());
+            return response()->json([]);
+        }
+    }
+
+    /**
+     * Obtener filas de una subdivisión de percha
+     */
+    public function getFilas($subdivisionId)
+    {
+        try {
+            $subdivision = DB::table('percha_filas')
+                ->where('id', $subdivisionId)
+                ->first(['fila_inicio', 'fila_fin']);
+
+            if (!$subdivision) {
+                return response()->json([]);
+            }
+
+            $filas = [];
+            for ($i = $subdivision->fila_inicio; $i <= $subdivision->fila_fin; $i++) {
+                $filas[] = ['id' => $i];
+            }
+
+            return response()->json($filas);
+        } catch (\Exception $e) {
+            Log::error('Error al obtener filas: ' . $e->getMessage());
+            return response()->json([]);
+        }
+    }
+
+    /**
+     * Obtener cajones de una fila específica
+     */
+    public function getCajones($subdivisionId, $filaNumero)
+    {
+        try {
+            $cajones = DB::table('percha_cajons')
+                ->where('percha_fila_id', $subdivisionId)
+                ->where('fila_numero', $filaNumero)
+                ->where('estado', 1)
+                ->orderBy('nombre_cajon')
+                ->get(['id', 'nombre_cajon']);
+
+            return response()->json($cajones);
+        } catch (\Exception $e) {
+            Log::error('Error al obtener cajones: ' . $e->getMessage());
+            return response()->json([]);
+        }
+    }
+
+    /**
+     * Guardar nueva transferencia y ejecutarla inmediatamente
      */
     public function store(Request $request)
     {
@@ -148,8 +271,7 @@ class TransferenciaController extends Controller
             'ubicacion_origen_id' => 'required|exists:ubicacions,id',
             'bodega_destino_id' => 'required|exists:bodegas,id|different:bodega_origen_id',
             'ubicacion_destino_id' => 'required|exists:ubicacions,id',
-            'observaciones' => 'nullable|string|max:500',
-            'accion_item_anterior' => 'nullable|in:eliminar,reemplazar',
+            'accion_item_anterior' => 'nullable|in:eliminar',
             'inventario_reemplazado_id' => 'nullable|exists:inventarios,id',
         ], [
             'item_id.required' => 'Debe seleccionar un item',
@@ -165,14 +287,11 @@ class TransferenciaController extends Controller
         try {
             DB::beginTransaction();
 
-            // ===== PROCESAR DECISIÓN DEL MODAL (si viene) =====
+            // Procesar decisión del modal (si viene)
             if ($request->filled('accion_item_anterior') && $request->filled('inventario_reemplazado_id')) {
-                $accion = $request->accion_item_anterior;
-                $inventarioReemplazadoId = $request->inventario_reemplazado_id;
-
-                if ($accion === 'eliminar') {
-                    Inventario::where('id', $inventarioReemplazadoId)->update(['estado' => 0]);
-                    Log::info("🗑️ Item con stock 0 eliminado del inventario destino: ID {$inventarioReemplazadoId}");
+                if ($request->accion_item_anterior === 'eliminar') {
+                    Inventario::where('id', $request->inventario_reemplazado_id)->update(['estado' => 0]);
+                    Log::info("🗑️ Item con stock 0 eliminado del inventario destino: ID {$request->inventario_reemplazado_id}");
                 }
             }
 
@@ -186,23 +305,23 @@ class TransferenciaController extends Controller
             if (!$inventarioOrigen) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ No existe inventario en la ubicación de origen seleccionada'
+                    'message' => ' No existe inventario en la ubicación de origen seleccionada'
                 ], 400);
             }
 
             if ($inventarioOrigen->stock < $request->cantidad) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "❌ Stock insuficiente. Disponible: {$inventarioOrigen->stock}, Solicitado: {$request->cantidad}"
+                    'message' => " Stock insuficiente. Disponible: {$inventarioOrigen->stock}, Solicitado: {$request->cantidad}"
                 ], 400);
             }
 
             // Verificar que la ubicación destino pertenezca a la bodega destino
-            $ubicacionDestino = \App\Models\Ubicacion::find($request->ubicacion_destino_id);
+            $ubicacionDestino = Ubicacion::find($request->ubicacion_destino_id);
             if ($ubicacionDestino->bodega_id != $request->bodega_destino_id) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ La ubicación de destino no pertenece a la bodega seleccionada'
+                    'message' => ' La ubicación de destino no pertenece a la bodega seleccionada'
                 ], 400);
             }
 
@@ -211,10 +330,11 @@ class TransferenciaController extends Controller
             $cajonDestinoId = $request->filled('cajon_destino_id') ? $request->cajon_destino_id : null;
             $subdivisionDestino = $request->filled('subdivision_destino') ? $request->subdivision_destino : null;
 
-            // ===== VALIDACIÓN: Verificar si hay un item en la ubicación destino =====
+            // Verificar si hay un item en la ubicación destino
             $itemEnDestino = Inventario::with('item')
                 ->where('bodega_id', $request->bodega_destino_id)
                 ->where('ubicacion_id', $request->ubicacion_destino_id)
+                ->where('item_id', '!=', $request->item_id)
                 ->where('estado', 1)
                 ->where(function ($query) use ($subdivisionPerchaDestinoId) {
                     if ($subdivisionPerchaDestinoId) {
@@ -247,20 +367,17 @@ class TransferenciaController extends Controller
                 ->first();
 
             if ($itemEnDestino) {
-                // CASO 1: Ubicación destino ocupada por item con STOCK > 0
                 if ($itemEnDestino->stock > 0) {
                     DB::rollBack();
                     return response()->json([
                         'status' => 'error',
-                        'message' => '❌ La ubicación destino está ocupada por el item: ' .
+                        'message' => ' La ubicación destino está ocupada por el item: ' .
                             $itemEnDestino->item->codigo . ' - ' . $itemEnDestino->item->nombre .
                             ' (Stock: ' . $itemEnDestino->stock . ')'
                     ], 400);
                 }
 
-                // CASO 2: Ubicación destino ocupada por item con STOCK 0
                 if ($itemEnDestino->stock <= 0) {
-                    // Si no viene decisión del usuario, solicitar
                     if (!$request->filled('accion_item_anterior')) {
                         DB::rollBack();
                         return response()->json([
@@ -280,34 +397,29 @@ class TransferenciaController extends Controller
             // Crear transferencia
             $transferencia = Transferencia::create([
                 'codigo_transferencia' => Transferencia::generarCodigo(),
-                'usuario_solicitante_id' => Auth::id(),
+                'id_auditoria' => Auth::id(),
                 'item_id' => $request->item_id,
                 'cantidad' => $request->cantidad,
-
-                // Origen
                 'bodega_origen_id' => $request->bodega_origen_id,
                 'ubicacion_origen_id' => $request->ubicacion_origen_id,
                 'subdivision_percha_origen_id' => $inventarioOrigen->subdivision_percha_id,
                 'fila_origen_id' => $inventarioOrigen->fila_id,
                 'cajon_origen_id' => $inventarioOrigen->cajon_id,
                 'subdivision_origen' => $inventarioOrigen->subdivision,
-
-                // Destino
                 'bodega_destino_id' => $request->bodega_destino_id,
                 'ubicacion_destino_id' => $request->ubicacion_destino_id,
                 'subdivision_percha_destino_id' => $subdivisionPerchaDestinoId,
                 'fila_destino_id' => $filaDestinoId,
                 'cajon_destino_id' => $cajonDestinoId,
                 'subdivision_destino' => $subdivisionDestino,
-
-                'observaciones' => $request->observaciones,
-                'estado' => 'pendiente',
-                'fecha_solicitud' => now(),
+                'fecha_transferencia' => now(),
+                'estado' => null,
             ]);
 
+            $transferencia->ejecutar();
             DB::commit();
 
-            Log::info('✅ Transferencia creada exitosamente', [
+            Log::info(' Transferencia creada y ejecutada exitosamente', [
                 'codigo' => $transferencia->codigo_transferencia,
                 'usuario' => Auth::user()->name,
                 'item' => $transferencia->item->codigo,
@@ -316,17 +428,17 @@ class TransferenciaController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} creada exitosamente"
+                'message' => " Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente"
             ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error al crear transferencia: ' . $e->getMessage());
+            Log::error(' Error al crear transferencia: ' . $e->getMessage());
             Log::error('Stack trace: ' . $e->getTraceAsString());
 
             return response()->json([
                 'status' => 'error',
-                'message' => '❌ Error al crear la transferencia: ' . $e->getMessage()
+                'message' => ' Error al crear la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -337,8 +449,7 @@ class TransferenciaController extends Controller
     public function show($id)
     {
         $transferencia = Transferencia::with([
-            'usuarioSolicitante',
-            'usuarioAutoriza',
+            'usuarioAuditoria',
             'item',
             'bodegaOrigen',
             'bodegaDestino',
@@ -354,138 +465,42 @@ class TransferenciaController extends Controller
     }
 
     /**
-     * Aprobar transferencia
+     * Ejecutar transferencia manualmente
      */
-    public function aprobar(Request $request, $id)
-    {
-        $request->validate([
-            'observaciones' => 'nullable|string|max:500',
-        ]);
-
-        try {
-            DB::beginTransaction();
-
-            $transferencia = Transferencia::findOrFail($id);
-
-            if ($transferencia->estado != 'pendiente') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => '❌ Solo se pueden aprobar transferencias pendientes'
-                ], 400);
-            }
-
-            $transferencia->aprobar(Auth::id(), $request->observaciones);
-
-            DB::commit();
-
-            Log::info('✅ Transferencia aprobada', [
-                'codigo' => $transferencia->codigo_transferencia,
-                'aprobado_por' => Auth::user()->name,
-            ]);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} aprobada exitosamente"
-            ], 200);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('❌ Error al aprobar transferencia: ' . $e->getMessage());
-
-            return response()->json([
-                'status' => 'error',
-                'message' => '❌ Error al aprobar la transferencia: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Rechazar transferencia
-     */
-    public function rechazar(Request $request, $id)
-    {
-        $request->validate([
-            'motivo_rechazo' => 'required|string|max:500',
-        ], [
-            'motivo_rechazo.required' => 'Debe indicar el motivo del rechazo',
-        ]);
-
-        try {
-            DB::beginTransaction();
-
-            $transferencia = Transferencia::findOrFail($id);
-
-            if ($transferencia->estado != 'pendiente') {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => '❌ Solo se pueden rechazar transferencias pendientes'
-                ], 400);
-            }
-
-            $transferencia->rechazar(Auth::id(), $request->motivo_rechazo);
-
-            DB::commit();
-
-            Log::info('🚫 Transferencia rechazada', [
-                'codigo' => $transferencia->codigo_transferencia,
-                'rechazado_por' => Auth::user()->name,
-                'motivo' => $request->motivo_rechazo,
-            ]);
-
-            return response()->json([
-                'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} rechazada"
-            ], 200);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('❌ Error al rechazar transferencia: ' . $e->getMessage());
-
-            return response()->json([
-                'status' => 'error',
-                'message' => '❌ Error al rechazar la transferencia: ' . $e->getMessage()
-            ], 500);
-        }
-    }
-
-    /**
-     * Completar transferencia (ejecutar movimiento físico)
-     */
-    public function completar($id)
+    public function ejecutar($id)
     {
         try {
             DB::beginTransaction();
 
             $transferencia = Transferencia::findOrFail($id);
 
-            if ($transferencia->estado != 'aprobada') {
+            if (!is_null($transferencia->estado)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ Solo se pueden completar transferencias aprobadas'
+                    'message' => '❌ Esta transferencia ya fue ejecutada o cancelada'
                 ], 400);
             }
 
-            $transferencia->completar();
-
+            $transferencia->ejecutar();
             DB::commit();
 
-            Log::info('✅ Transferencia completada', [
+            Log::info(' Transferencia ejecutada', [
                 'codigo' => $transferencia->codigo_transferencia,
-                'completado_por' => Auth::user()->name,
+                'ejecutado_por' => Auth::user()->name,
             ]);
 
             return response()->json([
                 'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} completada exitosamente"
+                'message' => " Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente"
             ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error al completar transferencia: ' . $e->getMessage());
+            Log::error('❌ Error al ejecutar transferencia: ' . $e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => '❌ Error al completar la transferencia: ' . $e->getMessage()
+                'message' => '❌ Error al ejecutar la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -500,18 +515,14 @@ class TransferenciaController extends Controller
 
             $transferencia = Transferencia::findOrFail($id);
 
-            if (!in_array($transferencia->estado, ['pendiente', 'aprobada'])) {
+            if (!is_null($transferencia->estado)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ Solo se pueden cancelar transferencias pendientes o aprobadas'
+                    'message' => '❌ Solo se pueden cancelar transferencias sin ejecutar'
                 ], 400);
             }
 
-            $transferencia->update([
-                'estado' => 'cancelada',
-                'estado_activo' => false,
-            ]);
-
+            $transferencia->update(['estado' => false]);
             DB::commit();
 
             Log::info('🚫 Transferencia cancelada', [
@@ -521,17 +532,58 @@ class TransferenciaController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} cancelada"
+                'message' => " Transferencia {$transferencia->codigo_transferencia} cancelada"
             ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error al cancelar transferencia: ' . $e->getMessage());
+            Log::error(' Error al cancelar transferencia: ' . $e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => '❌ Error al cancelar la transferencia: ' . $e->getMessage()
+                'message' => ' Error al cancelar la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
+
+
+    /**
+     * Obtener items con stock de una bodega
+     */
+    public function getItemsBodega($bodegaId)
+    {
+        try {
+            $items = DB::table('inventarios')
+                ->join('items', 'inventarios.item_id', '=', 'items.id')
+                ->join('unidad_medida', 'items.unidad_medida_id', '=', 'unidad_medida.id')
+                ->where('inventarios.bodega_id', $bodegaId)
+                ->where('inventarios.stock', '>', 0)
+                ->where('inventarios.estado', 1)
+                ->where('items.estado', 1)
+                ->where('unidad_medida.estado', 1)
+                ->select(
+                    'items.id',
+                    'items.codigo',
+                    'items.nombre',
+                    'unidad_medida.nombre as unidad_medida',
+                    DB::raw('SUM(inventarios.stock) as stock')
+                )
+                ->groupBy(
+                    'items.id',
+                    'items.codigo',
+                    'items.nombre',
+                    'unidad_medida.nombre'
+                )
+                ->orderBy('items.codigo')
+                ->get();
+
+            return response()->json($items);
+
+        } catch (\Exception $e) {
+            Log::error('Error al obtener items por bodega: ' . $e->getMessage());
+            return response()->json([], 500);
+        }
+    }
+
+
 }

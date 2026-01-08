@@ -15,67 +15,49 @@
         <form id="formTransferencia">
             @csrf
             <div class="card-body">
-                {{-- Selección de Item --}}
+                {{-- Layout de 2 columnas: Origen | Destino --}}
                 <div class="row">
-                    <div class="col-md-12">
-                        <div class="form-group">
-                            <label for="item_id">Item a Transferir <span class="text-danger">*</span></label>
-                            <select id="item_id" name="item_id" class="form-control select2" required>
-                                <option value="">Seleccione un item...</option>
-                                @foreach ($items as $item)
-                                    <option value="{{ $item->id }}">
-                                        {{ $item->codigo }} - {{ $item->nombre }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- ORIGEN (Se carga automáticamente) --}}
-                <div class="card card-outline card-info">
-                    <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-map-marker-alt"></i> Ubicación de Origen (Actual del
-                            Item)</h3>
-                    </div>
-                    <div class="card-body">
-                        <div id="info_origen_cargando" class="text-center py-3" style="display: none;">
-                            <i class="fas fa-spinner fa-spin"></i> Cargando ubicación actual del item...
-                        </div>
-
-                        <div id="info_origen_vacio" class="alert alert-warning" style="display: none;">
-                            <i class="fas fa-exclamation-triangle"></i> Seleccione un item para ver su ubicación actual
-                        </div>
-
-                        <div id="info_origen_error" class="alert alert-danger" style="display: none;">
-                            <i class="fas fa-times-circle"></i> El item seleccionado no tiene ubicación asignada o no tiene
-                            stock disponible
-                        </div>
-
-                        <div id="campos_origen" style="display: none;">
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <div class="form-group">
-                                        <label for="bodega_origen_id">Bodega Origen <span
-                                                class="text-danger">*</span></label>
-                                        <input type="text" id="bodega_origen_nombre" class="form-control" readonly>
-                                        <input type="hidden" id="bodega_origen_id" name="bodega_origen_id">
-                                    </div>
+                    {{-- COLUMNA IZQUIERDA: ORIGEN --}}
+                    <div class="col-md-5">
+                        <div class="card card-outline card-info h-100">
+                            <div class="card-header">
+                                <h3 class="card-title"><i class="fas fa-map-marker-alt"></i> Origen</h3>
+                            </div>
+                            <div class="card-body">
+                                {{-- Bodega Origen --}}
+                                <div class="form-group">
+                                    <label for="bodega_origen_id">Bodega <span class="text-danger">*</span></label>
+                                    <select id="bodega_origen_id" name="bodega_origen_id" class="form-control" required>
+                                        <option value="">Seleccione una bodega...</option>
+                                        @foreach ($bodegas as $bodega)
+                                            <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
 
-                                <div class="col-md-6">
+                                {{-- Item a Transferir --}}
+                                <div class="form-group">
+                                    <label for="item_id">Item a Transferir <span class="text-danger">*</span></label>
+                                    <select id="item_id" name="item_id" class="form-control select2" required disabled>
+                                        <option value="">Seleccione bodega primero...</option>
+                                    </select>
+                                </div>
+
+                                <div id="info_origen_cargando" class="text-center py-3" style="display: none;">
+                                    <i class="fas fa-spinner fa-spin"></i> Cargando ubicación...
+                                </div>
+
+                                <div id="info_origen_error" class="alert alert-danger" style="display: none;">
+                                    <i class="fas fa-times-circle"></i> Sin ubicación asignada
+                                </div>
+
+                                <div id="campos_origen" style="display: none;">
                                     <div class="form-group">
-                                        <label for="ubicacion_origen_id">Ubicación Origen <span
-                                                class="text-danger">*</span></label>
+                                        <label>Ubicación <span class="text-danger">*</span></label>
                                         <input type="text" id="ubicacion_origen_nombre" class="form-control" readonly>
                                         <input type="hidden" id="ubicacion_origen_id" name="ubicacion_origen_id">
-                                        <small id="stock_origen" class="form-text text-success"></small>
                                     </div>
-                                </div>
-                            </div>
 
-                            <div class="row">
-                                <div class="col-md-4">
                                     <div class="form-group">
                                         <label>Subdivisión de Percha</label>
                                         <input type="text" id="subdivision_percha_origen_nombre" class="form-control"
@@ -83,67 +65,79 @@
                                         <input type="hidden" id="subdivision_percha_origen_id"
                                             name="subdivision_percha_origen_id">
                                     </div>
-                                </div>
 
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Fila</label>
-                                        <input type="text" id="fila_origen_nombre" class="form-control" readonly>
-                                        <input type="hidden" id="fila_origen_id" name="fila_origen_id">
+                                    <div class="row">
+                                        <div class="col-6">
+                                            <div class="form-group">
+                                                <label>Fila</label>
+                                                <input type="text" id="fila_origen_nombre" class="form-control" readonly>
+                                                <input type="hidden" id="fila_origen_id" name="fila_origen_id">
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="form-group">
+                                                <label>Cajón</label>
+                                                <input type="text" id="cajon_origen_nombre" class="form-control"
+                                                    readonly>
+                                                <input type="hidden" id="cajon_origen_id" name="cajon_origen_id">
+                                            </div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label>Subdivisión de Cajón</label>
+                                            <input type="text" id="subdivision_origen_nombre" class="form-control"
+                                                readonly>
+                                            <input type="hidden" id="subdivision_origen" name="subdivision_origen">
+                                        </div>
+                                    </div>
+
+                                    <div class="alert alert-info mb-0">
+                                        <i class="fas fa-box"></i>
+                                        <strong>Stock:</strong> <span id="stock_disponible"
+                                            class="font-weight-bold">0</span> unidades
                                     </div>
                                 </div>
-
-                                <div class="col-md-4">
-                                    <div class="form-group">
-                                        <label>Cajón</label>
-                                        <input type="text" id="cajon_origen_nombre" class="form-control" readonly>
-                                        <input type="hidden" id="cajon_origen_id" name="cajon_origen_id">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="alert alert-info">
-                                <i class="fas fa-info-circle"></i>
-                                <strong>Stock disponible:</strong> <span id="stock_disponible"
-                                    class="font-weight-bold">0</span> unidades
                             </div>
                         </div>
                     </div>
-                </div>
 
-                {{-- DESTINO --}}
-                <div class="card card-outline card-success">
-                    <div class="card-header">
-                        <h3 class="card-title"><i class="fas fa-map-marked-alt"></i> Ubicación de Destino</h3>
+                    {{-- COLUMNA CENTRAL: CANTIDAD --}}
+                    <div class="col-md-2 d-flex align-items-center justify-content-center">
+                        <div class="text-center w-100">
+                            <i class="fas fa-arrow-right fa-3x text-primary mb-3"></i>
+                            <div class="form-group">
+                                <label for="cantidad">Cantidad <span class="text-danger">*</span></label>
+                                <input type="number" id="cantidad" name="cantidad" class="form-control text-center"
+                                    min="1" required disabled>
+                            </div>
+                        </div>
                     </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
+
+                    {{-- COLUMNA DERECHA: DESTINO --}}
+                    <div class="col-md-5">
+                        <div class="card card-outline card-success h-100">
+                            <div class="card-header">
+                                <h3 class="card-title"><i class="fas fa-map-marked-alt"></i> Destino</h3>
+                            </div>
+                            <div class="card-body">
                                 <div class="form-group">
-                                    <label for="bodega_destino_id">Bodega Destino <span class="text-danger">*</span></label>
-                                    <select id="bodega_destino_id" name="bodega_destino_id" class="form-control" required>
+                                    <label for="bodega_destino_id">Bodega <span class="text-danger">*</span></label>
+                                    <select id="bodega_destino_id" name="bodega_destino_id" class="form-control"
+                                        required>
                                         <option value="">Seleccione bodega...</option>
                                         @foreach ($bodegas as $bodega)
                                             <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
                                         @endforeach
                                     </select>
                                 </div>
-                            </div>
 
-                            <div class="col-md-6">
                                 <div class="form-group">
-                                    <label for="ubicacion_destino_id">Ubicación Destino <span
-                                            class="text-danger">*</span></label>
+                                    <label for="ubicacion_destino_id">Ubicación <span class="text-danger">*</span></label>
                                     <select id="ubicacion_destino_id" name="ubicacion_destino_id" class="form-control"
                                         required>
-                                        <option value="">Seleccione primero una bodega...</option>
+                                        <option value="">Seleccione bodega primero...</option>
                                     </select>
                                 </div>
-                            </div>
-                        </div>
 
-                        <div class="row">
-                            <div class="col-md-4">
                                 <div class="form-group">
                                     <label for="subdivision_percha_destino_id">Subdivisión de Percha</label>
                                     <select id="subdivision_percha_destino_id" name="subdivision_percha_destino_id"
@@ -151,55 +145,44 @@
                                         <option value="">Ninguna</option>
                                     </select>
                                 </div>
-                            </div>
 
-                            <div class="col-md-4">
+                                <div class="row">
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="fila_destino_id">Fila</label>
+                                            <select id="fila_destino_id" name="fila_destino_id" class="form-control">
+                                                <option value="">Ninguna</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="form-group">
+                                            <label for="cajon_destino_id">Cajón</label>
+                                            <select id="cajon_destino_id" name="cajon_destino_id" class="form-control">
+                                                <option value="">Ninguno</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div class="form-group">
-                                    <label for="fila_destino_id">Fila</label>
-                                    <select id="fila_destino_id" name="fila_destino_id" class="form-control">
+                                    <label for="subdivision_destino">Subdivisión de Cajón</label>
+                                    <select id="subdivision_destino" name="subdivision_destino" class="form-control">
                                         <option value="">Ninguna</option>
                                     </select>
                                 </div>
                             </div>
-
-                            <div class="col-md-4">
-                                <div class="form-group">
-                                    <label for="cajon_destino_id">Cajón</label>
-                                    <select id="cajon_destino_id" name="cajon_destino_id" class="form-control">
-                                        <option value="">Ninguno</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Cantidad y Observaciones --}}
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="cantidad">Cantidad a Transferir <span class="text-danger">*</span></label>
-                            <input type="number" id="cantidad" name="cantidad" class="form-control" min="1"
-                                required disabled>
-                            <small class="form-text text-muted">Seleccione primero un item para habilitar</small>
-                        </div>
-                    </div>
-
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label for="observaciones">Observaciones</label>
-                            <textarea id="observaciones" name="observaciones" class="form-control" rows="3"
-                                placeholder="Motivo de la transferencia..."></textarea>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="card-footer">
-                <button type="submit" class="btn btn-primary" id="btnSubmit" disabled>
-                    <i class="fas fa-save"></i> Crear Transferencia
+            {{-- Footer con botones --}}
+            <div class="card-footer text-center">
+                <button type="submit" class="btn btn-primary btn-lg" id="btnSubmit" disabled>
+                    <i class="fas fa-exchange-alt"></i> Ejecutar Transferencia
                 </button>
-                <a href="{{ route('admin.transferencias.index') }}" class="btn btn-secondary">
+                <a href="{{ route('admin.transferencias.index') }}" class="btn btn-secondary btn-lg">
                     <i class="fas fa-times"></i> Cancelar
                 </a>
             </div>
@@ -220,11 +203,11 @@
                     <div class="alert alert-info">
                         <strong id="item_ocupante_info"></strong>
                     </div>
-                    <p><strong>¿Qué desea hacer?</strong></p>
+                    <p><strong>¿Desea eliminar el item sin stock?</strong></p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-danger" id="btnEliminarItemAnterior">
-                        <i class="fas fa-trash"></i> Eliminar item sin stock
+                        <i class="fas fa-trash"></i> Eliminar y continuar
                     </button>
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">
                         <i class="fas fa-times"></i> Cancelar
@@ -237,368 +220,399 @@
 
 @section('css')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <style>
+        .h-100 {
+            height: 100% !important;
+        }
+
+        #cantidad {
+            border: 2px solid #007bff !important;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        #cantidad:focus {
+            border-color: #0056b3 !important;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25) !important;
+        }
+
+        .select2-results__option {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .item-stock {
+            color: #28a745;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+    </style>
 @stop
 
 @section('js')
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
+        const URL_UBICACION_ACTUAL_ITEM =
+            "{{ route('admin.transferencias.api.ubicacion_actual_item', ['itemId' => '___ID___']) }}";
+    </script>
+    <script>
         $(document).ready(function() {
-            console.log('✅ Formulario de transferencia inicializado');
 
             let inventarioReemplazadoId = null;
 
-            // Inicializar Select2
             $('.select2').select2({
                 theme: 'classic',
-                width: '100%'
+                width: '100%',
+                templateResult: formatItemWithStock,
+                templateSelection: formatItemSelection
             });
 
-            // ==============================================
-            // NUEVA FUNCIONALIDAD: Cargar ubicación automática al seleccionar item
-            // ==============================================
-            $('#item_id').change(function() {
+            // Formatear opciones del select de items para mostrar stock
+            function formatItemWithStock(item) {
+                if (!item.id) {
+                    return item.text;
+                }
+
+                const stock = $(item.element).data('stock');
+                const unidad_medida = $(item.element).data('unidad_medida');
+                if (stock !== undefined) {
+                    return $(`
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span>${item.text}</span>
+                        <span style="font-weight: bold;">${stock} (${unidad_medida})</span>
+                        </div>
+                    `);
+                }
+
+                return item.text;
+            }
+
+            function formatItemSelection(item) {
+                return item.text;
+            }
+
+            // ===============================
+            // BODEGA ORIGEN → CARGAR ITEMS
+            // ===============================
+            $('#bodega_origen_id').on('change', function() {
+                const bodegaId = $(this).val();
+
+                // Limpiar todo
+                limpiarCamposOrigen();
+                limpiarCamposDestino();
+                $('#cantidad').val('').prop('disabled', true);
+                $('#btnSubmit').prop('disabled', true);
+
+                if (!bodegaId) {
+                    $('#item_id').prop('disabled', true).html(
+                        '<option value="">Seleccione bodega primero...</option>');
+                    return;
+                }
+
+                // Cargar items de la bodega seleccionada
+                $('#item_id').html('<option value="">Cargando items...</option>');
+
+                $.get(`{{ url('admin/transferencias/api/items-bodega') }}/${bodegaId}`, function(data) {
+                    let html = '<option value="">Seleccione un item...</option>';
+                    data.forEach(item => {
+                        html +=
+                            `<option value="${item.id}" data-stock="${item.stock}" data-unidad_medida="${item.unidad_medida}">${item.codigo} - ${item.nombre}</option>`; // ✅ Agregado data-unidad_medida y quitado el texto repetido
+                    });
+                    $('#item_id').html(html).prop('disabled', false);
+
+                    // Reinicializar select2 para aplicar formato
+                    $('#item_id').select2('destroy').select2({
+                        theme: 'classic',
+                        width: '100%',
+                        templateResult: formatItemWithStock,
+                        templateSelection: formatItemSelection
+                    });
+                }).fail(function() {
+                    $('#item_id').html('<option value="">Error al cargar items</option>');
+                });
+            });
+
+            // ===============================
+            // ITEM → CARGAR UBICACIÓN ORIGEN
+            // ===============================
+            $('#item_id').on('change', function() {
                 const itemId = $(this).val();
+                const bodegaOrigenId = $('#bodega_origen_id').val(); // ✅ OBTENER BODEGA ORIGEN
 
-                console.log('🔍 Item seleccionado:', itemId);
-
-                // Limpiar campos
                 limpiarCamposOrigen();
                 limpiarCamposDestino();
                 $('#cantidad').val('').prop('disabled', true);
                 $('#btnSubmit').prop('disabled', true);
 
                 if (!itemId) {
-                    $('#info_origen_vacio').show();
                     return;
                 }
 
-                // Mostrar loading
-                $('#info_origen_vacio').hide();
+                if (!bodegaOrigenId) {
+                    Swal.fire('Error', 'Debe seleccionar primero la bodega de origen', 'error');
+                    return;
+                }
+
                 $('#info_origen_error').hide();
-                $('#campos_origen').hide();
                 $('#info_origen_cargando').show();
 
-                // Cargar ubicación actual del item
+                const url = URL_UBICACION_ACTUAL_ITEM.replace('___ID___', itemId);
+
                 $.ajax({
-                    url: `/admin/transferencias/api/ubicacion-actual-item/${itemId}`,
-                    method: 'GET',
+                    url: url,
+                    type: 'GET',
+                    dataType: 'json',
+                    data: {
+                        bodega_id: bodegaOrigenId // ✅ ENVIAR BODEGA AL BACKEND
+                    },
                     success: function(response) {
-                        console.log('✅ Ubicación del item cargada:', response.data);
+                        const data = response.data ?? response;
 
-                        const data = response.data;
+                        if (!data || !data.bodega_origen_id) {
+                            $('#info_origen_cargando').hide();
+                            $('#info_origen_error').show();
+                            return;
+                        }
 
-                        // Llenar campos de origen
-                        $('#bodega_origen_id').val(data.bodega_origen_id);
-                        $('#bodega_origen_nombre').val(data.bodega_nombre);
                         $('#ubicacion_origen_id').val(data.ubicacion_origen_id);
                         $('#ubicacion_origen_nombre').val(
                             `${data.ubicacion_tipo} - ${data.ubicacion_nombre}`);
 
-                        // Subdivisión
-                        if (data.subdivision_percha_origen_id) {
-                            $('#subdivision_percha_origen_id').val(data
-                                .subdivision_percha_origen_id);
-                            $('#subdivision_percha_origen_nombre').val(data
-                                .subdivision_percha_nombre);
-                        } else {
-                            $('#subdivision_percha_origen_nombre').val('Ninguna');
-                        }
+                        $('#subdivision_percha_origen_id').val(data
+                            .subdivision_percha_origen_id ?? '');
+                        $('#subdivision_percha_origen_nombre').val(data
+                            .subdivision_percha_nombre ?? 'Ninguna');
 
-                        // Fila
-                        if (data.fila_origen_id) {
-                            $('#fila_origen_id').val(data.fila_origen_id);
-                            $('#fila_origen_nombre').val(`Fila ${data.fila_origen_id}`);
-                        } else {
-                            $('#fila_origen_nombre').val('Ninguna');
-                        }
+                        $('#fila_origen_id').val(data.fila_origen_id ?? '');
+                        $('#fila_origen_nombre').val(data.fila_origen_id ?
+                            `Fila ${data.fila_origen_id}` : 'Ninguna');
 
-                        // Cajón
-                        if (data.cajon_origen_id) {
-                            $('#cajon_origen_id').val(data.cajon_origen_id);
-                            $('#cajon_origen_nombre').val(data.cajon_nombre);
-                        } else {
-                            $('#cajon_origen_nombre').val('Ninguno');
-                        }
+                        $('#cajon_origen_id').val(data.cajon_origen_id ?? '');
+                        $('#cajon_origen_nombre').val(data.cajon_nombre ?? 'Ninguno');
 
-                        // Stock
+                        $('#subdivision_origen').val(data.subdivision_origen ?? '');
+                        $('#subdivision_origen_nombre').val(data.subdivision_origen ?
+                            `Subdivisión ${data.subdivision_origen}` : 'Ninguna');
+
                         $('#stock_disponible').text(data.stock);
-                        $('#stock_origen').html(
-                            `<i class="fas fa-check-circle"></i> Stock disponible: ${data.stock} unidades`
-                        );
+
                         $('#cantidad').attr('max', data.stock).prop('disabled', false);
 
-                        // Mostrar campos
                         $('#info_origen_cargando').hide();
                         $('#campos_origen').show();
                         $('#btnSubmit').prop('disabled', false);
                     },
                     error: function(xhr) {
-                        console.error('❌ Error al cargar ubicación:', xhr);
+                        console.error(xhr);
                         $('#info_origen_cargando').hide();
                         $('#info_origen_error').show();
+
+                        const errorMsg = xhr.responseJSON?.message ||
+                            'Error al cargar la ubicación';
+                        Swal.fire('Error', errorMsg, 'error');
                     }
                 });
             });
 
-            // ==============================================
-            // DESTINO: Cargar ubicaciones
-            // ==============================================
-            $('#bodega_destino_id').change(function() {
+            // ===============================
+            // DESTINO
+            // ===============================
+            $('#bodega_destino_id').on('change', function() {
                 const bodegaId = $(this).val();
                 const bodegaOrigenId = $('#bodega_origen_id').val();
 
-                console.log('🔍 Cargando ubicaciones destino:', {
-                    bodegaId,
-                    bodegaOrigenId
-                });
-
-                // Validar que no sea la misma bodega
                 if (bodegaId === bodegaOrigenId) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'La bodega de destino debe ser diferente a la de origen'
-                    });
+                    Swal.fire('Error', 'La bodega destino debe ser distinta a la de origen', 'error');
                     $(this).val('');
                     return;
                 }
 
-                // Limpiar selects dependientes
-                $('#ubicacion_destino_id').empty().append(
-                    '<option value="">Seleccione ubicación...</option>');
-                $('#subdivision_percha_destino_id').empty().append('<option value="">Ninguna</option>');
-                $('#fila_destino_id').empty().append('<option value="">Ninguna</option>');
-                $('#cajon_destino_id').empty().append('<option value="">Ninguno</option>');
+                $('#ubicacion_destino_id').html('<option value="">Cargando...</option>');
+                limpiarSubdivisionesDestino();
 
-                if (!bodegaId) {
-                    $('#ubicacion_destino_id').empty().append(
-                        '<option value="">Seleccione primero una bodega...</option>');
-                    return;
-                }
-
-                // Mostrar loading
-                $('#ubicacion_destino_id').empty().append(
-                    '<option value="">Cargando ubicaciones...</option>');
-
-                $.ajax({
-                    url: `/admin/inventarios/api/ubicaciones/${bodegaId}`,
-                    method: 'GET',
-                    success: function(data) {
-                        console.log('✅ Ubicaciones destino cargadas:', data);
-                        const select = $('#ubicacion_destino_id');
-                        select.empty().append(
-                            '<option value="">Seleccione ubicación...</option>');
-
-                        if (data.length === 0) {
-                            select.append(
-                                '<option value="" disabled>No hay ubicaciones disponibles</option>'
-                            );
-                        } else {
-                            data.forEach(ub => {
-                                select.append(
-                                    `<option value="${ub.id}">${ub.label}</option>`);
-                            });
-                        }
-                    },
-                    error: function(xhr) {
-                        console.error('❌ Error al cargar ubicaciones:', xhr);
-                        const select = $('#ubicacion_destino_id');
-                        select.empty().append(
-                            '<option value="">Error al cargar ubicaciones</option>');
-                    }
+                $.get(`{{ url('admin/transferencias/api/ubicaciones') }}/${bodegaId}`, function(data) {
+                    let html = '<option value="">Seleccione ubicación...</option>';
+                    data.forEach(u => {
+                        html += `<option value="${u.id}">${u.label}</option>`;
+                    });
+                    $('#ubicacion_destino_id').html(html);
                 });
             });
 
-            // ==============================================
-            // DESTINO: Subdivisiones, filas y cajones
-            // ==============================================
-            $('#ubicacion_destino_id').change(function() {
+            $('#ubicacion_destino_id').on('change', function() {
                 const ubicacionId = $(this).val();
-                if (ubicacionId) {
-                    cargarSubdivisionesPorFila(ubicacionId, 'subdivision_percha_destino_id');
-                }
+                limpiarSubdivisionesDestino();
+
+                if (!ubicacionId) return;
+
+                $.get(`{{ url('admin/transferencias/api/subdivisiones') }}/${ubicacionId}`, function(data) {
+                    let html = '<option value="">Ninguna</option>';
+                    data.forEach(s => {
+                        html += `<option value="${s.id}">${s.nombre}</option>`;
+                    });
+                    $('#subdivision_percha_destino_id').html(html);
+                });
             });
 
-            $('#subdivision_percha_destino_id').change(function() {
+            $('#subdivision_percha_destino_id').on('change', function() {
                 const subdivisionId = $(this).val();
-                if (subdivisionId) {
-                    cargarFilasPorSubPercha(subdivisionId, 'fila_destino_id');
-                }
+
+                $('#fila_destino_id').html('<option value="">Ninguna</option>');
+                $('#cajon_destino_id').html('<option value="">Ninguno</option>');
+
+                if (!subdivisionId) return;
+
+                $.get(`{{ url('admin/transferencias/api/filas') }}/${subdivisionId}`, function(data) {
+                    let html = '<option value="">Ninguna</option>';
+                    data.forEach(f => {
+                        html += `<option value="${f.id}">Fila ${f.id}</option>`;
+                    });
+                    $('#fila_destino_id').html(html);
+                });
             });
 
-            $('#fila_destino_id').change(function() {
-                const filaNumero = $(this).val();
-                const ubicacionId = $('#ubicacion_destino_id').val();
-                if (filaNumero && ubicacionId) {
-                    cargarCajones(ubicacionId, filaNumero, 'cajon_destino_id');
-                }
+            $('#fila_destino_id').on('change', function() {
+                const filaId = $(this).val();
+                const subdivisionId = $('#subdivision_percha_destino_id').val();
+
+                $('#cajon_destino_id').html('<option value="">Ninguno</option>');
+
+                if (!filaId || !subdivisionId) return;
+
+                $.get(`{{ url('admin/transferencias/api/cajones') }}/${subdivisionId}/${filaId}`, function(
+                    data) {
+                    let html = '<option value="">Ninguno</option>';
+                    data.forEach(c => {
+                        html += `<option value="${c.id}">${c.nombre_cajon}</option>`;
+                    });
+                    $('#cajon_destino_id').html(html);
+                });
             });
 
-            // ==============================================
-            // FUNCIONES AUXILIARES
-            // ==============================================
-            function limpiarCamposOrigen() {
-                $('#bodega_origen_id').val('');
-                $('#bodega_origen_nombre').val('');
-                $('#ubicacion_origen_id').val('');
-                $('#ubicacion_origen_nombre').val('');
-                $('#subdivision_percha_origen_id').val('');
-                $('#subdivision_percha_origen_nombre').val('');
-                $('#fila_origen_id').val('');
-                $('#fila_origen_nombre').val('');
-                $('#cajon_origen_id').val('');
-                $('#cajon_origen_nombre').val('');
-                $('#stock_disponible').text('0');
-                $('#stock_origen').html('');
-                $('#campos_origen').hide();
-            }
+            $('#cajon_destino_id').on('change', function() {
+                const cajonId = $(this).val();
 
-            function limpiarCamposDestino() {
-                $('#bodega_destino_id').val('');
-                $('#ubicacion_destino_id').empty().append(
-                    '<option value="">Seleccione primero una bodega...</option>');
-                $('#subdivision_percha_destino_id').empty().append('<option value="">Ninguna</option>');
-                $('#fila_destino_id').empty().append('<option value="">Ninguna</option>');
-                $('#cajon_destino_id').empty().append('<option value="">Ninguno</option>');
-            }
+                $('#subdivision_destino').html('<option value="">Ninguna</option>');
 
-            function cargarSubdivisionesPorFila(ubicacionId, selectId) {
-                $.ajax({
-                    url: `/admin/inventarios/api/subdivisiones_por_fila/${ubicacionId}`,
-                    method: 'GET',
-                    success: function(data) {
-                        const select = $(`#${selectId}`);
-                        select.empty().append('<option value="">Ninguna</option>');
-                        data.forEach(sub => {
-                            select.append(`<option value="${sub.id}">${sub.nombre}</option>`);
+                if (!cajonId) return;
+
+                $.get(
+                    `{{ url('admin/transferencias/api/subdivisiones-cajon') }}/${cajonId}`,
+                    function(data) {
+                        let html = '<option value="">Ninguna</option>';
+                        data.forEach(s => {
+                            html += `<option value="${s.nombre}">${s.nombre}</option>`;
                         });
-                    },
-                    error: function(xhr) {
-                        console.error('❌ Error al cargar subdivisiones:', xhr);
+                        $('#subdivision_destino').html(html);
                     }
-                });
-            }
-
-            function cargarFilasPorSubPercha(subdivisionId, selectId) {
-                $.ajax({
-                    url: `/admin/inventarios/api/filas_por_sub_percha/${subdivisionId}`,
-                    method: 'GET',
-                    success: function(data) {
-                        const select = $(`#${selectId}`);
-                        select.empty().append('<option value="">Ninguna</option>');
-                        data.forEach(fila => {
-                            select.append(`<option value="${fila.id}">${fila.nombre}</option>`);
-                        });
-                    },
-                    error: function(xhr) {
-                        console.error('❌ Error al cargar filas:', xhr);
-                    }
-                });
-            }
-
-            function cargarCajones(ubicacionId, filaNumero, selectId) {
-                $.ajax({
-                    url: `/admin/inventarios/api/cajones/${ubicacionId}/${filaNumero}`,
-                    method: 'GET',
-                    success: function(data) {
-                        const select = $(`#${selectId}`);
-                        select.empty().append('<option value="">Ninguno</option>');
-                        data.forEach(cajon => {
-                            select.append(
-                                `<option value="${cajon.id}">${cajon.nombre}</option>`);
-                        });
-                    },
-                    error: function(xhr) {
-                        console.error('❌ Error al cargar cajones:', xhr);
-                    }
-                });
-            }
-
-            // ==============================================
-            // MODAL: Eliminar item sin stock
-            // ==============================================
-            $('#btnEliminarItemAnterior').click(function() {
-                console.log('🗑️ Eliminando item sin stock y reintentando...');
-
-                $('#modalItemSinStock').modal('hide');
-
-                // Agregar campos ocultos para la decisión
-                $('#formTransferencia').append(
-                    `<input type="hidden" name="accion_item_anterior" value="eliminar">`
                 );
-                $('#formTransferencia').append(
-                    `<input type="hidden" name="inventario_reemplazado_id" value="${inventarioReemplazadoId}">`
-                );
-
-                // Reenviar formulario
-                $('#formTransferencia').submit();
             });
 
-            // ==============================================
-            // ENVIAR FORMULARIO
-            // ==============================================
-            $('#formTransferencia').submit(function(e) {
+            // ===============================
+            // FORMULARIO
+            // ===============================
+            $('#formTransferencia').on('submit', function(e) {
                 e.preventDefault();
 
-                // Validar cantidad
-                const cantidad = parseInt($('#cantidad').val());
-                const stockDisponible = parseInt($('#stock_disponible').text());
-                if (cantidad > stockDisponible) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Stock Insuficiente',
-                        text: `La cantidad no puede superar el stock disponible (${stockDisponible})`
-                    });
-                    return;
-                }
+                // Datos seleccionados
+                const itemText = $('#item_id option:selected').text();
+                const cantidad = $('#cantidad').val();
+                const unidad = $('#item_id option:selected').data('unidad_medida') ?? 'unidades';
 
-                const formData = $(this).serialize();
-                console.log('📤 Enviando formulario:', formData);
+                const bodegaOrigen = $('#bodega_origen_id option:selected').text();
+                const bodegaDestino = $('#bodega_destino_id option:selected').text();
 
-                $.ajax({
-                    url: '{{ route('admin.transferencias.store') }}',
-                    method: 'POST',
-                    data: formData,
-                    success: function(response) {
-                        console.log('✅ Transferencia creada:', response);
-                        Swal.fire({
-                            icon: 'success',
-                            title: 'Transferencia Creada',
-                            text: response.message,
-                            showConfirmButton: false,
-                            timer: 2000
-                        }).then(() => {
-                            window.location.href =
-                                '{{ route('admin.transferencias.index') }}';
-                        });
-                    },
-                    error: function(xhr) {
-                        console.error('❌ Error al crear transferencia:', xhr);
+                const htmlResumen = `
+        <div style="text-align:left">
+            <p><strong>Item:</strong> ${itemText}</p>
+            <p><strong>Cantidad:</strong> ${cantidad} ${unidad}</p>
+            <p><strong>Desde:</strong> ${bodegaOrigen}</p>
+            <p><strong>Hacia:</strong> ${bodegaDestino}</p>
+        </div>
+    `;
 
-                        // Caso 1: Decisión requerida (item sin stock en destino)
-                        if (xhr.status === 409 && xhr.responseJSON.status ===
-                            'decision_required') {
-                            inventarioReemplazadoId = xhr.responseJSON
-                                .inventario_reemplazado_id;
-                            const item = xhr.responseJSON.item;
+                Swal.fire({
+                    title: '¿Confirmar transferencia?',
+                    html: htmlResumen,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Sí, ejecutar',
+                    cancelButtonText: 'Cancelar'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        ejecutarTransferencia();
+                    }
+                });
+            });
 
+            function ejecutarTransferencia() {
+                const formData = $('#formTransferencia').serialize();
+
+                $.post("{{ route('admin.transferencias.store') }}", formData)
+                    .done(function(resp) {
+                        Swal.fire('Éxito', resp.message, 'success')
+                            .then(() => window.location.href = "{{ route('admin.transferencias.index') }}");
+                    })
+                    .fail(function(xhr) {
+                        if (xhr.status === 409) {
+                            inventarioReemplazadoId = xhr.responseJSON.inventario_reemplazado_id;
                             $('#item_ocupante_info').text(
-                                `${item.codigo} - ${item.nombre} (Sin stock)`
-                            );
+                                `${xhr.responseJSON.item.codigo} - ${xhr.responseJSON.item.nombre}`);
                             $('#modalItemSinStock').modal('show');
                             return;
                         }
 
-                        // Caso 2: Error normal
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: xhr.responseJSON?.message ||
-                                'Error al crear la transferencia'
-                        });
-                    }
-                });
+                        const errorMsg = xhr.responseJSON?.message || 'No se pudo crear la transferencia';
+                        Swal.fire('Error', errorMsg, 'error');
+                    });
+            }
+
+            // ===============================
+            // MODAL: ELIMINAR ITEM SIN STOCK
+            // ===============================
+            $('#btnEliminarItemAnterior').on('click', function() {
+                if (!inventarioReemplazadoId) return;
+
+                const formData = $('#formTransferencia').serialize() +
+                    `&accion_item_anterior=eliminar&inventario_reemplazado_id=${inventarioReemplazadoId}`;
+
+                $.post("{{ route('admin.transferencias.store') }}", formData)
+                    .done(function(resp) {
+                        $('#modalItemSinStock').modal('hide');
+                        Swal.fire('Éxito', resp.message, 'success')
+                            .then(() => window.location.href =
+                                "{{ route('admin.transferencias.index') }}");
+                    })
+                    .fail(function(xhr) {
+                        $('#modalItemSinStock').modal('hide');
+                        const errorMsg = xhr.responseJSON?.message ||
+                            'Error al procesar la transferencia';
+                        Swal.fire('Error', errorMsg, 'error');
+                    });
             });
+
+            // ===============================
+            // FUNCIONES AUXILIARES
+            // ===============================
+            function limpiarCamposOrigen() {
+                $('#campos_origen').hide();
+                $('#stock_disponible').text('0');
+            }
+
+            function limpiarCamposDestino() {
+                $('#bodega_destino_id').val('');
+                $('#ubicacion_destino_id').html('<option value="">Seleccione bodega</option>');
+                limpiarSubdivisionesDestino();
+            }
+
+            function limpiarSubdivisionesDestino() {
+                $('#subdivision_percha_destino_id').html('<option value="">Ninguna</option>');
+                $('#fila_destino_id').html('<option value="">Ninguna</option>');
+                $('#cajon_destino_id').html('<option value="">Ninguno</option>');
+                $('#subdivision_destino').html('<option value="">Ninguna</option>');
+            }
         });
     </script>
 @stop

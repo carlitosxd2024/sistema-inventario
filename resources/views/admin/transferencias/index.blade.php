@@ -18,31 +18,7 @@
 @section('content')
     {{-- Tarjetas de Estadísticas --}}
     <div class="row mb-3">
-        <div class="col-lg-3 col-6">
-            <div class="small-box bg-warning">
-                <div class="inner">
-                    <h3>{{ $estadisticas['pendientes'] }}</h3>
-                    <p>Pendientes</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-clock"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-6">
-            <div class="small-box bg-info">
-                <div class="inner">
-                    <h3>{{ $estadisticas['aprobadas'] }}</h3>
-                    <p>Aprobadas</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-3 col-6">
+        <div class="col-lg-4 col-6">
             <div class="small-box bg-success">
                 <div class="inner">
                     <h3>{{ $estadisticas['completadas'] }}</h3>
@@ -54,29 +30,10 @@
             </div>
         </div>
 
-        <div class="col-lg-3 col-6">
-            <div class="small-box bg-danger">
-                <div class="inner">
-                    <h3>{{ $estadisticas['rechazadas'] }}</h3>
-                    <p>Rechazadas</p>
-                </div>
-                <div class="icon">
-                    <i class="fas fa-times-circle"></i>
-                </div>
-            </div>
-        </div>
+
     </div>
 
-    {{-- Filtros --}}
     <div class="card card-outline card-primary collapsed-card">
-        <div class="card-header">
-            <h3 class="card-title"><i class="fas fa-filter"></i> Filtros de Búsqueda</h3>
-            <div class="card-tools">
-                <button type="button" class="btn btn-tool" data-card-widget="collapse">
-                    <i class="fas fa-plus"></i>
-                </button>
-            </div>
-        </div>
         <div class="card-body">
             <form method="GET" action="{{ route('admin.transferencias.index') }}">
                 <div class="row">
@@ -85,32 +42,17 @@
                             <label>Estado</label>
                             <select name="estado" class="form-control">
                                 <option value="">Todos</option>
-                                <option value="pendiente" {{ request('estado') == 'pendiente' ? 'selected' : '' }}>Pendiente
-                                </option>
-                                <option value="aprobada" {{ request('estado') == 'aprobada' ? 'selected' : '' }}>Aprobada
-                                </option>
+                                <option value="sin_ejecutar" {{ request('estado') == 'sin_ejecutar' ? 'selected' : '' }}>Sin
+                                    Ejecutar</option>
                                 <option value="completada" {{ request('estado') == 'completada' ? 'selected' : '' }}>
                                     Completada</option>
-                                <option value="rechazada" {{ request('estado') == 'rechazada' ? 'selected' : '' }}>Rechazada
+                                <option value="cancelada" {{ request('estado') == 'cancelada' ? 'selected' : '' }}>Cancelada
                                 </option>
                             </select>
                         </div>
                     </div>
 
-                    <div class="col-md-3">
-                        <div class="form-group">
-                            <label>Bodega Origen</label>
-                            <select name="bodega_origen_id" class="form-control">
-                                <option value="">Todas</option>
-                                @foreach ($bodegas as $bodega)
-                                    <option value="{{ $bodega->id }}"
-                                        {{ request('bodega_origen_id') == $bodega->id ? 'selected' : '' }}>
-                                        {{ $bodega->nombre }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
+
 
                     <div class="col-md-3">
                         <div class="form-group">
@@ -137,7 +79,15 @@
                 </div>
 
                 <div class="row">
-                    <div class="col-md-12 text-right">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Fecha Hasta</label>
+                            <input type="date" name="fecha_hasta" class="form-control"
+                                value="{{ request('fecha_hasta') }}">
+                        </div>
+                    </div>
+
+                    <div class="col-md-9 text-right align-self-end">
                         <button type="submit" class="btn btn-primary">
                             <i class="fas fa-search"></i> Buscar
                         </button>
@@ -152,72 +102,54 @@
 
     {{-- Tabla de Transferencias --}}
     <div class="card">
-        <div class="card-body table-responsive">
-            <table id="tablaTransferencias" class="table table-striped table-hover">
+        <div class="card-body">
+            <table id="tablaTransferencias" class="table table-striped table-hover table-sm">
                 <thead class="bg-primary">
                     <tr>
-                        <th>Código</th>
-                        <th>Fecha Solicitud</th>
-                        <th>Item</th>
-                        <th>Cantidad</th>
-                        <th>Bodega Origen</th>
-                        <th>Bodega Destino</th>
-                        <th>Solicitante</th>
-                        <th>Estado</th>
-                        <th>Acciones</th>
+                        <th class="text-center">Código</th>
+                        <th class="text-center">Item</th>
+                        <th class="text-center">Cantidad</th>
+                        <th class="text-center">Bodega Origen</th>
+                        <th class="text-center">Bodega Destino</th>
+                        <th class="text-center">Fecha Transferencia</th>
+                        <th class="text-center">Estado</th>
+                        <th class="text-center no-export">Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($transferencias as $transferencia)
                         <tr>
-                            <td>
+                            <td class="text-center">
                                 <strong>{{ $transferencia->codigo_transferencia }}</strong>
                             </td>
-                            <td>{{ $transferencia->fecha_solicitud->format('d/m/Y H:i') }}</td>
                             <td>
                                 <strong>{{ $transferencia->item->codigo }}</strong><br>
                                 <small>{{ $transferencia->item->nombre }}</small>
                             </td>
                             <td class="text-center">
-                                <span class="badge badge-secondary">{{ $transferencia->cantidad }}</span>
+                                <span class="badge badge-info">{{ $transferencia->cantidad }}</span>
                             </td>
-                            <td>
+                            <td class="text-center">
                                 <i class="fas fa-warehouse text-muted"></i>
                                 {{ $transferencia->bodegaOrigen->nombre }}
                             </td>
-                            <td>
+                            <td class="text-center">
                                 <i class="fas fa-warehouse text-muted"></i>
                                 {{ $transferencia->bodegaDestino->nombre }}
                             </td>
-                            <td>{{ $transferencia->usuarioSolicitante->name }}</td>
-                            <td>{!! $transferencia->getBadgeEstado() !!}</td>
-                            <td class="text-nowrap">
+                            <td class="text-center">
+                                {{ $transferencia->fecha_transferencia ? $transferencia->fecha_transferencia->format('d/m/Y H:i') : '-' }}
+                            </td>
+                            <td class="text-center">{!! $transferencia->getBadgeEstado() !!}</td>
+                            <td class="text-center text-nowrap">
                                 <a href="{{ route('admin.transferencias.show', $transferencia->id) }}"
                                     class="btn btn-sm btn-info" title="Ver Detalles">
                                     <i class="fas fa-eye"></i>
                                 </a>
 
-                                @if ($transferencia->estado == 'pendiente' && auth()->user()->can('aprobar transferencias'))
-                                    <button onclick="aprobarTransferencia({{ $transferencia->id }})"
-                                        class="btn btn-sm btn-success" title="Aprobar">
-                                        <i class="fas fa-check"></i>
-                                    </button>
-                                    <button onclick="rechazarTransferencia({{ $transferencia->id }})"
-                                        class="btn btn-sm btn-danger" title="Rechazar">
-                                        <i class="fas fa-times"></i>
-                                    </button>
-                                @endif
-
-                                @if ($transferencia->estado == 'aprobada' && auth()->user()->can('completar transferencias'))
-                                    <button onclick="completarTransferencia({{ $transferencia->id }})"
-                                        class="btn btn-sm btn-primary" title="Completar">
-                                        <i class="fas fa-truck"></i>
-                                    </button>
-                                @endif
-
-                                @if (in_array($transferencia->estado, ['pendiente', 'aprobada']) && auth()->user()->can('cancelar transferencias'))
+                                @if (is_null($transferencia->estado))
                                     <button onclick="cancelarTransferencia({{ $transferencia->id }})"
-                                        class="btn btn-sm btn-secondary" title="Cancelar">
+                                        class="btn btn-sm btn-danger" title="Cancelar">
                                         <i class="fas fa-ban"></i>
                                     </button>
                                 @endif
@@ -225,20 +157,21 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center">No hay transferencias registradas</td>
+                            <td colspan="8" class="text-center text-muted">
+                                <i class="fas fa-inbox fa-3x mb-2"></i><br>
+                                No hay transferencias registradas
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
-
-            <div class="mt-3">
-                {{ $transferencias->links() }}
-            </div>
         </div>
     </div>
 @stop
 
 @section('css')
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.bootstrap4.min.css">
     <style>
         .small-box h3 {
             font-size: 2.2rem;
@@ -247,168 +180,87 @@
         .table-hover tbody tr:hover {
             background-color: #f5f5f5;
         }
+
+        .dt-buttons .btn {
+            margin-right: 8px;
+        }
     </style>
 @stop
 
 @section('js')
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.bootstrap4.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
+
     <script>
-        // Aprobar Transferencia
-        function aprobarTransferencia(id) {
-            Swal.fire({
-                title: '¿Aprobar Transferencia?',
-                html: `
-                    <div class="form-group">
-                        <label>Observaciones (opcional)</label>
-                        <textarea id="observaciones" class="form-control" rows="3" placeholder="Ingrese observaciones..."></textarea>
-                    </div>
-                `,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#28a745',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Sí, aprobar',
-                cancelButtonText: 'Cancelar',
-                preConfirm: () => {
-                    return {
-                        observaciones: document.getElementById('observaciones').value
-                    };
-                }
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: `/admin/transferencias/${id}/aprobar`,
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+        $(document).ready(function() {
+            @if ($transferencias->count() > 0)
+                try {
+                    let table = $('#tablaTransferencias').DataTable({
+                        responsive: true,
+                        language: {
+                            emptyTable: "No hay información",
+                            info: "Mostrando _START_ a _END_ de _TOTAL_ transferencias",
+                            infoEmpty: "Mostrando 0 a 0 de 0 transferencias",
+                            infoFiltered: "(Filtrado de _MAX_ total transferencias)",
+                            lengthMenu: "Mostrar _MENU_ transferencias",
+                            search: "Buscar:",
+                            zeroRecords: "Sin resultados encontrados",
+                            paginate: {
+                                first: "Primero",
+                                last: "Último",
+                                next: "Siguiente",
+                                previous: "Anterior"
+                            }
                         },
-                        data: {
-                            observaciones: result.value.observaciones
-                        },
-                        success: function(response) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Aprobada',
-                                text: response.message,
-                                showConfirmButton: false,
-                                timer: 2000
-                            }).then(() => {
-                                location.reload();
-                            });
-                        },
-                        error: function(xhr) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: xhr.responseJSON?.message ||
-                                    'Error al aprobar la transferencia'
-                            });
-                        }
+                        order: [
+                            [0, 'asc']
+                        ], // Ordenar por código descendente
+                        pageLength: 25,
+                        columnDefs: [{
+                            orderable: false,
+                            targets: 7 // Columna de acciones
+                        }],
+                        dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
+                        buttons: [{
+                            extend: 'excelHtml5',
+                            text: '<i class="fas fa-file-excel"></i> Excel',
+                            className: 'btn btn-success btn-sm',
+                            filename: 'Transferencias_' + new Date().toISOString().split('T')[0],
+                            title: 'Reporte de Transferencias',
+                            exportOptions: {
+                                columns: ':not(.no-export)'
+                            }
+                        }, {
+                            extend: 'pdfHtml5',
+                            text: '<i class="fas fa-file-pdf"></i> PDF',
+                            className: 'btn btn-danger btn-sm',
+                            filename: 'Transferencias_' + new Date().toISOString().split('T')[0],
+                            title: 'Reporte de Transferencias',
+                            orientation: 'landscape',
+                            pageSize: 'A4',
+                            exportOptions: {
+                                columns: ':not(.no-export)'
+                            }
+                        }],
+                        destroy: true
                     });
-                }
-            });
-        }
 
-        // Rechazar Transferencia
-        function rechazarTransferencia(id) {
-            Swal.fire({
-                title: '¿Rechazar Transferencia?',
-                html: `
-                    <div class="form-group">
-                        <label>Motivo del rechazo *</label>
-                        <textarea id="motivo_rechazo" class="form-control" rows="3" placeholder="Ingrese el motivo del rechazo..." required></textarea>
-                    </div>
-                `,
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#dc3545',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Rechazar',
-                cancelButtonText: 'Cancelar',
-                preConfirm: () => {
-                    const motivo = document.getElementById('motivo_rechazo').value;
-                    if (!motivo) {
-                        Swal.showValidationMessage('Debe indicar el motivo del rechazo');
-                        return false;
-                    }
-                    return {
-                        motivo_rechazo: motivo
-                    };
-                }
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: `/admin/transferencias/${id}/rechazar`,
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                        },
-                        data: result.value,
-                        success: function(response) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Rechazada',
-                                text: response.message,
-                                showConfirmButton: false,
-                                timer: 2000
-                            }).then(() => {
-                                location.reload();
-                            });
-                        },
-                        error: function(xhr) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: xhr.responseJSON?.message ||
-                                    'Error al rechazar la transferencia'
-                            });
-                        }
-                    });
-                }
-            });
-        }
 
-        // Completar Transferencia
-        function completarTransferencia(id) {
-            Swal.fire({
-                title: '¿Completar Transferencia?',
-                text: 'Se ejecutará el movimiento físico del inventario',
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#007bff',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Sí, completar',
-                cancelButtonText: 'Cancelar'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    $.ajax({
-                        url: `/admin/transferencias/${id}/completar`,
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                        },
-                        success: function(response) {
-                            Swal.fire({
-                                icon: 'success',
-                                title: 'Completada',
-                                text: response.message,
-                                showConfirmButton: false,
-                                timer: 2000
-                            }).then(() => {
-                                location.reload();
-                            });
-                        },
-                        error: function(xhr) {
-                            Swal.fire({
-                                icon: 'error',
-                                title: 'Error',
-                                text: xhr.responseJSON?.message ||
-                                    'Error al completar la transferencia'
-                            });
-                        }
-                    });
+
+
+
+                } catch (error) {
+                    console.error('Error inicializando DataTable:', error);
                 }
-            });
-        }
+            @endif
+        });
 
         // Cancelar Transferencia
         function cancelarTransferencia(id) {
@@ -417,8 +269,8 @@
                 text: 'Esta acción no se puede deshacer',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#6c757d',
-                cancelButtonColor: '#007bff',
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6c757d',
                 confirmButtonText: 'Sí, cancelar',
                 cancelButtonText: 'No'
             }).then((result) => {
@@ -452,18 +304,5 @@
                 }
             });
         }
-
-        $(document).ready(function() {
-            $('#tablaTransferencias').DataTable({
-                language: {
-                    url: '//cdn.datatables.net/plug-ins/1.13.7/i18n/es-ES.json'
-                },
-                order: [
-                    [1, 'desc']
-                ],
-                responsive: true,
-                pageLength: 25
-            });
-        });
     </script>
 @stop

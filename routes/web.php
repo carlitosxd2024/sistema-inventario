@@ -272,62 +272,77 @@ Route::middleware(['auth'])->group(function () {
 
 });
 //==========================================
-// RUTAS DE TRANSFERENCIAS ENTRE BODEGAS
+//  RUTAS API DE TRANSFERENCIAS
 //==========================================
+Route::middleware(['auth'])->prefix('admin/transferencias/api')->name('admin.transferencias.api.')->group(function () {
 
-// API SIN PERMISOS (debe ir primero)
-Route::middleware(['auth'])->group(function () {
+    //  Items de una bodega específica (NUEVA RUTA)
     Route::get(
-        'admin/transferencias/ubicaciones-con-stock/{itemId}/{bodegaId}',
-        [App\Http\Controllers\TransferenciaController::class, 'getUbicacionesConStock']
-    )->name('admin.transferencias.ubicaciones_con_stock');
+        'items-bodega/{bodegaId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getItemsBodega']
+    )->name('items_bodega');
 
+    //  Ubicación actual del item (origen)
+    Route::get(
+        'ubicacion-actual-item/{itemId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getUbicacionActualItem']
+    )->name('ubicacion_actual_item');
+
+    //  Ubicaciones de una bodega
+    Route::get(
+        'ubicaciones/{bodegaId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getUbicaciones']
+    )->name('ubicaciones');
+
+    //  Subdivisiones de percha (PerchaFila) de una ubicación
+    Route::get(
+        'subdivisiones/{ubicacionId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getSubdivisiones']
+    )->name('subdivisiones');
+
+    //  Filas de una subdivisión de percha
+    Route::get(
+        'filas/{subdivisionId}',
+        [App\Http\Controllers\TransferenciaController::class, 'getFilas']
+    )->name('filas');
+
+    //  Cajones de una fila específica dentro de una subdivisión
+    Route::get(
+        'cajones/{subdivisionId}/{filaNumero}',
+        [App\Http\Controllers\TransferenciaController::class, 'getCajones']
+    )->name('cajones');
+
+    //  Subdivisiones de cajón
+    Route::get(
+        'subdivisiones-cajon/{cajon}',
+        [App\Http\Controllers\TransferenciaController::class, 'getSubdivisionesCajon']
+    )->name('subdivisiones_cajon');
 });
 
-// RUTAS PRINCIPALES CON PERMISOS
-Route::middleware(['auth'])->group(function () {
+//==========================================
+// RUTAS DE TRANSFERENCIAS PRINCIPALES
+//==========================================
+Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transferencias.')->group(function () {
 
     // Listado
-    Route::get(
-        'admin/transferencias',
-        [App\Http\Controllers\TransferenciaController::class, 'index']
-    )->name('admin.transferencias.index');
+    Route::get('/', [App\Http\Controllers\TransferenciaController::class, 'index'])
+        ->name('index');
 
     // Crear
-    Route::get(
-        'admin/transferencias/create',
-        [App\Http\Controllers\TransferenciaController::class, 'create']
-    )->name('admin.transferencias.create');
+    Route::get('create', [App\Http\Controllers\TransferenciaController::class, 'create'])
+        ->name('create');
 
-    Route::post(
-        'admin/transferencias/store',
-        [App\Http\Controllers\TransferenciaController::class, 'store']
-    )->name('admin.transferencias.store');
+    Route::post('store', [App\Http\Controllers\TransferenciaController::class, 'store'])
+        ->name('store');
 
-    // Acciones
-    Route::post(
-        'admin/transferencias/{id}/aprobar',
-        [App\Http\Controllers\TransferenciaController::class, 'aprobar']
-    )->name('admin.transferencias.aprobar');
+    // Acciones con ID específico
+    Route::post('{id}/ejecutar', [App\Http\Controllers\TransferenciaController::class, 'ejecutar'])
+        ->name('ejecutar');
 
-    Route::post(
-        'admin/transferencias/{id}/rechazar',
-        [App\Http\Controllers\TransferenciaController::class, 'rechazar']
-    )->name('admin.transferencias.rechazar');
+    Route::post('{id}/cancelar', [App\Http\Controllers\TransferenciaController::class, 'cancelar'])
+        ->name('cancelar');
 
-    Route::post(
-        'admin/transferencias/{id}/completar',
-        [App\Http\Controllers\TransferenciaController::class, 'completar']
-    )->name('admin.transferencias.completar');
-
-    Route::post(
-        'admin/transferencias/{id}/cancelar',
-        [App\Http\Controllers\TransferenciaController::class, 'cancelar']
-    )->name('admin.transferencias.cancelar');
-
-    // Detalles (DEBE IR AL FINAL)
-    Route::get(
-        'admin/transferencias/{id}',
-        [App\Http\Controllers\TransferenciaController::class, 'show']
-    )->name('admin.transferencias.show');
+    // Ver detalles (al final, ruta genérica)
+    Route::get('{id}', [App\Http\Controllers\TransferenciaController::class, 'show'])
+        ->name('show');
 });

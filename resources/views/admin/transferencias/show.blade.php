@@ -18,7 +18,7 @@
 @section('content')
     <div class="row">
         {{-- Información Principal --}}
-        <div class="col-md-8">
+        <div class="col-md-12">
             <div class="card card-primary">
                 <div class="card-header">
                     <h3 class="card-title">Información de la Transferencia</h3>
@@ -30,11 +30,7 @@
                                 <dt><i class="fas fa-barcode"></i> Código</dt>
                                 <dd><strong class="text-primary">{{ $transferencia->codigo_transferencia }}</strong></dd>
 
-                                <dt><i class="fas fa-calendar"></i> Fecha de Solicitud</dt>
-                                <dd>{{ $transferencia->fecha_solicitud->format('d/m/Y H:i:s') }}</dd>
-
-                                <dt><i class="fas fa-user"></i> Solicitante</dt>
-                                <dd>{{ $transferencia->usuarioSolicitante->name }}</dd>
+                              
 
                                 <dt><i class="fas fa-box"></i> Item</dt>
                                 <dd>
@@ -52,28 +48,14 @@
                                 <dt><i class="fas fa-flag"></i> Estado</dt>
                                 <dd>{!! $transferencia->getBadgeEstado() !!}</dd>
 
-                                @if ($transferencia->usuario_autoriza_id)
-                                    <dt><i class="fas fa-user-check"></i> Autorizado por</dt>
-                                    <dd>{{ $transferencia->usuarioAutoriza->name }}</dd>
-
-                                    <dt><i class="fas fa-calendar-check"></i> Fecha de Autorización</dt>
-                                    <dd>{{ $transferencia->fecha_autorizacion->format('d/m/Y H:i:s') }}</dd>
-                                @endif
+                           
 
                                 @if ($transferencia->fecha_completada)
                                     <dt><i class="fas fa-calendar-check"></i> Fecha de Completado</dt>
                                     <dd>{{ $transferencia->fecha_completada->format('d/m/Y H:i:s') }}</dd>
                                 @endif
 
-                                @if ($transferencia->observaciones)
-                                    <dt><i class="fas fa-comment"></i> Observaciones</dt>
-                                    <dd>{{ $transferencia->observaciones }}</dd>
-                                @endif
-
-                                @if ($transferencia->motivo_rechazo)
-                                    <dt><i class="fas fa-exclamation-triangle text-danger"></i> Motivo de Rechazo</dt>
-                                    <dd class="text-danger">{{ $transferencia->motivo_rechazo }}</dd>
-                                @endif
+                             
                             </dl>
                         </div>
                     </div>
@@ -178,106 +160,9 @@
 
         {{-- Panel de Acciones --}}
         <div class="col-md-4">
-            <div class="card card-secondary">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-cogs"></i> Acciones</h3>
-                </div>
-                <div class="card-body">
-                    @if ($transferencia->estado == 'pendiente' && auth()->user()->can('aprobar transferencias'))
-                        <button onclick="aprobarTransferencia()" class="btn btn-success btn-block mb-2">
-                            <i class="fas fa-check"></i> Aprobar Transferencia
-                        </button>
-                        <button onclick="rechazarTransferencia()" class="btn btn-danger btn-block mb-2">
-                            <i class="fas fa-times"></i> Rechazar Transferencia
-                        </button>
-                    @endif
 
-                    @if ($transferencia->estado == 'aprobada' && auth()->user()->can('completar transferencias'))
-                        <button onclick="completarTransferencia()" class="btn btn-primary btn-block mb-2">
-                            <i class="fas fa-truck"></i> Completar Transferencia
-                        </button>
-                    @endif
 
-                    @if (in_array($transferencia->estado, ['pendiente', 'aprobada']) && auth()->user()->can('cancelar transferencias'))
-                        <button onclick="cancelarTransferencia()" class="btn btn-secondary btn-block mb-2">
-                            <i class="fas fa-ban"></i> Cancelar Transferencia
-                        </button>
-                    @endif
-
-                    <hr>
-
-                    <a href="{{ route('admin.transferencias.index') }}" class="btn btn-default btn-block">
-                        <i class="fas fa-arrow-left"></i> Volver al Listado
-                    </a>
-                </div>
-            </div>
-
-            {{-- Timeline --}}
-            <div class="card card-info">
-                <div class="card-header">
-                    <h3 class="card-title"><i class="fas fa-history"></i> Línea de Tiempo</h3>
-                </div>
-                <div class="card-body">
-                    <div class="timeline">
-                        <div class="time-label">
-                            <span class="bg-info">{{ $transferencia->fecha_solicitud->format('d/m/Y') }}</span>
-                        </div>
-                        <div>
-                            <i class="fas fa-file bg-primary"></i>
-                            <div class="timeline-item">
-                                <span class="time"><i class="fas fa-clock"></i>
-                                    {{ $transferencia->fecha_solicitud->format('H:i') }}</span>
-                                <h3 class="timeline-header">Solicitud Creada</h3>
-                                <div class="timeline-body">
-                                    Por: {{ $transferencia->usuarioSolicitante->name }}
-                                </div>
-                            </div>
-                        </div>
-
-                        @if ($transferencia->fecha_autorizacion)
-                            <div class="time-label">
-                                <span class="bg-{{ $transferencia->estado == 'aprobada' ? 'success' : 'danger' }}">
-                                    {{ $transferencia->fecha_autorizacion->format('d/m/Y') }}
-                                </span>
-                            </div>
-                            <div>
-                                <i
-                                    class="fas fa-{{ $transferencia->estado == 'aprobada' ? 'check' : 'times' }} bg-{{ $transferencia->estado == 'aprobada' ? 'success' : 'danger' }}"></i>
-                                <div class="timeline-item">
-                                    <span class="time"><i class="fas fa-clock"></i>
-                                        {{ $transferencia->fecha_autorizacion->format('H:i') }}</span>
-                                    <h3 class="timeline-header">
-                                        {{ $transferencia->estado == 'aprobada' ? 'Aprobada' : 'Rechazada' }}</h3>
-                                    <div class="timeline-body">
-                                        Por: {{ $transferencia->usuarioAutoriza->name }}
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
-
-                        @if ($transferencia->fecha_completada)
-                            <div class="time-label">
-                                <span class="bg-success">{{ $transferencia->fecha_completada->format('d/m/Y') }}</span>
-                            </div>
-                            <div>
-                                <i class="fas fa-check-double bg-success"></i>
-                                <div class="timeline-item">
-                                    <span class="time"><i class="fas fa-clock"></i>
-                                        {{ $transferencia->fecha_completada->format('H:i') }}</span>
-                                    <h3 class="timeline-header">Transferencia Completada</h3>
-                                    <div class="timeline-body">
-                                        Movimiento físico ejecutado
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
-
-                        <div>
-                            <i class="fas fa-clock bg-gray"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
+           
         </div>
     </div>
 @stop
