@@ -10,6 +10,7 @@ class SolicitudesExport implements WithMultipleSheets
     {
         return [
             new ComprasHojaExport(),
+            new SuministrosHojaExport(),
             new TemporalesHojaExport(),
         ];
     }

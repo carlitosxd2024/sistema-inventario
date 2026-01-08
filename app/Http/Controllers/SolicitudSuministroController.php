@@ -25,7 +25,13 @@ class SolicitudSuministroController extends Controller
                     });
                 }
             ], 'stock')
-            ->withCount('inventarios')
+            ->withCount([
+                'inventarios as existe_en_matriz' => function ($query) {
+                    $query->whereHas('bodega', function ($q) {
+                        $q->whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ']);
+                    })->whereNotNull('ubicacion_id');
+                }
+            ])
             ->get();
 
         $bodegasDestino = Bodega::where('estado', '1')

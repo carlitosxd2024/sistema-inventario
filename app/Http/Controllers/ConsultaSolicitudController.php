@@ -57,14 +57,46 @@ class ConsultaSolicitudController extends Controller
             }
 
             // Mapeamos los detalles para enviarlos como un array limpio
-            $listaProductos = $solicitud->detalles->map(function ($detalle) {
+            $listaProductos = $solicitud->detalles->map(function ($detalle) use ($esBodeguero) {
+
+                $ubicacionTexto = null;
+
+                if ($esBodeguero) {
+                    // Buscamos el inventario específicamente en la BODEGA MATRIZ
+                    $inv = Inventario::with(['ubicacion', 'subdivisionPercha', 'fila', 'cajon'])
+                        ->where('item_id', $detalle->item_id)
+                        ->whereHas('bodega', function ($q) {
+                            $q->whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ']);
+                        })
+                        ->first();
+
+                    if ($inv) {
+                        $partes = [];
+                        if ($inv->ubicacion)
+                            $partes[] = $inv->ubicacion->nombre_principal;
+                        if ($inv->subdivisionPercha)
+                            $partes[] = "Sub-Percha: " . $inv->subdivisionPercha->nombre;
+                        if ($inv->fila_id)
+                            $partes[] = "Fila: " . $inv->fila_id; // O $inv->fila->nombre si es relación
+                        if ($inv->cajon)
+                            $partes[] = "Cajón: " . $inv->cajon->nombre_cajon;
+                        if ($inv->subdivision)
+                            $partes[] = "Sub: " . $inv->subdivision;
+
+                        $ubicacionTexto = !empty($partes) ? implode(' | ', $partes) : 'Sin ubicación definida';
+                    } else {
+                        $ubicacionTexto = 'No registrado en Matriz';
+                    }
+                }
+
                 return [
                     'nombre' => $detalle->item->nombre,
                     'cantidad' => $detalle->cantidad,
                     'codigo_item' => $detalle->item->codigo,
                     'marca' => $detalle->item->marca,
                     'modelo' => $detalle->item->modelo,
-                    'unidad' => $detalle->item->unidadMedida
+                    'unidad' => $detalle->item->unidadMedida,
+                    'ubicacion' => $ubicacionTexto
                 ];
             });
 
@@ -120,7 +152,7 @@ class ConsultaSolicitudController extends Controller
                             $partes[] = $inv->ubicacion->nombre_principal;
                         if ($inv->subdivisionPercha)
                             $partes[] = "Sub-Percha: " . $inv->subdivisionPercha->nombre;
-                        if ($inv->fila)
+                        if ($inv->fila_id)
                             $partes[] = "Fila: " . $inv->fila_id;
                         if ($inv->cajon)
                             $partes[] = "Cajón: " . $inv->cajon->nombre_cajon;

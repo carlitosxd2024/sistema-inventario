@@ -73,7 +73,7 @@
                                             data-unidad="{{ $producto->unidadMedida->nombre }}"
                                             data-stock="{{ $producto->stock_matriz ?? 0 }}"
                                             data-autorizacion="{{ $producto->autorizaciones }}"
-                                            data-existe-inv="{{ $producto->inventarios_count > 0 ? '1' : '0' }}">
+                                            data-existe-inv="{{ $producto->existe_en_matriz > 0 ? '1' : '0' }}">
                                             {{ $producto->codigo }} -
                                             {{ $producto->nombre }} - {{ $producto->marca->nombre }} -
                                             {{ $producto->modelo }} -
@@ -198,8 +198,8 @@
             if (existeEnInventario == '0') {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Ítem sin registro de Inventario',
-                    html: 'Este producto no ha sido vinculado a ninguna Bodega.<br>No se puede solicitar hasta que Bodega lo registre.',
+                    title: 'Ítem no parametrizado',
+                    html: 'Este producto no tiene una <b>UBICACIÓN</b> definida en la Bodega Matriz.<br>',
                     confirmButtonColor: '#f39c12'
                 });
                 return;
