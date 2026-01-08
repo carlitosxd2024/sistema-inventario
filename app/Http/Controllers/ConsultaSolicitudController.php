@@ -81,6 +81,7 @@ class ConsultaSolicitudController extends Controller
                     'descripcion' => $solicitud->descripcion,
                     'observacion' => $solicitud->observacion_revision,
                     'estado' => $solicitud->estado,
+                    'estado_impresion' => $solicitud->estado_impresion,
                     'color' => $colores[$solicitud->estado] ?? 'bg-dark',
                     'puede_procesar' => $esBodeguero
                 ]

@@ -410,10 +410,21 @@ return [
         ],
 
         [
-            'text' => 'Aprobación de Ítems',
-            'url' => 'admin/solicitudes/aprobacionItems',
-            'icon' => 'fas fa-check-circle',
-            'can' => 'Ver aprobar items',
+            'text' => 'Aprobación Solicitudes',
+            'icon' => 'fas fa-shield-alt',
+            'can' => 'Ver Modulo Aprobaciones',
+            'submenu' => [
+                [
+                    'text' => 'Solicitud de Compra',
+                    'url' => 'admin/solicitudes/aprobacionItems',
+                    'icon' => 'fas fa-shopping-cart',
+                ],
+                [
+                    'text' => 'Solicitud de Suministro',
+                    'url' => 'admin/solicitudes/aprobacionSuministros',
+                    'icon' => 'fas fa-clipboard-check',
+                ],
+            ],
         ],
 
         [

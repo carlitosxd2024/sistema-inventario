@@ -190,9 +190,8 @@
             if (existeEnInventario == '0') {
                 Swal.fire({
                     icon: 'warning',
-                    title: 'Ítem sin Registro en Matriz',
-                    html: 'Este producto no está vinculado a la <b>BODEGA MATRIZ</b>.<br>' +
-                        'Para realizar una compra, el ítem debe tener una ubicación asignada en inventarios.',
+                    title: 'Ítem no parametrizado',
+                    html: 'Este producto no tiene una <b>UBICACIÓN</b> definida en la Bodega Matriz.<br>',
                     confirmButtonColor: '#f39c12'
                 });
                 return;

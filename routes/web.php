@@ -143,13 +143,18 @@ Route::middleware(['auth', 'can:Ver solicitud suministros'])->group(function () 
 });
 
 //Ruta para Aprobacion Solicitudes Compras
-Route::middleware(['auth', 'can:Ver aprobar items'])->group(function () {
+Route::middleware(['auth', 'can:Ver Modulo Aprobaciones'])->group(function () {
     Route::get('admin/solicitudes/aprobacionItems', [App\Http\Controllers\SolicitudCompraController::class, 'aprobacionItems'])->name('admin.solicitudes.aprobacionItems');
     Route::patch('/admin/solicitud_compras/{id}/aprobar', [App\Http\Controllers\SolicitudCompraController::class, 'aprobar'])->name('admin.solicitud_compras.aprobar');
     Route::patch('/admin/solicitud_compras/{id}/rechazar', [App\Http\Controllers\SolicitudCompraController::class, 'rechazar'])->name('admin.solicitud_compras.rechazar');
     Route::get('/admin/solicitud_compras/{id}/historial', [App\Http\Controllers\SolicitudCompraController::class, 'verHistorial'])->name('admin.solicitud_compras.historial');
     Route::get('/admin/solicitud_compras/{id}/detalles', [App\Http\Controllers\SolicitudCompraController::class, 'getDetalles'])->name('admin.solicitud_compras.get_detalles');
     Route::delete('/admin/solicitud_compras/detalle/{id}', [App\Http\Controllers\SolicitudCompraController::class, 'destroyDetalle'])->name('admin.solicitud_compras.destroy_detalle');
+
+    Route::get('admin/solicitudes/aprobacionSuministros', [App\Http\Controllers\SolicitudSuministroController::class, 'aprobacionSuministros'])->name('admin.solicitudes.aprobacionSuministros');
+    Route::get('/admin/solicitudes/{id}/detalles', [App\Http\Controllers\SolicitudSuministroController::class, 'getDetalles'])->name('admin.solicitudes.get_detalles');
+    Route::delete('/admin/solicitudes/detalle/{id}', [App\Http\Controllers\SolicitudSuministroController::class, 'destroyDetalle'])->name('admin.solicitudes.destroy_detalle');
+    Route::patch('/admin/solicitud_suministro/{id}/aprobar', [App\Http\Controllers\SolicitudSuministroController::class, 'aprobar'])->name('admin.solicitud_suministro.aprobar');
 });
 
 //Ruta para Consultar Solicitudes

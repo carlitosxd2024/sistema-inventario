@@ -170,7 +170,7 @@ class SolicitudSuministroController extends Controller
                         ->update([
                             'stock' => $inventario->stock - $cantidadReal,
                             'id_auditoria' => auth()->id(),
-                            'updated_at' => now()          
+                            'updated_at' => now()
                         ]);
                 }
 
@@ -194,27 +194,67 @@ class SolicitudSuministroController extends Controller
         }
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(SolicitudSuministro $solicitudSuministro)
+    public function aprobacionSuministros()
     {
-        //
+        $solicitudes_suministro = SolicitudSuministro::with([
+            'detalles.item' => function ($query) {
+                $query->withSum('inventarios as stock_total', 'stock');
+            },
+            'usuario.departamento'
+        ])->where('estado', 'Pendiente')
+            ->latest()
+            ->get();
+
+        return view('admin.solicitudes.suministros.aprobarSuministro', compact('solicitudes_suministro'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, SolicitudSuministro $solicitudSuministro)
+    public function getDetalles($id)
     {
-        //
+        $solicitud = SolicitudSuministro::with(['detalles.item.marca', 'detalles.item.unidadMedida'])
+            ->find($id);
+
+        if (!$solicitud) {
+            return response()->json(['error' => 'Solicitud no encontrada'], 404);
+        }
+
+        return response()->json($solicitud->detalles);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(SolicitudSuministro $solicitudSuministro)
+    public function destroyDetalle($id)
     {
-        //
+        try {
+            $detalle = SolicitudSuministroDetalle::findOrFail($id);
+            $detalle->delete();
+
+            return response()->json([
+                'icon' => 'success',
+                'title' => '¡Eliminado!',
+                'text' => 'El ítem ha sido removido de la solicitud.'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'icon' => 'error',
+                'title' => 'Error',
+                'text' => 'No se pudo eliminar el ítem.'
+            ], 500);
+        }
+    }
+
+    public function aprobar($id)
+    {
+        try {
+            DB::transaction(function () use ($id) {
+
+                $solicitud = SolicitudSuministro::with('detalles')->findOrFail($id);
+
+                $solicitud->update([
+                    'estado' => 'Aprobado',
+                ]);
+            });
+
+            return redirect()->back()->with(['mensaje' => 'La solicitud ha sido aprobada.', 'icono' => 'success']);
+        } catch (\Exception $e) {
+            return redirect()->back()->with(['mensaje' => 'Error: ' . $e->getMessage(), 'icono' => 'error']);
+        }
     }
 }

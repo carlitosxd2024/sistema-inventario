@@ -293,7 +293,7 @@
 
                                 } else if (tipoActual === 'COMPRA') {
 
-                                    if (d.estado === 'Aprobado') {
+                                    if (d.estado === 'Aprobado' && d.estado_impresion === 1) {
                                         btn.show().attr('disabled', false)
                                             .removeClass('btn-primary btn-secondary')
                                             .addClass('btn-success')
@@ -303,7 +303,7 @@
                                             .off('click').on('click', function() {
                                                 confirmarRecepcionCompra(d.id);
                                             });
-                                    } else if (d.estado === 'Entregado') {
+                                    } else if (d.estado === 'Recibido') {
                                         btn.show().attr('disabled', true)
                                             .removeClass('btn-success btn-primary')
                                             .addClass('btn-secondary')

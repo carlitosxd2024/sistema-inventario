@@ -32,7 +32,7 @@ class SolicitudCompraController extends Controller
                 'inventarios as existe_en_matriz' => function ($query) {
                     $query->whereHas('bodega', function ($q) {
                         $q->whereRaw('UPPER(nombre) = ?', ['BODEGA MATRIZ']);
-                    });
+                    })->whereNotNull('ubicacion_id');
                 }
             ])
             ->get();
