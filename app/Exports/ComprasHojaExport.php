@@ -77,11 +77,36 @@ class ComprasHojaExport implements FromCollection, WithHeadings, WithMapping, Sh
                 $sheet = $event->sheet->getDelegate();
                 $ultimaFila = $this->rows + 3;
 
+                // --- Estilo del Título ---
                 $sheet->mergeCells('A1:I1');
                 $sheet->setCellValue('A1', 'CONSULTA DE SOLICITUDES DE COMPRA');
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
                 $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
+                // --- Lógica de Colores por Fila ---
+                for ($i = 4; $i <= $ultimaFila; $i++) {
+                    $estadoVal = $sheet->getCell('F' . $i)->getValue();
+                    $color = null;
+
+                    if (str_contains($estadoVal, 'Rechazado')) {
+                        $color = 'F88379'; // Rojo Intenso (Flat UI)
+                    } elseif (str_contains($estadoVal, 'Pendiente')) {
+                        $color = 'BDBDBD'; // Gris Medio (Más oscuro que el anterior)
+                    } elseif (str_contains($estadoVal, 'Aprobado')) {
+                        $color = '8BC34A'; // Verde Intenso (Success)
+                    } elseif (str_contains($estadoVal, 'Recibido')) {
+                        $color = '90CAF9'; // Celeste/Azul Brillante
+                    }
+
+                    if ($color) {
+                        $sheet->getStyle("A{$i}:I{$i}")->getFill()->applyFromArray([
+                            'fillType' => Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => $color]
+                        ]);
+                    }
+                }
+
+                // --- Bordes y Alineación General ---
                 $sheet->getStyle('A3:I' . $ultimaFila)->applyFromArray([
                     'borders' => [
                         'allBorders' => [
@@ -94,7 +119,6 @@ class ComprasHojaExport implements FromCollection, WithHeadings, WithMapping, Sh
                     ],
                 ]);
 
-                // Ajustar texto para observaciones largas
                 $sheet->getStyle('H4:I' . $ultimaFila)->getAlignment()->setWrapText(true);
             }
         ];

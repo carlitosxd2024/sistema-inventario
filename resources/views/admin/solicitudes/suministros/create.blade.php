@@ -304,7 +304,7 @@
                     if (cantidadPedida > stockDisponible) {
                         Swal.fire({
                             title: 'Stock Insuficiente',
-                            html: `En la <b>${nombreBodega}</b> solo hay <b>${stockDisponible}</b> cantidades de ${nombreProd}.<br>` +
+                            html: `En la <b>${nombreBodega}</b> hay <b>${stockDisponible}</b> cantidades de ${nombreProd}.<br>` +
                                 `La cantidad solicitada (<b>${cantidadPedida}</b>) supera lo disponible.<br>` +
                                 `<b>Seleccione otra Bodega</b>`,
                             icon: 'error',

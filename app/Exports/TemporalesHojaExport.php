@@ -68,11 +68,49 @@ class TemporalesHojaExport implements FromCollection, WithHeadings, WithMapping,
             AfterSheet::class => function (AfterSheet $event) {
                 $sheet = $event->sheet->getDelegate();
                 $ultimaFila = $this->rows + 3;
+
+                // Título
                 $sheet->mergeCells('A1:I1');
                 $sheet->setCellValue('A1', 'CONSULTA DE SOLICITUDES TEMPORALES');
                 $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
                 $sheet->getStyle('A1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle('A3:I' . $ultimaFila)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+
+                for ($i = 4; $i <= $ultimaFila; $i++) {
+                    // El estado está en la columna H (posición 8)
+                    $estadoVal = $sheet->getCell('H' . $i)->getValue();
+                    $color = null;
+
+                    if (str_contains($estadoVal, 'Pendiente')) {
+                        $color = 'BDBDBD'; // Gris Medio
+                    } elseif (str_contains($estadoVal, 'Entregado')) {
+                        $color = '8BC34A'; // Verde Lima (Tu pedido especial)
+                    } elseif (str_contains($estadoVal, 'Recibido')) {
+                        $color = '90CAF9'; // Celeste balanceado
+                    }
+
+                    if ($color) {
+                        $sheet->getStyle("A{$i}:I{$i}")->getFill()->applyFromArray([
+                            'fillType' => Fill::FILL_SOLID,
+                            'startColor' => ['rgb' => $color]
+                        ]);
+                    }
+                }
+
+                // Bordes y Alineación
+                $sheet->getStyle('A3:I' . $ultimaFila)->applyFromArray([
+                    'borders' => [
+                        'allBorders' => [
+                            'borderStyle' => Border::BORDER_THIN,
+                            'color' => ['rgb' => '000000'],
+                        ],
+                    ],
+                    'alignment' => [
+                        'vertical' => Alignment::VERTICAL_CENTER,
+                    ],
+                ]);
+
+                // Ajuste de texto para descripción
+                $sheet->getStyle('I4:I' . $ultimaFila)->getAlignment()->setWrapText(true);
             }
         ];
     }
