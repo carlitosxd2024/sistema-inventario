@@ -335,7 +335,7 @@ class ConsultaSolicitudController extends Controller
         }
 
         $fecha = now()->format('d-m-Y_H-i');
-        $nombreArchivo = "Reporte_Compras_{$fecha}.xlsx";
+        $nombreArchivo = "Reporte_Solicitudes_{$fecha}.xlsx";
 
         return Excel::download(new SolicitudesExport, $nombreArchivo);
     }
