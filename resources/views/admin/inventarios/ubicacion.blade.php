@@ -484,13 +484,13 @@
 
     <script>
         $(document).ready(function() {
-            $(document).ready(function() {
 
-                $('#a_bodega').prop('disabled', true).css({
-                    'background-color': '#e9ecef',
-                    'cursor': 'not-allowed'
-                });
+
+            $('#a_bodega').prop('disabled', true).css({
+                'background-color': '#e9ecef',
+                'cursor': 'not-allowed'
             });
+
             // Variables globales para manejar el contexto de decisión
             let contextoDecision = {
                 tipo: null,
@@ -513,87 +513,195 @@
             // ========================================
             // DATATABLE
             // ========================================
-            @if ($inventarios->count() > 0)
-                try {
-                    let table = $('#tablaInventario').DataTable({
-                        responsive: true,
-                        language: {
-                            emptyTable: "No hay información",
-                            info: "Mostrando _START_ a _END_ de _TOTAL_ items",
-                            infoEmpty: "Mostrando 0 a 0 de 0 items",
-                            infoFiltered: "(Filtrado de _MAX_ total items)",
-                            lengthMenu: "Mostrar _MENU_ items",
-                            search: "Buscar:",
-                            zeroRecords: "Sin resultados encontrados",
-                            paginate: {
-                                first: "Primero",
-                                last: "Último",
-                                next: "Siguiente",
-                                previous: "Anterior"
+            // ========================================
+            // DATATABLE CON ACTUALIZACIÓN EN TIEMPO REAL
+            // ========================================
+            try {
+                let table = $('#tablaInventario').DataTable({
+                    responsive: true,
+                    processing: false,
+                    serverSide: false,
+                    ajax: {
+                        url: '{{ route('admin.inventarios.api.datos') }}',
+                        type: 'GET',
+                        data: function(d) {
+                            const bodegaId = $('#filtroBodega').val();
+                            if (bodegaId && bodegaId !== '') {
+                                d.bodega_id = bodegaId;
                             }
                         },
-                        order: [
-                            [0, 'asc']
-                        ],
-                        pageLength: 25,
-                        columnDefs: [{
-                            orderable: false,
-                            targets: 8
-                        }],
-                        dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
-                        buttons: [{
-                            extend: 'excelHtml5',
-                            text: '<i class="fas fa-file-excel"></i> Excel',
-                            className: 'btn btn-success btn-sm',
-                            filename: 'ReporteInventario',
-                            title: 'Inventario por Ubicación',
-                            exportOptions: {
-                                columns: ':not(.no-export)'
+                        dataSrc: function(json) {
+                            // Actualizar resúmenes en tiempo real
+                            if (json.resumen) {
+                                $('.small-box.bg-primary h3').text(json.resumen.totalItems);
+                                $('.small-box.bg-success h3').text(json.resumen.disponibles);
+                                $('.small-box.bg-warning h3').text(json.resumen.stockBajo);
+                                $('.small-box.bg-danger h3').text(json.resumen.sinStock);
                             }
-                        }, {
-                            extend: 'pdfHtml5',
-                            text: '<i class="fas fa-file-pdf"></i> PDF',
-                            className: 'btn btn-danger btn-sm',
-                            filename: 'ReporteInventario',
-                            title: 'Inventario por Ubicación',
-                            orientation: 'landscape',
-                            pageSize: 'A4',
-                            exportOptions: {
-                                columns: ':not(.no-export)'
-                            }
-                        }],
-                        destroy: true
-                    });
-
-                    let filtroBodega = `
-                <div class="d-inline-flex align-items-center ml-2">
-                    <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
-                        Filtro por bodega:
-                    </label>
-                    <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-                        <option value="">--- Selecciona una ---</option>
-                        @foreach ($bodegas as $bodega)
-                            <option value="{{ $bodega->nombre }}">{{ $bodega->nombre }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            `;
-
-                    $('.dt-buttons').append(filtroBodega);
-
-                    $('#filtroBodega').on('change', function() {
-                        let valor = this.value;
-                        if (valor === '') {
-                            table.column(2).search('^$', true, false).draw();
-                        } else {
-                            table.column(2).search(valor, true, false).draw();
+                            return json.data;
                         }
-                    });
-                    table.column(2).search('^$', true, false).draw();
-                } catch (error) {
-                    console.error('Error inicializando DataTable:', error);
-                }
-            @endif
+                    },
+                    columns: [{
+                            data: 'id',
+                            className: 'text-center'
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            render: function(data) {
+                                return `<strong>${data.item_codigo}</strong><br><small>${data.item_nombre}</small>`;
+                            }
+                        },
+                        {
+                            data: 'bodega_nombre',
+                            className: 'text-center'
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            render: function(data) {
+                                return `${data.ubicacion_tipo || 'N/A'} - ${data.ubicacion_nombre || 'N/A'}`;
+                            }
+                        },
+                        {
+                            data: 'subdivision_percha_nombre',
+                            className: 'text-center',
+                            defaultContent: 'N/A'
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            render: function(data) {
+                                return data.fila_id ? `Fila ${data.fila_id}` :
+                                    '<span class="text-muted">-</span>';
+                            }
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            render: function(data) {
+                                if (!data.cajon_nombre) return '<span class="text-muted">-</span>';
+                                let html = data.cajon_nombre;
+                                if (data.subdivision) {
+                                    html +=
+                                        `<br><small class="badge badge-info">Sub: ${data.subdivision}</small>`;
+                                }
+                                return html;
+                            }
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            render: function(data) {
+                                let badgeClass = 'badge-success';
+                                if (data.stock <= 0) badgeClass = 'badge-danger';
+                                else if (data.stock <= 10) badgeClass = 'badge-warning';
+                                return `<span class="badge ${badgeClass}">${data.stock}</span>`;
+                            }
+                        },
+                        {
+                            data: null,
+                            className: 'text-center',
+                            orderable: false,
+                            render: function(data) {
+                                return `
+                        <button class="btn btn-warning btn-sm btn-reubicar" 
+                            data-id="${data.id}"
+                            data-item="${data.item_codigo} - ${data.item_nombre}"
+                            data-bodega="${data.bodega_id}"
+                            data-ubicacion="${data.ubicacion_id}"
+                            data-bodega-nombre="${data.bodega_nombre}"
+                            data-subdivision-percha="${data.subdivision_percha_id || ''}"
+                            data-fila="${data.fila_id || ''}"
+                            data-cajon="${data.cajon_id || ''}"
+                            data-subdivision="${data.subdivision || ''}"
+                            title="Reubicar Item">
+                            <i class="fas fa-exchange-alt"></i>
+                        </button>
+                        <a href="/admin/inventarios/${data.id}" class="btn btn-info btn-sm" title="Ver Detalles">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    `;
+                            }
+                        }
+                    ],
+                    language: {
+                        emptyTable: "No hay información",
+                        info: "Mostrando _START_ a _END_ de _TOTAL_ items",
+                        infoEmpty: "Mostrando 0 a 0 de 0 items",
+                        infoFiltered: "(Filtrado de _MAX_ total items)",
+                        lengthMenu: "Mostrar _MENU_ items",
+                        search: "Buscar:",
+                        zeroRecords: "Sin resultados encontrados",
+                        paginate: {
+                            first: "Primero",
+                            last: "Último",
+                            next: "Siguiente",
+                            previous: "Anterior"
+                        },
+                       
+                    },
+                    order: [
+                        [0, 'asc']
+                    ],
+                    pageLength: 25,
+                    dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
+                    buttons: [{
+                        extend: 'excelHtml5',
+                        text: '<i class="fas fa-file-excel"></i> Excel',
+                        className: 'btn btn-success btn-sm',
+                        filename: 'ReporteInventario',
+                        title: 'Inventario por Ubicación',
+                        exportOptions: {
+                            columns: ':not(:last-child)'
+                        }
+                    }, {
+                        extend: 'pdfHtml5',
+                        text: '<i class="fas fa-file-pdf"></i> PDF',
+                        className: 'btn btn-danger btn-sm',
+                        filename: 'ReporteInventario',
+                        title: 'Inventario por Ubicación',
+                        orientation: 'landscape',
+                        pageSize: 'A4',
+                        exportOptions: {
+                            columns: ':not(:last-child)'
+                        }
+                    }],
+                    destroy: true
+                });
+
+                // Filtro de bodega
+                let filtroBodega = `
+        <div class="d-inline-flex align-items-center ml-2">
+            <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+                Filtro por bodega:
+            </label>
+            <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+                <option value="">-- Selecciona una --</option>
+                @foreach ($bodegas as $bodega)
+                    <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
+                @endforeach
+            </select>
+        </div>
+    `;
+
+                $('.dt-buttons').append(filtroBodega);
+
+                // Evento del filtro - Actualización en tiempo real
+                $('#filtroBodega').on('change', function() {
+                    const bodegaId = $(this).val();
+                    console.log('🔍 Filtrando por bodega ID:', bodegaId || 'NINGUNA');
+                    table.ajax.reload(null, false);
+                });
+
+                // Recargar automáticamente cada 30 segundos
+                setInterval(function() {
+                    table.ajax.reload(null, false);
+                }, 30000);
+
+            } catch (error) {
+                console.error('Error inicializando DataTable:', error);
+            }
 
             // ========================================
             // FUNCIONES AUXILIARES

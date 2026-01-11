@@ -229,7 +229,10 @@ Route::middleware(['auth'])->group(function () {
         'admin/inventarios/api/subdivisiones/{cajonId}',
         [App\Http\Controllers\InventarioController::class, 'getSubdivisiones']
     );
-
+    Route::get(
+        '/admin/inventarios/api/datos',
+        [App\Http\Controllers\InventarioController::class, 'getDatos']
+    )->name('admin.inventarios.api.datos');
     // REUBICACIÓN (NUEVA RUTA)
     Route::put(
         '/admin/inventarios/reubicar/{id}',
@@ -283,11 +286,23 @@ Route::middleware(['auth'])->prefix('admin/transferencias/api')->name('admin.tra
         [App\Http\Controllers\TransferenciaController::class, 'getItemsBodega']
     )->name('items_bodega');
 
+
     //  Ubicación actual del item (origen)
     Route::get(
         'ubicacion-actual-item/{itemId}',
         [App\Http\Controllers\TransferenciaController::class, 'getUbicacionActualItem']
     )->name('ubicacion_actual_item');
+
+
+    Route::get(
+        'ubicaciones-item-bodega/{item}/{bodega}',
+        [App\Http\Controllers\TransferenciaController::class, 'getUbicacionesItemEnBodega']
+    )->name('ubicaciones_item_bodega');
+
+    Route::get(
+        'item-destino-completo/{item}/{bodega}',
+        [App\Http\Controllers\TransferenciaController::class, 'getItemDestinoCompleto']
+    )->name('item_destino_completo');
 
     //  Ubicaciones de una bodega
     Route::get(

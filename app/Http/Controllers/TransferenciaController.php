@@ -7,11 +7,14 @@ use App\Models\Bodega;
 use App\Models\Item;
 use App\Models\Inventario;
 use App\Models\Ubicacion;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use App\Models\PerchaCajon;
+
+
 
 class TransferenciaController extends Controller
 {
@@ -81,9 +84,7 @@ class TransferenciaController extends Controller
         return view('admin.transferencias.create', compact('bodegas', 'items'));
     }
 
-    /**
-     * Obtener ubicación actual del item
-     */
+
     /**
      * Obtener ubicación actual del item EN UNA BODEGA ESPECÍFICA
      */
@@ -108,7 +109,7 @@ class TransferenciaController extends Controller
                 'cajon'
             ])
                 ->where('item_id', $itemId)
-                ->where('bodega_id', $bodegaId)  // ✅ FILTRAR POR BODEGA
+                ->where('bodega_id', $bodegaId)  //  FILTRAR POR BODEGA
                 ->where('stock', '>', 0)
                 ->where('estado', 1)
                 ->whereNotNull('ubicacion_id')
@@ -136,7 +137,7 @@ class TransferenciaController extends Controller
                 'stock' => $inventario->stock,
             ];
 
-            Log::info("✅ Ubicación encontrada:", $ubicacionCompleta);
+            Log::info(" Ubicación encontrada:", $ubicacionCompleta);
 
             return response()->json([
                 'status' => 'success',
@@ -426,9 +427,33 @@ class TransferenciaController extends Controller
                 'cantidad' => $transferencia->cantidad,
             ]);
 
+            // GENERAR PDF DE LA TRANSFERENCIA
+            $transferencia->load([
+                'usuarioAuditoria',
+                'item.unidadMedida',
+                'bodegaOrigen',
+                'bodegaDestino',
+                'ubicacionOrigen',
+                'ubicacionDestino',
+                'subdivisionPerchaOrigen',
+                'subdivisionPerchaDestino',
+                'cajonOrigen',
+                'cajonDestino'
+            ]);
+
+            $data = [
+                'transferencia' => $transferencia,
+                'fechaHoy' => date('d/m/Y')
+            ];
+
+            $pdf = Pdf::loadView('admin.transferencias.pdf', $data)
+                ->setPaper('a4', 'portrait');
+
             return response()->json([
                 'status' => 'success',
-                'message' => " Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente"
+                'message' => "Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente",
+                'pdf_base64' => base64_encode($pdf->output()),
+                'filename' => $transferencia->codigo_transferencia . '.pdf'
             ], 200);
 
         } catch (\Exception $e) {
@@ -585,5 +610,64 @@ class TransferenciaController extends Controller
         }
     }
 
+    public function getUbicacionesItemEnBodega($itemId, $bodegaId)
+    {
+        $inventarios = Inventario::with('ubicacion')
+            ->where('item_id', $itemId)
+            ->where('bodega_id', $bodegaId)
+            ->where('estado', 1)
+            ->get();
+
+        return response()->json(
+            $inventarios->map(function ($inv) {
+                return [
+                    'ubicacion_id' => $inv->ubicacion_id,
+                    'label' => $inv->ubicacion->tipo . ' - ' . $inv->ubicacion->nombre_principal,
+                    'stock' => $inv->stock
+                ];
+            })
+        );
+    }
+    public function getItemDestinoCompleto($itemId, $bodegaId)
+    {
+        $inventario = Inventario::with([
+            'ubicacion',
+            'subdivisionPercha',
+            'cajon'
+        ])
+            ->where('item_id', $itemId)
+            ->where('bodega_id', $bodegaId)
+            ->where('estado', 1)
+            ->first();
+
+        if (!$inventario) {
+            return response()->json([]);
+        }
+
+        return response()->json([
+            'existe' => true,
+            'inventario_id' => $inventario->id,
+            'stock' => $inventario->stock,
+
+            'ubicacion' => [
+                'id' => $inventario->ubicacion_id,
+                'label' => $inventario->ubicacion->tipo . ' - ' . $inventario->ubicacion->nombre_principal
+            ],
+
+            'subdivision_percha' => [
+                'id' => $inventario->subdivision_percha_id,
+                'nombre' => optional($inventario->subdivisionPercha)->nombre
+            ],
+
+            'fila' => $inventario->fila_id,
+
+            'cajon' => [
+                'id' => $inventario->cajon_id,
+                'nombre' => optional($inventario->cajon)->nombre_cajon
+            ],
+
+            'subdivision_cajon' => $inventario->subdivision
+        ]);
+    }
 
 }

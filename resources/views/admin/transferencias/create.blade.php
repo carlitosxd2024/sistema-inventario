@@ -256,6 +256,11 @@
             "{{ route('admin.transferencias.api.ubicacion_actual_item', ['itemId' => '___ID___']) }}";
     </script>
     <script>
+        const URL_UBICACIONES_ITEM_BODEGA =
+            "{{ url('admin/transferencias/api/ubicaciones-item-bodega') }}/___ITEM___/___BODEGA___";
+    </script>
+
+    <script>
         $(document).ready(function() {
 
             let inventarioReemplazadoId = null;
@@ -417,35 +422,144 @@
             // ===============================
             // DESTINO
             // ===============================
+            // ===============================
+            // VALIDACIÓN: BODEGA DESTINO ≠ BODEGA ORIGEN + BLOQUEO DE UBICACIONES
+            // ===============================
+            // ===============================
+            // VALIDACIÓN: BODEGA DESTINO ≠ BODEGA ORIGEN + BLOQUEO DE UBICACIONES
+            // ===============================
             $('#bodega_destino_id').on('change', function() {
-                const bodegaId = $(this).val();
+                const bodegaDestinoId = $(this).val();
                 const bodegaOrigenId = $('#bodega_origen_id').val();
+                const itemId = $('#item_id').val();
 
-                if (bodegaId === bodegaOrigenId) {
-                    Swal.fire('Error', 'La bodega destino debe ser distinta a la de origen', 'error');
-                    $(this).val('');
+                // 🔴 VALIDACIÓN: No permitir misma bodega
+                if (bodegaDestinoId && bodegaOrigenId && bodegaDestinoId === bodegaOrigenId) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: 'La bodega de destino no puede ser la misma que la de origen'
+                    });
+                    $(this).val(''); // Limpiar selección
+                    limpiarCamposDestino();
                     return;
                 }
 
-                $('#ubicacion_destino_id').html('<option value="">Cargando...</option>');
-                limpiarSubdivisionesDestino();
+                if (!bodegaDestinoId || !itemId) return;
 
+                const url =
+                    `{{ url('admin/transferencias/api/item-destino-completo') }}/${itemId}/${bodegaDestinoId}`;
+
+                $.get(url, function(data) {
+                    // 🔴 SI EL ITEM YA EXISTE EN BODEGA DESTINO
+                    if (data.existe) {
+                        // ✅ Cargar ubicación actual del item en destino (BLOQUEADA con pointer-events)
+                        $('#ubicacion_destino_id').html(`
+                <option value="${data.ubicacion.id}">
+                    ${data.ubicacion.label} (Stock actual: ${data.stock})
+                </option>
+            `).val(data.ubicacion.id).css('pointer-events', 'none').css('background-color', '#e9ecef');
+
+                        // Cargar subdivisión percha (BLOQUEADA)
+                        if (data.subdivision_percha.id) {
+                            $('#subdivision_percha_destino_id').html(`
+                    <option value="${data.subdivision_percha.id}">
+                        ${data.subdivision_percha.nombre}
+                    </option>
+                `).val(data.subdivision_percha.id).css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        } else {
+                            $('#subdivision_percha_destino_id').html(
+                                    '<option value="">Ninguna</option>')
+                                .css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        }
+
+                        // Cargar fila (BLOQUEADA)
+                        if (data.fila) {
+                            $('#fila_destino_id').html(`
+                    <option value="${data.fila}">
+                        Fila ${data.fila}
+                    </option>
+                `).val(data.fila).css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        } else {
+                            $('#fila_destino_id').html('<option value="">Ninguna</option>')
+                                .css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        }
+
+                        // Cargar cajón (BLOQUEADO)
+                        if (data.cajon.id) {
+                            $('#cajon_destino_id').html(`
+                    <option value="${data.cajon.id}">
+                        ${data.cajon.nombre}
+                    </option>
+                `).val(data.cajon.id).css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        } else {
+                            $('#cajon_destino_id').html('<option value="">Ninguno</option>')
+                                .css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        }
+
+                        // Cargar subdivisión cajón (BLOQUEADA)
+                        if (data.subdivision_cajon) {
+                            $('#subdivision_destino').html(`
+                    <option value="${data.subdivision_cajon}">
+                        ${data.subdivision_cajon}
+                    </option>
+                `).val(data.subdivision_cajon).css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        } else {
+                            $('#subdivision_destino').html('<option value="">Ninguna</option>')
+                                .css('pointer-events', 'none').css('background-color', '#e9ecef');
+                        }
+
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'Item ya existe en destino',
+                            html: `
+                    <p>Se agregará a la ubicación actual del item:</p>
+                    <div class="alert alert-info mt-2">
+                        📍 ${data.ubicacion.label}<br>
+                        📦 Stock actual: ${data.stock}
+                    </div>
+                    <p class="text-muted">No se puede cambiar la ubicación destino.</p>
+                `,
+                            timer: 3000,
+                            showConfirmButton: false
+                        });
+
+                    } else {
+                        // 🟢 Flujo normal si NO existe - habilitar campos
+                        $('#ubicacion_destino_id').css('pointer-events', 'auto').css(
+                            'background-color', '');
+                        $('#subdivision_percha_destino_id').css('pointer-events', 'auto').css(
+                            'background-color', '');
+                        $('#fila_destino_id').css('pointer-events', 'auto').css('background-color',
+                            '');
+                        $('#cajon_destino_id').css('pointer-events', 'auto').css('background-color',
+                            '');
+                        $('#subdivision_destino').css('pointer-events', 'auto').css(
+                            'background-color', '');
+
+                        cargarUbicacionesDestino(bodegaDestinoId);
+                    }
+                });
+            });
+
+            // Función auxiliar para cargar ubicaciones cuando el item NO existe en destino
+            function cargarUbicacionesDestino(bodegaId) {
                 $.get(`{{ url('admin/transferencias/api/ubicaciones') }}/${bodegaId}`, function(data) {
-                    let html = '<option value="">Seleccione ubicación...</option>';
+                    let html = '<option value="">Seleccione una ubicación...</option>';
                     data.forEach(u => {
                         html += `<option value="${u.id}">${u.label}</option>`;
                     });
                     $('#ubicacion_destino_id').html(html);
                 });
-            });
-
+            }
             $('#ubicacion_destino_id').on('change', function() {
                 const ubicacionId = $(this).val();
                 limpiarSubdivisionesDestino();
 
                 if (!ubicacionId) return;
 
-                $.get(`{{ url('admin/transferencias/api/subdivisiones') }}/${ubicacionId}`, function(data) {
+                $.get(`{{ url('admin/transferencias/api/subdivisiones') }}/${ubicacionId}`, function(
+                    data) {
                     let html = '<option value="">Ninguna</option>';
                     data.forEach(s => {
                         html += `<option value="${s.id}">${s.nombre}</option>`;
@@ -552,8 +666,43 @@
 
                 $.post("{{ route('admin.transferencias.store') }}", formData)
                     .done(function(resp) {
-                        Swal.fire('Éxito', resp.message, 'success')
-                            .then(() => window.location.href = "{{ route('admin.transferencias.index') }}");
+                        // Si el backend retorna un PDF en base64, lo descargamos
+                        if (resp.pdf_base64 && resp.filename) {
+                            // Convertir base64 a blob
+                            const byteCharacters = atob(resp.pdf_base64);
+                            const byteNumbers = new Array(byteCharacters.length);
+                            for (let i = 0; i < byteCharacters.length; i++) {
+                                byteNumbers[i] = byteCharacters.charCodeAt(i);
+                            }
+                            const byteArray = new Uint8Array(byteNumbers);
+                            const blob = new Blob([byteArray], {
+                                type: 'application/pdf'
+                            });
+
+                            // Crear enlace de descarga
+                            const link = document.createElement('a');
+                            link.href = window.URL.createObjectURL(blob);
+                            link.download = resp.filename;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+
+                            // Mostrar mensaje de éxito
+                            Swal.fire({
+                                icon: 'success',
+                                title: '¡Éxito!',
+                                text: resp.message,
+                                showConfirmButton: false,
+                                timer: 2000
+                            }).then(() => {
+                                window.location.href = "{{ route('admin.transferencias.index') }}";
+                            });
+                        } else {
+                            // Si no hay PDF, solo mostramos el mensaje
+                            Swal.fire('Éxito', resp.message, 'success')
+                                .then(() => window.location.href =
+                                    "{{ route('admin.transferencias.index') }}");
+                        }
                     })
                     .fail(function(xhr) {
                         if (xhr.status === 409) {
@@ -568,6 +717,55 @@
                         Swal.fire('Error', errorMsg, 'error');
                     });
             }
+
+
+            $('#btnEliminarItemAnterior').on('click', function() {
+                if (!inventarioReemplazadoId) return;
+
+                const formData = $('#formTransferencia').serialize() +
+                    `&accion_item_anterior=eliminar&inventario_reemplazado_id=${inventarioReemplazadoId}`;
+
+                $.post("{{ route('admin.transferencias.store') }}", formData)
+                    .done(function(resp) {
+                        $('#modalItemSinStock').modal('hide');
+
+                        // Descargar PDF si existe
+                        if (resp.pdf_base64 && resp.filename) {
+                            const byteCharacters = atob(resp.pdf_base64);
+                            const byteNumbers = new Array(byteCharacters.length);
+                            for (let i = 0; i < byteCharacters.length; i++) {
+                                byteNumbers[i] = byteCharacters.charCodeAt(i);
+                            }
+                            const byteArray = new Uint8Array(byteNumbers);
+                            const blob = new Blob([byteArray], {
+                                type: 'application/pdf'
+                            });
+
+                            const link = document.createElement('a');
+                            link.href = window.URL.createObjectURL(blob);
+                            link.download = resp.filename;
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }
+
+                        Swal.fire({
+                            icon: 'success',
+                            title: '¡Éxito!',
+                            text: resp.message,
+                            showConfirmButton: false,
+                            timer: 2000
+                        }).then(() => {
+                            window.location.href = "{{ route('admin.transferencias.index') }}";
+                        });
+                    })
+                    .fail(function(xhr) {
+                        $('#modalItemSinStock').modal('hide');
+                        const errorMsg = xhr.responseJSON?.message ||
+                            'Error al procesar la transferencia';
+                        Swal.fire('Error', errorMsg, 'error');
+                    });
+            });
 
             // ===============================
             // MODAL: ELIMINAR ITEM SIN STOCK

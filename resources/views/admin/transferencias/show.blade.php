@@ -30,16 +30,14 @@
                                 <dt><i class="fas fa-barcode"></i> Código</dt>
                                 <dd><strong class="text-primary">{{ $transferencia->codigo_transferencia }}</strong></dd>
 
-                              
-
                                 <dt><i class="fas fa-box"></i> Item</dt>
                                 <dd>
-                                    <strong>{{ $transferencia->item->codigo }}</strong><br>
+                                    <strong>{{ $transferencia->item->codigo }}</strong>
                                     {{ $transferencia->item->nombre }}
                                 </dd>
 
                                 <dt><i class="fas fa-sort-numeric-up"></i> Cantidad</dt>
-                                <dd><span class="badge badge-secondary badge-lg">{{ $transferencia->cantidad }}</span></dd>
+                                <dd><span class="badge badge-info">{{ $transferencia->cantidad }}</span></dd>
                             </dl>
                         </div>
 
@@ -48,14 +46,14 @@
                                 <dt><i class="fas fa-flag"></i> Estado</dt>
                                 <dd>{!! $transferencia->getBadgeEstado() !!}</dd>
 
-                           
+
 
                                 @if ($transferencia->fecha_completada)
                                     <dt><i class="fas fa-calendar-check"></i> Fecha de Completado</dt>
                                     <dd>{{ $transferencia->fecha_completada->format('d/m/Y H:i:s') }}</dd>
                                 @endif
 
-                             
+
                             </dl>
                         </div>
                     </div>
@@ -77,7 +75,8 @@
 
                                 @if ($transferencia->ubicacionOrigen)
                                     <dt>Ubicación</dt>
-                                    <dd>{{ $transferencia->ubicacionOrigen->nombre_principal }}</dd>
+                                    <dd>{{ ucfirst($transferencia->ubicacionOrigen->tipo) }} -
+                                        {{ $transferencia->ubicacionOrigen->nombre_principal }}</dd>
                                 @endif
 
                                 @if ($transferencia->subdivisionPerchaOrigen)
@@ -104,7 +103,23 @@
                             <div class="alert alert-info">
                                 <i class="fas fa-info-circle"></i>
                                 <strong>Ruta completa:</strong><br>
-                                {{ $transferencia->getUbicacionOrigenCompleta() }}
+                                {{ $transferencia->bodegaOrigen->nombre }}
+                                @if ($transferencia->ubicacionOrigen)
+                                    > {{ ucfirst($transferencia->ubicacionOrigen->tipo) }} -
+                                    {{ $transferencia->ubicacionOrigen->nombre_principal }}
+                                @endif
+                                @if ($transferencia->subdivisionPerchaOrigen)
+                                    > {{ $transferencia->subdivisionPerchaOrigen->nombre }}
+                                @endif
+                                @if ($transferencia->fila_origen_id)
+                                    > Fila {{ $transferencia->fila_origen_id }}
+                                @endif
+                                @if ($transferencia->cajonOrigen)
+                                    > {{ $transferencia->cajonOrigen->nombre_cajon }}
+                                @endif
+                                @if ($transferencia->subdivision_origen)
+                                    > {{ $transferencia->subdivision_origen }}
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -123,7 +138,8 @@
 
                                 @if ($transferencia->ubicacionDestino)
                                     <dt>Ubicación</dt>
-                                    <dd>{{ $transferencia->ubicacionDestino->nombre_principal }}</dd>
+                                    <dd>{{ ucfirst($transferencia->ubicacionDestino->tipo) }} -
+                                        {{ $transferencia->ubicacionDestino->nombre_principal }}</dd>
                                 @endif
 
                                 @if ($transferencia->subdivisionPerchaDestino)
@@ -150,7 +166,23 @@
                             <div class="alert alert-success">
                                 <i class="fas fa-info-circle"></i>
                                 <strong>Ruta completa:</strong><br>
-                                {{ $transferencia->getUbicacionDestinoCompleta() }}
+                                {{ $transferencia->bodegaDestino->nombre }}
+                                @if ($transferencia->ubicacionDestino)
+                                    > {{ ucfirst($transferencia->ubicacionDestino->tipo) }} -
+                                    {{ $transferencia->ubicacionDestino->nombre_principal }}
+                                @endif
+                                @if ($transferencia->subdivisionPerchaDestino)
+                                    > {{ $transferencia->subdivisionPerchaDestino->nombre }}
+                                @endif
+                                @if ($transferencia->fila_destino_id)
+                                    > Fila {{ $transferencia->fila_destino_id }}
+                                @endif
+                                @if ($transferencia->cajonDestino)
+                                    > {{ $transferencia->cajonDestino->nombre_cajon }}
+                                @endif
+                                @if ($transferencia->subdivision_destino)
+                                    > {{ $transferencia->subdivision_destino }}
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -162,7 +194,7 @@
         <div class="col-md-4">
 
 
-           
+
         </div>
     </div>
 @stop

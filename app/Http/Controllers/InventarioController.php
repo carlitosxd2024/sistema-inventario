@@ -20,10 +20,11 @@ class InventarioController extends Controller
      */
     public function ubicacion(Request $request)
     {
+
+
         $bodegas = Bodega::where('estado', 1)->orderBy('nombre')->get();
-
         $bodegaId = $request->get('bodega_id');
-
+        $inventarios = collect([]);
         $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
             ->when($bodegaId, function ($query) use ($bodegaId) {
                 $query->where('bodega_id', $bodegaId);
@@ -876,7 +877,7 @@ class InventarioController extends Controller
     {
         $detalle = Inventario::with(['bodega', 'ubicacion', 'fila'])
             ->where('item_id', $id)
-            ->where('stock', '>=', 0) //  Solo mostrar ubicaciones con stock
+            ->where('stock', '>', 0) //  Solo mostrar ubicaciones con stock
             ->get();
 
         return response()->json($detalle);
@@ -986,5 +987,93 @@ class InventarioController extends Controller
             ->value('stock') ?? 0;
 
         return response()->json(['stock' => $stock]);
+    }
+    /**
+     * API para obtener datos del inventario (DataTable AJAX)
+     * Retorna JSON con datos actualizados en tiempo real
+     */
+    public function getDatos(Request $request)
+    {
+        try {
+            $bodegaId = $request->get('bodega_id');
+
+            // 🔹 SI NO HAY BODEGA SELECCIONADA → RETORNAR VACÍO
+            if (!$bodegaId || $bodegaId === '') {
+                return response()->json([
+                    'data' => [],
+                    'resumen' => [
+                        'totalItems' => 0,
+                        'disponibles' => 0,
+                        'stockBajo' => 0,
+                        'sinStock' => 0
+                    ],
+                    'timestamp' => now()->toDateTimeString()
+                ]);
+            }
+
+            // Obtener inventarios SOLO de la bodega seleccionada
+            $inventarios = Inventario::with([
+                'item:id,codigo,nombre',
+                'bodega:id,nombre',
+                'ubicacion:id,tipo,nombre_principal',
+                'fila',
+                'cajon:id,nombre_cajon',
+                'subdivisionPercha:id,nombre'
+            ])
+                ->where('estado', 1)
+                ->whereNotNull('ubicacion_id')
+                ->where('bodega_id', $bodegaId)
+                ->orderBy('created_at', 'desc')
+                ->get();
+
+            // Formatear datos para DataTable
+            $data = $inventarios->map(function ($inv) {
+                return [
+                    'id' => $inv->id,
+                    'item_codigo' => $inv->item->codigo ?? 'N/A',
+                    'item_nombre' => $inv->item->nombre ?? 'N/A',
+                    'bodega_id' => $inv->bodega_id,
+                    'bodega_nombre' => $inv->bodega->nombre ?? 'N/A',
+                    'ubicacion_id' => $inv->ubicacion_id,
+                    'ubicacion_tipo' => $inv->ubicacion->tipo ?? null,
+                    'ubicacion_nombre' => $inv->ubicacion->nombre_principal ?? null,
+                    'subdivision_percha_id' => $inv->subdivision_percha_id,
+                    'subdivision_percha_nombre' => $inv->subdivisionPercha->nombre ?? 'N/A',
+                    'fila_id' => $inv->fila_id,
+                    'cajon_id' => $inv->cajon_id,
+                    'cajon_nombre' => $inv->cajon->nombre_cajon ?? null,
+                    'subdivision' => $inv->subdivision,
+                    'stock' => $inv->stock,
+                ];
+            });
+
+            // Calcular resúmenes
+            $resumen = [
+                'totalItems' => $inventarios->count(),
+                'disponibles' => $inventarios->where('stock', '>', 10)->count(),
+                'stockBajo' => $inventarios->whereBetween('stock', [1, 10])->count(),
+                'sinStock' => $inventarios->where('stock', '<=', 0)->count(),
+            ];
+
+            return response()->json([
+                'data' => $data,
+                'resumen' => $resumen,
+                'timestamp' => now()->toDateTimeString()
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('❌ Error en API getDatos: ' . $e->getMessage());
+
+            return response()->json([
+                'data' => [],
+                'resumen' => [
+                    'totalItems' => 0,
+                    'disponibles' => 0,
+                    'stockBajo' => 0,
+                    'sinStock' => 0
+                ],
+                'error' => 'Error al cargar datos'
+            ], 500);
+        }
     }
 }
