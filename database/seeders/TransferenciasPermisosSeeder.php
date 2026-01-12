@@ -16,10 +16,7 @@ class TransferenciasPermisosSeeder extends Seeder
         // Crear permisos para transferencias
         $permisos = [
             'Ver transferencias',
-            'Crear transferencias',
-            'Aprobar transferencias',
-            'Completar transferencias',
-            'Cancelar transferencias',
+         
         ];
 
         foreach ($permisos as $permiso) {
@@ -40,8 +37,7 @@ class TransferenciasPermisosSeeder extends Seeder
         if ($bodegueroRole) {
             $bodegueroRole->givePermissionTo([
                 'Ver transferencias',
-                'Crear transferencias',
-                'Completar transferencias'
+               
             ]);
             $this->command->info('✅ Permisos de transferencias asignados al rol Bodeguero');
         }
