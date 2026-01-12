@@ -677,7 +677,7 @@
                 Filtro por bodega:
             </label>
             <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-                <option value="">-- Selecciona una --</option>
+                <option value="">-- Selecciona una bodega --</option>
                 @foreach ($bodegas as $bodega)
                     <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
                 @endforeach

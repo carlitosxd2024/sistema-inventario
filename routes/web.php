@@ -350,6 +350,9 @@ Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transfe
 
     Route::post('store', [App\Http\Controllers\TransferenciaController::class, 'store'])
         ->name('store');
+        
+    Route::get('{id}/pdf', [App\Http\Controllers\TransferenciaController::class, 'generarPDF'])
+        ->name('pdf');
 
     // Acciones con ID específico
     Route::post('{id}/ejecutar', [App\Http\Controllers\TransferenciaController::class, 'ejecutar'])
@@ -361,4 +364,6 @@ Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transfe
     // Ver detalles (al final, ruta genérica)
     Route::get('{id}', [App\Http\Controllers\TransferenciaController::class, 'show'])
         ->name('show');
+
+
 });

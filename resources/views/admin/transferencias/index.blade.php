@@ -142,6 +142,14 @@
                             </td>
                             <td class="text-center">{!! $transferencia->getBadgeEstado() !!}</td>
                             <td class="text-center text-nowrap">
+                                {{-- Botón PDF - Solo se muestra si está completada --}}
+                                @if ($transferencia->estado === true)
+                                    <a href="{{ route('admin.transferencias.pdf', $transferencia->id) }}"
+                                        class="btn btn-sm btn-danger" title="Descargar PDF" target="_blank">
+                                        <i class="fas fa-file-pdf"></i>
+                                    </a>
+                                @endif
+
                                 <a href="{{ route('admin.transferencias.show', $transferencia->id) }}"
                                     class="btn btn-sm btn-info" title="Ver Detalles">
                                     <i class="fas fa-eye"></i>

@@ -321,7 +321,7 @@
                     let html = '<option value="">Seleccione un item...</option>';
                     data.forEach(item => {
                         html +=
-                            `<option value="${item.id}" data-stock="${item.stock}" data-unidad_medida="${item.unidad_medida}">${item.codigo} - ${item.nombre}</option>`; // ✅ Agregado data-unidad_medida y quitado el texto repetido
+                            `<option value="${item.id}" data-stock="${item.stock}" data-unidad_medida="${item.unidad_medida}">${item.codigo} - ${item.nombre}</option>`; //  Agregado data-unidad_medida y quitado el texto repetido
                     });
                     $('#item_id').html(html).prop('disabled', false);
 
@@ -342,7 +342,7 @@
             // ===============================
             $('#item_id').on('change', function() {
                 const itemId = $(this).val();
-                const bodegaOrigenId = $('#bodega_origen_id').val(); // ✅ OBTENER BODEGA ORIGEN
+                const bodegaOrigenId = $('#bodega_origen_id').val();
 
                 limpiarCamposOrigen();
                 limpiarCamposDestino();
@@ -368,7 +368,7 @@
                     type: 'GET',
                     dataType: 'json',
                     data: {
-                        bodega_id: bodegaOrigenId // ✅ ENVIAR BODEGA AL BACKEND
+                        bodega_id: bodegaOrigenId
                     },
                     success: function(response) {
                         const data = response.data ?? response;
@@ -401,7 +401,8 @@
 
                         $('#stock_disponible').text(data.stock);
 
-                        $('#cantidad').attr('max', data.stock).prop('disabled', false);
+                        // ✅ CAMBIO: Quitar el atributo max para permitir cualquier cantidad
+                        $('#cantidad').prop('disabled', false);
 
                         $('#info_origen_cargando').hide();
                         $('#campos_origen').show();
@@ -433,11 +434,11 @@
                 const bodegaOrigenId = $('#bodega_origen_id').val();
                 const itemId = $('#item_id').val();
 
-                // 🔴 VALIDACIÓN: No permitir misma bodega
+                //  VALIDACIÓN: No permitir misma bodega
                 if (bodegaDestinoId && bodegaOrigenId && bodegaDestinoId === bodegaOrigenId) {
                     Swal.fire({
                         icon: 'error',
-                        title: 'Error',
+                        title: 'Seleccione otra bodega',
                         text: 'La bodega de destino no puede ser la misma que la de origen'
                     });
                     $(this).val(''); // Limpiar selección
@@ -451,9 +452,9 @@
                     `{{ url('admin/transferencias/api/item-destino-completo') }}/${itemId}/${bodegaDestinoId}`;
 
                 $.get(url, function(data) {
-                    // 🔴 SI EL ITEM YA EXISTE EN BODEGA DESTINO
+                    //  SI EL ITEM YA EXISTE EN BODEGA DESTINO
                     if (data.existe) {
-                        // ✅ Cargar ubicación actual del item en destino (BLOQUEADA con pointer-events)
+                        //  Cargar ubicación actual del item en destino (BLOQUEADA con pointer-events)
                         $('#ubicacion_destino_id').html(`
                 <option value="${data.ubicacion.id}">
                     ${data.ubicacion.label} (Stock actual: ${data.stock})
@@ -520,8 +521,11 @@
                     </div>
                     <p class="text-muted">No se puede cambiar la ubicación destino.</p>
                 `,
-                            timer: 3000,
-                            showConfirmButton: false
+                            showCancelButton: true,
+                            confirmButtonColor: '#3085d6',
+                            cancelButtonColor: '#d33',
+                            confirmButtonText: 'Continuar',
+                            cancelButtonText: 'Volver'
                         });
 
                     } else {

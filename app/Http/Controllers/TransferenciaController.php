@@ -110,7 +110,6 @@ class TransferenciaController extends Controller
             ])
                 ->where('item_id', $itemId)
                 ->where('bodega_id', $bodegaId)  //  FILTRAR POR BODEGA
-                ->where('stock', '>', 0)
                 ->where('estado', 1)
                 ->whereNotNull('ubicacion_id')
                 ->first();
@@ -145,7 +144,7 @@ class TransferenciaController extends Controller
             ], 200);
 
         } catch (\Exception $e) {
-            Log::error('❌ Error al obtener ubicación del item: ' . $e->getMessage());
+            Log::error(' Error al obtener ubicación del item: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
                 'message' => 'Error al obtener la ubicación del item'
@@ -263,6 +262,12 @@ class TransferenciaController extends Controller
     /**
      * Guardar nueva transferencia y ejecutarla inmediatamente
      */
+    /**
+     * Guardar nueva transferencia y ejecutarla inmediatamente
+     */
+    /**
+     * Guardar nueva transferencia y ejecutarla inmediatamente
+     */
     public function store(Request $request)
     {
         $request->validate([
@@ -296,7 +301,7 @@ class TransferenciaController extends Controller
                 }
             }
 
-            // Verificar stock disponible en origen
+            // Verificar que existe inventario en origen
             $inventarioOrigen = Inventario::where('item_id', $request->item_id)
                 ->where('bodega_id', $request->bodega_origen_id)
                 ->where('ubicacion_id', $request->ubicacion_origen_id)
@@ -306,23 +311,31 @@ class TransferenciaController extends Controller
             if (!$inventarioOrigen) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => ' No existe inventario en la ubicación de origen seleccionada'
+                    'message' => '❌ No existe inventario en la ubicación de origen seleccionada'
                 ], 400);
             }
 
-            if ($inventarioOrigen->stock < $request->cantidad) {
+            // ✅ VALIDAR: La cantidad NO puede exceder el stock disponible
+            if ($request->cantidad > $inventarioOrigen->stock) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => " Stock insuficiente. Disponible: {$inventarioOrigen->stock}, Solicitado: {$request->cantidad}"
+                    'message' => "❌ Stock insuficiente. Disponible: {$inventarioOrigen->stock} unidades"
                 ], 400);
             }
+
+            Log::info("📦 Transferencia solicitada", [
+                'item_id' => $request->item_id,
+                'cantidad_solicitada' => $request->cantidad,
+                'stock_actual_origen' => $inventarioOrigen->stock,
+                'stock_resultante' => $inventarioOrigen->stock - $request->cantidad
+            ]);
 
             // Verificar que la ubicación destino pertenezca a la bodega destino
             $ubicacionDestino = Ubicacion::find($request->ubicacion_destino_id);
             if ($ubicacionDestino->bodega_id != $request->bodega_destino_id) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => ' La ubicación de destino no pertenece a la bodega seleccionada'
+                    'message' => '❌ La ubicación de destino no pertenece a la bodega seleccionada'
                 ], 400);
             }
 
@@ -372,7 +385,7 @@ class TransferenciaController extends Controller
                     DB::rollBack();
                     return response()->json([
                         'status' => 'error',
-                        'message' => ' La ubicación destino está ocupada por el item: ' .
+                        'message' => '❌ La ubicación destino está ocupada por el item: ' .
                             $itemEnDestino->item->codigo . ' - ' . $itemEnDestino->item->nombre .
                             ' (Stock: ' . $itemEnDestino->stock . ')'
                     ], 400);
@@ -420,7 +433,7 @@ class TransferenciaController extends Controller
             $transferencia->ejecutar();
             DB::commit();
 
-            Log::info(' Transferencia creada y ejecutada exitosamente', [
+            Log::info('✅ Transferencia creada y ejecutada exitosamente', [
                 'codigo' => $transferencia->codigo_transferencia,
                 'usuario' => Auth::user()->name,
                 'item' => $transferencia->item->codigo,
@@ -451,19 +464,19 @@ class TransferenciaController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente",
+                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente",
                 'pdf_base64' => base64_encode($pdf->output()),
                 'filename' => $transferencia->codigo_transferencia . '.pdf'
             ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error(' Error al crear transferencia: ' . $e->getMessage());
+            Log::error('❌ Error al crear transferencia: ' . $e->getMessage());
             Log::error('Stack trace: ' . $e->getTraceAsString());
 
             return response()->json([
                 'status' => 'error',
-                'message' => ' Error al crear la transferencia: ' . $e->getMessage()
+                'message' => '❌ Error al crear la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -502,7 +515,7 @@ class TransferenciaController extends Controller
             if (!is_null($transferencia->estado)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ Esta transferencia ya fue ejecutada o cancelada'
+                    'message' => ' Esta transferencia ya fue ejecutada o cancelada'
                 ], 400);
             }
 
@@ -521,11 +534,11 @@ class TransferenciaController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error al ejecutar transferencia: ' . $e->getMessage());
+            Log::error(' Error al ejecutar transferencia: ' . $e->getMessage());
 
             return response()->json([
                 'status' => 'error',
-                'message' => '❌ Error al ejecutar la transferencia: ' . $e->getMessage()
+                'message' => ' Error al ejecutar la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
@@ -543,14 +556,14 @@ class TransferenciaController extends Controller
             if (!is_null($transferencia->estado)) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ Solo se pueden cancelar transferencias sin ejecutar'
+                    'message' => ' Solo se pueden cancelar transferencias sin ejecutar'
                 ], 400);
             }
 
             $transferencia->update(['estado' => false]);
             DB::commit();
 
-            Log::info('🚫 Transferencia cancelada', [
+            Log::info(' Transferencia cancelada', [
                 'codigo' => $transferencia->codigo_transferencia,
                 'cancelado_por' => Auth::user()->name,
             ]);
@@ -669,5 +682,45 @@ class TransferenciaController extends Controller
             'subdivision_cajon' => $inventario->subdivision
         ]);
     }
+    /**
+     * Generar PDF de una transferencia
+     */
+    public function generarPDF($id)
+    {
+        try {
+            $transferencia = Transferencia::with([
+                'usuarioAuditoria',
+                'item.unidadMedida',
+                'bodegaOrigen',
+                'bodegaDestino',
+                'ubicacionOrigen',
+                'ubicacionDestino',
+                'subdivisionPerchaOrigen',
+                'subdivisionPerchaDestino',
+                'cajonOrigen',
+                'cajonDestino'
+            ])->findOrFail($id);
 
+            // Solo permitir generar PDF si la transferencia está completada
+            if ($transferencia->estado !== true) {
+                return redirect()->route('admin.transferencias.index')
+                    ->with('error', 'Solo se puede generar PDF de transferencias completadas');
+            }
+
+            $data = [
+                'transferencia' => $transferencia,
+                'fechaHoy' => date('d/m/Y')
+            ];
+
+            $pdf = Pdf::loadView('admin.transferencias.pdf', $data)
+                ->setPaper('a4', 'portrait');
+
+            return $pdf->stream($transferencia->codigo_transferencia . '.pdf');
+
+        } catch (\Exception $e) {
+            Log::error('Error al generar PDF de transferencia: ' . $e->getMessage());
+            return redirect()->route('admin.transferencias.index')
+                ->with('error', 'Error al generar el PDF');
+        }
+    }
 }

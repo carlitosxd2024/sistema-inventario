@@ -143,17 +143,17 @@ class Transferencia extends Model
     /**
      * Ejecutar transferencia (movimiento físico)
      */
-   
+
+    /**
+     * Ejecutar transferencia (movimiento físico)
+     * PERMITE transferir hasta TODO el stock (dejándolo en 0)
+     * NO PERMITE stock negativo
+     */
     public function ejecutar()
     {
         DB::beginTransaction();
         try {
-            // Verificar stock
-            if (!$this->verificarStockDisponible()) {
-                throw new \Exception('Stock insuficiente para ejecutar la transferencia');
-            }
-
-            // 1. Reducir stock en origen
+            // 1. Obtener inventario origen
             $inventarioOrigen = Inventario::where('item_id', $this->item_id)
                 ->where('bodega_id', $this->bodega_origen_id)
                 ->where('ubicacion_id', $this->ubicacion_origen_id)
@@ -164,18 +164,28 @@ class Transferencia extends Model
                 throw new \Exception('No se encontró inventario en origen');
             }
 
-            //  Restar el stock, NO cambiar el estado
+            // ✅ VALIDACIÓN: No permitir transferir más de lo disponible
+            if ($this->cantidad > $inventarioOrigen->stock) {
+                throw new \Exception("Stock insuficiente. Disponible: {$inventarioOrigen->stock}, Solicitado: {$this->cantidad}");
+            }
+
+            // ✅ Registrar en log la operación
+            \Log::info("📦 Ejecutando transferencia", [
+                'codigo' => $this->codigo_transferencia,
+                'item_id' => $this->item_id,
+                'cantidad_transferir' => $this->cantidad,
+                'stock_actual_origen' => $inventarioOrigen->stock,
+                'stock_resultante_origen' => $inventarioOrigen->stock - $this->cantidad
+            ]);
+
+            // ✅ Restar el stock en origen (puede quedar en 0, pero NO negativo)
             $inventarioOrigen->stock -= $this->cantidad;
             $inventarioOrigen->save();
 
-           
-   
-
-            \Log::info("📦 Stock origen actualizado", [
+            \Log::info("✅ Stock origen actualizado", [
                 'inventario_id' => $inventarioOrigen->id,
                 'item_id' => $this->item_id,
-                'stock_nuevo' => $inventarioOrigen->stock,
-                'mantiene_registro' => true
+                'stock_nuevo' => $inventarioOrigen->stock
             ]);
 
             // 2. Incrementar stock en destino (o crear registro)
@@ -217,7 +227,7 @@ class Transferencia extends Model
                 // Ya existe, solo incrementar
                 $inventarioDestino->increment('stock', $this->cantidad);
 
-                \Log::info("📦 Stock destino incrementado", [
+                \Log::info("✅ Stock destino incrementado", [
                     'inventario_id' => $inventarioDestino->id,
                     'stock_nuevo' => $inventarioDestino->stock
                 ]);
@@ -236,7 +246,7 @@ class Transferencia extends Model
                     'estado' => 1,
                 ]);
 
-                \Log::info("📦 Nuevo inventario destino creado", [
+                \Log::info("✅ Nuevo inventario destino creado", [
                     'inventario_id' => $nuevoInventario->id,
                     'stock' => $this->cantidad
                 ]);
@@ -261,7 +271,6 @@ class Transferencia extends Model
                 'subdivision_destino' => $this->subdivision_destino,
                 'cantidad' => $this->cantidad,
                 'observaciones' => 'Transferencia: ' . $this->codigo_transferencia,
-             
             ]);
 
             // 4. Actualizar estado de transferencia a true (completada)
@@ -272,7 +281,7 @@ class Transferencia extends Model
 
             DB::commit();
 
-            \Log::info("Transferencia ejecutada exitosamente", [
+            \Log::info("✅ Transferencia ejecutada exitosamente", [
                 'codigo' => $this->codigo_transferencia,
                 'item' => $this->item->codigo ?? $this->item_id,
                 'cantidad' => $this->cantidad,
@@ -284,12 +293,13 @@ class Transferencia extends Model
 
         } catch (\Exception $e) {
             DB::rollBack();
-            \Log::error(' Error al ejecutar transferencia: ' . $e->getMessage());
+            \Log::error('❌ Error al ejecutar transferencia: ' . $e->getMessage());
             \Log::error('Stack trace: ' . $e->getTraceAsString());
             throw $e;
         }
     }
 
+  
     /**
      * Obtener badge de estado
      */
