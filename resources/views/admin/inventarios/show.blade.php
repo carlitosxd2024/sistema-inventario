@@ -225,28 +225,279 @@
 
 @section('css')
     <style>
+        /* Estilos base */
         .table-borderless th {
             font-weight: 600;
             color: #495057;
+            word-wrap: break-word;
+        }
+
+        .table-borderless td {
+            word-wrap: break-word;
+            word-break: break-word;
+            overflow-wrap: break-word;
         }
 
         .card {
             box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1rem;
         }
 
         .badge {
             padding: 8px 12px;
+            word-wrap: break-word;
+            white-space: normal;
+            display: inline-block;
+            max-width: 100%;
+        }
+
+        /* Badge de coordenada completa */
+        .badge-dark {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            padding: 10px;
+        }
+
+        /* Tabla responsiva */
+        .table-borderless {
+            table-layout: fixed;
+            width: 100%;
+        }
+
+        .table-borderless th,
+        .table-borderless td {
+            padding: 0.5rem;
+            vertical-align: top;
+        }
+
+        /* Contenedor de stock */
+        .badge[style*="font-size: 2rem"] {
+            font-size: 1.8rem !important;
+            padding: 15px 20px;
+        }
+
+        /* Responsive para tablets */
+        @media (max-width: 992px) {
+            .col-md-6 {
+                margin-bottom: 1rem;
+            }
+
+            .badge-dark {
+                font-size: 0.75rem;
+            }
+
+            .table-borderless th {
+                width: 35%;
+            }
+
+            .table-borderless td {
+                width: 65%;
+            }
+
+            h5 {
+                font-size: 1rem;
+            }
+
+            .badge[style*="font-size: 2rem"] {
+                font-size: 1.5rem !important;
+                padding: 10px 15px;
+            }
+        }
+
+        /* Responsive para móviles */
+        @media (max-width: 768px) {
+            .col-md-3 {
+                margin-bottom: 1.5rem;
+            }
+
+            .badge-dark {
+                font-size: 0.7rem;
+                padding: 8px;
+                line-height: 1.3;
+            }
+
+            .table-borderless {
+                font-size: 0.9rem;
+            }
+
+            .table-borderless th {
+                width: 40%;
+                font-size: 0.85rem;
+            }
+
+            .table-borderless td {
+                width: 60%;
+                font-size: 0.85rem;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            h3 {
+                font-size: 1.2rem;
+            }
+
+            h5 {
+                font-size: 0.95rem;
+            }
+
+            .badge[style*="font-size: 2rem"] {
+                font-size: 1.3rem !important;
+                padding: 8px 12px;
+            }
+
+            .card-header h5 {
+                font-size: 0.9rem;
+            }
+
+            .btn-sm {
+                font-size: 0.8rem;
+                padding: 0.35rem 0.6rem;
+            }
+        }
+
+        /* Responsive para móviles pequeños */
+        @media (max-width: 576px) {
+
+            .table-borderless th,
+            .table-borderless td {
+                display: block;
+                width: 100% !important;
+                padding: 0.3rem;
+            }
+
+            .table-borderless th {
+                font-weight: bold;
+                padding-bottom: 0.2rem;
+                border-bottom: none;
+            }
+
+            .table-borderless td {
+                padding-top: 0;
+                padding-bottom: 0.8rem;
+                border-bottom: 1px solid #dee2e6;
+            }
+
+            .table-borderless tr {
+                display: block;
+                margin-bottom: 1rem;
+            }
+
+            .badge-dark {
+                font-size: 0.65rem;
+                padding: 6px;
+                line-height: 1.2;
+            }
+
+            .card-body {
+                padding: 0.75rem;
+            }
+
+            .badge[style*="font-size: 2rem"] {
+                font-size: 1.2rem !important;
+                padding: 6px 10px;
+            }
+
+            .col-md-3.text-center h5 {
+                font-size: 0.85rem;
+                margin-bottom: 0.5rem;
+            }
+
+            .card-header .card-title {
+                font-size: 0.85rem;
+            }
+
+            .btn-light {
+                font-size: 0.75rem;
+                padding: 0.25rem 0.5rem;
+            }
+        }
+
+        /* Ajustes específicos para el badge de coordenada */
+        .badge-dark {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Tooltip para coordenadas largas en móvil */
+        @media (max-width: 576px) {
+            .badge-dark {
+                white-space: normal;
+                overflow: visible;
+                text-overflow: initial;
+            }
+        }
+
+        /* Asegurar que las cards no se salgan */
+        .card {
+            overflow: hidden;
+        }
+
+        .card-body {
+            overflow-x: auto;
+        }
+
+        /* Mejorar legibilidad en móviles */
+        @media (max-width: 576px) {
+            body {
+                font-size: 14px;
+            }
+
+            .content-wrapper {
+                padding: 0.5rem;
+            }
+        }
+
+        /* Ajuste para el contenedor principal */
+        @media (max-width: 768px) {
+            .content-header h1 {
+                font-size: 1.3rem;
+            }
+
+            .content-header {
+                padding: 0.5rem 1rem;
+            }
+        }
+
+        /* Mejorar espaciado en sección de stock */
+        .row>[class*='col-'] {
+            margin-bottom: 1rem;
+        }
+
+        @media (min-width: 768px) {
+            .row>[class*='col-'].text-center:last-child {
+                margin-bottom: 0;
+            }
+        }
+
+        /* Asegurar que los badges sean legibles */
+        .badge {
+            min-width: fit-content;
+        }
+
+        /* Ajuste para tablas en cards pequeñas */
+        .card-body table {
+            margin-bottom: 0;
+        }
+
+        /* Prevenir overflow en el header */
+        .card-header {
+            overflow: hidden;
+        }
+
+        .card-title {
+            margin-bottom: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        @media (max-width: 576px) {
+            .card-title {
+                white-space: normal;
+            }
         }
     </style>
-@stop
-
-@section('js')
-    <script>
-        $(document).ready(function() {
-            // Ocultar alertas automáticamente
-            setTimeout(function() {
-                $('.alert').fadeOut('slow');
-            }, 5000);
-        });
-    </script>
 @stop

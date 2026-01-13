@@ -89,7 +89,7 @@ class InventarioController extends Controller
                 }
                 return redirect()->back()->with('error', 'La ubicación seleccionada no existe.');
             }
-
+            $MultiplesItems = strtoupper($ubicacion->tipo) === 'ZONA';
             $item = Item::findOrFail($request->item_id);
             $stockItemAsignar = $item->cantidad;
 
@@ -172,7 +172,7 @@ class InventarioController extends Controller
                 })
                 ->first();
 
-            if ($itemEnUbicacion) {
+            if (!$MultiplesItems && $itemEnUbicacion) {
                 $stockItemEnUbicacion = $itemEnUbicacion->stock;
 
                 // ===== MATRIZ DE DECISIÓN =====
@@ -432,6 +432,8 @@ class InventarioController extends Controller
 
             // Validar que la ubicación nueva pertenezca a la misma bodega
             $ubicacionNueva = Ubicacion::find($request->ubicacion_id);
+            $MultiplesItems = strtoupper($ubicacionNueva->tipo) === 'ZONA';
+
             if (!$ubicacionNueva || $ubicacionNueva->bodega_id != $inventario->bodega_id) {
                 return response()->json([
                     'status' => 'error',
@@ -499,7 +501,7 @@ class InventarioController extends Controller
                 ->where('estado', 1)
                 ->first();
 
-            if ($itemEnDestino) {
+            if (!$MultiplesItems && $itemEnDestino) {
 
                 // CASO 1: ITEM CON STOCK > 0 → BLOQUEAR
                 if ($itemEnDestino->stock > 0) {

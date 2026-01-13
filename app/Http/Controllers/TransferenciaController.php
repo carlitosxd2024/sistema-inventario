@@ -338,7 +338,7 @@ class TransferenciaController extends Controller
                     'message' => '❌ La ubicación de destino no pertenece a la bodega seleccionada'
                 ], 400);
             }
-
+            $MultiplesItems = strtoupper($ubicacionDestino->tipo) === 'ZONA';
             $subdivisionPerchaDestinoId = $request->filled('subdivision_percha_destino_id') ? $request->subdivision_percha_destino_id : null;
             $filaDestinoId = $request->filled('fila_destino_id') ? $request->fila_destino_id : null;
             $cajonDestinoId = $request->filled('cajon_destino_id') ? $request->cajon_destino_id : null;
@@ -380,7 +380,7 @@ class TransferenciaController extends Controller
                 })
                 ->first();
 
-            if ($itemEnDestino) {
+            if (!$MultiplesItems && $itemEnDestino) {
                 if ($itemEnDestino->stock > 0) {
                     DB::rollBack();
                     return response()->json([

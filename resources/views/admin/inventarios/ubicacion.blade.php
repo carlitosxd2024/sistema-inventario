@@ -604,29 +604,32 @@
                             className: 'text-center',
                             orderable: false,
                             render: function(data) {
+                                //  CAMBIO AQUÍ: Generar URL correctamente
+                                const urlShow = "{{ url('admin/inventarios') }}/" + data.id;
+
                                 return `
-                        <button class="btn btn-warning btn-sm btn-reubicar" 
-                            data-id="${data.id}"
-                            data-item="${data.item_codigo} - ${data.item_nombre}"
-                            data-bodega="${data.bodega_id}"
-                            data-ubicacion="${data.ubicacion_id}"
-                            data-bodega-nombre="${data.bodega_nombre}"
-                            data-subdivision-percha="${data.subdivision_percha_id || ''}"
-                            data-fila="${data.fila_id || ''}"
-                            data-cajon="${data.cajon_id || ''}"
-                            data-subdivision="${data.subdivision || ''}"
-                            title="Reubicar Item">
-                            <i class="fas fa-exchange-alt"></i>
-                        </button>
-                        <a href="/admin/inventarios/${data.id}" class="btn btn-info btn-sm" title="Ver Detalles">
-                            <i class="fas fa-eye"></i>
-                        </a>
-                    `;
+                <button class="btn btn-warning btn-sm btn-reubicar" 
+                    data-id="${data.id}"
+                    data-item="${data.item_codigo} - ${data.item_nombre}"
+                    data-bodega="${data.bodega_id}"
+                    data-ubicacion="${data.ubicacion_id}"
+                    data-bodega-nombre="${data.bodega_nombre}"
+                    data-subdivision-percha="${data.subdivision_percha_id || ''}"
+                    data-fila="${data.fila_id || ''}"
+                    data-cajon="${data.cajon_id || ''}"
+                    data-subdivision="${data.subdivision || ''}"
+                    title="Reubicar Item">
+                    <i class="fas fa-exchange-alt"></i>
+                </button>
+                <a href="${urlShow}" class="btn btn-info btn-sm" title="Ver Detalles">
+                    <i class="fas fa-eye"></i>
+                </a>
+            `;
                             }
                         }
                     ],
                     language: {
-                        emptyTable: "No hay información",
+                        emptyTable: "Filtre bodega para buscar",
                         info: "Mostrando _START_ a _END_ de _TOTAL_ items",
                         infoEmpty: "Mostrando 0 a 0 de 0 items",
                         infoFiltered: "(Filtrado de _MAX_ total items)",
@@ -639,7 +642,7 @@
                             next: "Siguiente",
                             previous: "Anterior"
                         },
-                       
+
                     },
                     order: [
                         [0, 'asc']
@@ -1019,7 +1022,7 @@
                     data: formData,
                     dataType: 'json',
                     success: function(response) {
-                        console.log('✅ Respuesta exitosa:', response);
+                        console.log(' Respuesta exitosa:', response);
 
                         if (response.status === 'success') {
                             mostrarMensajeExito(response.message);
@@ -1471,7 +1474,7 @@
                     data: formData,
                     dataType: 'json',
                     success: function(response) {
-                        console.log('✅ Reubicación exitosa:', response);
+                        console.log(' Reubicación exitosa:', response);
 
                         $('#alertReubicacion')
                             .removeClass('d-none alert-danger')
