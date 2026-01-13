@@ -69,13 +69,7 @@ class ItemController extends Controller
             'categoria_id' => ['required', 'exists:categorias,id'],
             'modelo' => ['required', 'string', 'max:255'],
             'marca_id' => ['required', 'exists:marcas,id'],
-            'serie' => [
-                'required',
-                'string',
-                'max:50',
-                'regex:/^[a-zA-Z0-9\-]+$/',
-                Rule::unique('items', 'serie')
-            ],
+            'serie' => ['nullable', 'string', 'max:255'],
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'precio' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
@@ -87,9 +81,6 @@ class ItemController extends Controller
         ], [
             'nombre.required' => 'El nombre es obligatorio.',
             'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
-            'serie.required' => 'La serie es obligatoria.',
-            'serie.unique' => 'Esta serie ya está registrada en el sistema. Por favor, ingrese una serie diferente.',
-            'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
             'precio.max' => 'El precio no puede exceder 9,999,999.99',
             'cantidad.max' => 'La cantidad no puede exceder 999,999 unidades.',
         ]);
@@ -107,7 +98,7 @@ class ItemController extends Controller
                 'categoria_id' => $validated['categoria_id'],
                 'marca_id' => $validated['marca_id'],
                 'modelo' => strip_tags(trim($validated['modelo'])),
-                'serie' => strtoupper(strip_tags(trim($validated['serie']))),
+                'serie' => strip_tags(trim($validated['serie'] ?? '')),
                 'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
                 'precio' => round($validated['precio'], 2),
                 'cantidad' => (int) $validated['cantidad'],
@@ -201,7 +192,7 @@ class ItemController extends Controller
             ->where('estado', 'APROBADO')
             ->exists();
 
-        return view('admin.Item.edit', compact('item', 'unidad_medida', 'bodegas', 'autorizado', 'categorias', 'marcas','pendiente'));
+        return view('admin.Item.edit', compact('item', 'unidad_medida', 'bodegas', 'autorizado', 'categorias', 'marcas', 'pendiente'));
     }
 
     /**
@@ -215,13 +206,7 @@ class ItemController extends Controller
             'categoria_id' => ['required', 'exists:categorias,id'],
             'modelo' => ['required', 'string', 'max:255'],
             'marca_id' => ['required', 'exists:marcas,id'],
-            'serie' => [
-                'required',
-                'string',
-                'max:50',
-                'regex:/^[a-zA-Z0-9\-]+$/',
-                Rule::unique('items', 'serie')->ignore($item->id)
-            ],
+            'serie' => ['nullable', 'string', 'max:255'],
             'descripcion' => ['nullable', 'string', 'max:1000'],
             'cantidad' => ['required', 'integer', 'min:0', 'max:999999'],
             'unidad_medida_id' => ['required', 'exists:unidad_medida,id'],
@@ -231,9 +216,7 @@ class ItemController extends Controller
         ], [
             'nombre.required' => 'El nombre es obligatorio.',
             'nombre.regex' => 'El nombre contiene caracteres no permitidos.',
-            'serie.required' => 'La serie es obligatoria.',
-            'serie.unique' => 'Esta serie ya está registrada en el sistema. Por favor, ingrese una serie diferente.',
-            'serie.regex' => 'La serie solo puede contener letras, números y guiones.',
+
         ]);
 
         try {
@@ -245,7 +228,7 @@ class ItemController extends Controller
                 'categoria_id' => $validated['categoria_id'],
                 'marca_id' => $validated['marca_id'],
                 'modelo' => strip_tags(trim($validated['modelo'])),
-                'serie' => strtoupper(strip_tags(trim($validated['serie']))),
+                'serie' => strip_tags(trim($validated['serie'] ?? '')),
                 'descripcion' => strip_tags(trim($validated['descripcion'] ?? '')),
                 'cantidad' => (int) $validated['cantidad'],
                 'estado' => (int) $validated['estado'],
@@ -258,7 +241,7 @@ class ItemController extends Controller
 
             // ========== ACTUALIZAR EN INVENTARIOS ==========
             $inventario = Inventario::where('item_id', $item->id)->first();
-            
+
             if ($inventario) {
                 // Si existe, actualizar
                 $inventario->update([

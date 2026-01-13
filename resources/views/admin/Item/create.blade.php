@@ -112,14 +112,14 @@
 
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label>Serie <span class="text-danger">*</span></label>
+                            <label>Serie</label>
                             <div class="input-group">
                                 <div class="input-group-prepend">
                                     <span class="input-group-text"><i class="fas fa-barcode"></i></span>
                                 </div>
                                 <input type="text" name="serie"
                                     class="form-control @error('serie') is-invalid @enderror"
-                                    placeholder="Serie del producto" value="{{ old('serie') }}" required maxlength="50">
+                                    placeholder="Serie del producto" value="{{ old('serie') }}" maxlength="50">
                             </div>
                             @error('serie')
                                 <span class="text-danger small">{{ $message }}</span>
@@ -145,7 +145,7 @@
                     </div>
                 </div>
 
-                {{-- Cantidad, Unidad de medida y Precio --}}
+                {{-- Cantidad, Unidad de medida --}}
                 <div class="row">
                     <div class="col-md-4">
                         <div class="form-group">
@@ -187,7 +187,7 @@
                     </div>
 
                     {{-- Precio --}}
-                    <div class="col-md-4">
+                    <div class="col-md-4" style="display: none;">
                         <div class="form-group">
                             <label>Precio <span class="text-danger">*</span></label>
                             <div class="input-group">
@@ -195,38 +195,38 @@
                                     <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
                                 </div>
                                 <input type="number" step="0.01" name="precio"
-                                    class="form-control @error('precio') is-invalid @enderror" placeholder="0.00"
-                                    min="0" max="9999999.99" value="{{ old('precio') }}" required>
+                                    class="form-control @error('precio') is-invalid @enderror" value="0" readonly>
                             </div>
                             @error('precio')
                                 <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
+
+
+                    <div class="form-group">
+                        <label>Estado <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text"><i class="fas fa-toggle-on"></i></span>
+                            </div>
+                            <select name="estado" class="form-control @error('estado') is-invalid @enderror" required>
+                                <option value="">-- Seleccione el estado --</option>
+                                <option value="1" {{ old('estado') == '1' ? 'selected' : '' }}>Activo</option>
+                                <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>Inactivo</option>
+                            </select>
+                        </div>
+                        @error('estado')
+                            <span class="text-danger small">{{ $message }}</span>
+                        @enderror
+                    </div>
+
+
                 </div>
 
                 {{-- Estado, Bodega y Devolución --}}
                 <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label>Estado <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-toggle-on"></i></span>
-                                </div>
-                                <select name="estado" class="form-control @error('estado') is-invalid @enderror"
-                                    required>
-                                    <option value="">-- Seleccione el estado --</option>
-                                    <option value="1" {{ old('estado') == '1' ? 'selected' : '' }}>Activo</option>
-                                    <option value="0" {{ old('estado') == '0' ? 'selected' : '' }}>Inactivo</option>
-                                </select>
-                            </div>
-                            @error('estado')
-                                <span class="text-danger small">{{ $message }}</span>
-                            @enderror
-                        </div>
-                    </div>
-
+                   
                     {{-- Bodega --}}
                     <div class="col-md-4">
                         <div class="form-group">

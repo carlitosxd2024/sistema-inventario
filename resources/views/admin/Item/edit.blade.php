@@ -110,14 +110,14 @@
 
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label>Serie <span class="text-danger">*</span></label>
+                            <label>Serie</label>
                             <div class="input-group">
                                 <div class="input-group-prepend">
                                     <span class="input-group-text"><i class="fas fa-barcode"></i></span>
                                 </div>
                                 <input type="text" name="serie"
                                     class="form-control @error('serie') is-invalid @enderror"
-                                    value="{{ old('serie', $item->serie) }}" required maxlength="50">
+                                    value="{{ old('serie', $item->serie) }}" maxlength="50">
                             </div>
                             @error('serie')
                                 <span class="text-danger small">{{ $message }}</span>
@@ -184,7 +184,8 @@
                     </div>
 
                     {{-- Precio --}}
-                    <div class="col-md-4">
+                    {{-- Precio --}}
+                    <div class="col-md-4" style="display: none;">
                         <div class="form-group">
                             <label>Precio <span class="text-danger">*</span></label>
                             <div class="input-group">
@@ -192,19 +193,15 @@
                                     <span class="input-group-text"><i class="fas fa-dollar-sign"></i></span>
                                 </div>
                                 <input type="number" step="0.01" name="precio"
-                                    class="form-control @error('precio') is-invalid @enderror"
-                                    value="{{ old('precio', $item->precio) }}" min="0" max="9999999.99" required
-                                    readonly>
+                                    class="form-control @error('precio') is-invalid @enderror" value="0" readonly>
                             </div>
                             @error('precio')
                                 <span class="text-danger small">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
-                </div>
 
-                {{-- Estado, Bodega y Devolución --}}
-                <div class="row">
+
                     <div class="col-md-4">
                         <div class="form-group">
                             <label>Estado <span class="text-danger">*</span></label>
@@ -226,6 +223,12 @@
                             @enderror
                         </div>
                     </div>
+
+                </div>
+
+                {{-- Estado, Bodega y Devolución --}}
+                <div class="row">
+
 
                     {{-- Bodega --}}
                     <div class="col-md-4">

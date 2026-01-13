@@ -434,6 +434,23 @@ return [
             'can' => 'Ver compras aprobadas',
         ],
 
+        [
+            'text' => 'Reporteria',
+            'icon' => 'fas fa-chart-bar',
+            'can' => 'Ver reporteria',
+            'submenu' => [
+                [
+                    'text' => 'Reporte de compras',
+                    'url' => 'admin/solicitudes/aprobacionItems',
+                    'icon' => 'fas fa-file-invoice-dollar',
+                ],
+                [
+                    'text' => 'Reporte de items',
+                    'url' => 'admin/solicitudes/aprobacionSuministros',
+                    'icon' => 'fas fa-boxes',
+                ],
+            ],
+        ],
     ],
 
     /*

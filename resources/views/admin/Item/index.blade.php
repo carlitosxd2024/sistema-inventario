@@ -30,7 +30,6 @@
                         <th class="text-center">Modelo</th>
                         <th class="text-center">Marca</th>
                         <th class="text-center">Serie</th>
-                        <th class="text-center">Precio</th>
                         <th class="text-center">Cantidad</th>
                         <th class="text-center">Unidad de medida</th>
                         <th class="text-center">Bodega</th>
@@ -47,7 +46,6 @@
                             <td class="text-center">{{ $item->modelo }}</td>
                             <td class="text-center">{{ $item->marca->nombre ?? 'Sin marca' }}</td>
                             <td class="text-center">{{ $item->serie }}</td>
-                            <td class="text-center">${{ number_format($item->precio, 2) }}</td>
                             <td class="text-center">{{ $item->cantidad }}</td>
                             <td class="text-center">
                                 {{ $item->unidadMedida ? $item->unidadMedida->nombre . ' (' . $item->unidadMedida->abreviatura . ')' : 'Sin unidad de medida' }}
