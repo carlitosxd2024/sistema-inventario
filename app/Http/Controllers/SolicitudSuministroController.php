@@ -56,7 +56,21 @@ class SolicitudSuministroController extends Controller
             'bodegas_destino.*' => 'required|exists:bodegas,id',
             'fecha_solicitud' => 'required|date',
             'descripcion' => 'nullable|string',
+            'codigo_operacion' => 'nullable|string|min:4',
         ]);
+
+        // Validación personalizada del formato despues del guion
+        if ($request->filled('codigo_operacion')) {
+            $partes = explode('-', $request->codigo_operacion);
+
+            if (count($partes) !== 2 || strlen($partes[1]) !== 6) {
+                return response()->json([
+                    'icon' => 'error',
+                    'title' => 'Formato de Código Inválido',
+                    'text' => 'El código debe tener un guion y exactamente 6 caracteres después de este (Ej: OP-000001).'
+                ], 422);
+            }
+        }
 
         try {
             $solicitud = DB::transaction(function () use ($request) {
@@ -88,6 +102,7 @@ class SolicitudSuministroController extends Controller
                     'responsable_id' => null,
                     'fecha_solicitud' => $request->fecha_solicitud,
                     'descripcion' => $request->descripcion,
+                    'codigo_operacion' => strtoupper($request->codigo_operacion),
                     'estado' => $estadoInicial,
                 ]);
 

@@ -195,6 +195,7 @@ class ConsultaSolicitudController extends Controller
                     'productos' => $listaProductos,
                     'fecha' => date('d/m/Y', strtotime($solicitud->fecha_solicitud)),
                     'descripcion' => $solicitud->descripcion,
+                    'codigo_operacion' => $solicitud->codigo_operacion,
                     'observacion' => $solicitud->observacion_despacho,
                     'estado' => $solicitud->estado,
                     'color' => $colores[$solicitud->estado] ?? 'bg-dark',

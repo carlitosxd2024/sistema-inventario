@@ -15,6 +15,7 @@ class SolicitudSuministro extends Model
         'responsable_id',
         'fecha_solicitud',
         'descripcion',
+        'codigo_operacion',
         'observacion_despacho',
         'estado'
     ];

@@ -129,6 +129,23 @@
                             </div>
                         </div>
 
+                        <div class="row mt-3">
+                            <div class="col-md-3 form-group">
+                                <label>Código de Operación</label>
+                                <div class="input-group">
+                                    <div class="input-group-prepend">
+                                        <span class="input-group-text bg-gray">OP-SERVI</span>
+                                    </div>
+                                    {{-- Usamos un input mask o validación simple por JS --}}
+                                    <input type="text" name="codigo_operacion" id="codigo_operacion" class="form-control"
+                                        style="text-transform: uppercase; font-weight: bold;">
+                                </div>
+                                <small id="op-helper" class="text-muted">
+                                    (Total esperado: OP-XXXXXX o SERVI-XXXXXX)
+                                </small>
+                            </div>
+                        </div>
+
                         <div class="card-footer mt-2 text-right">
                             <button type="button" id="btn-guardar" class="btn btn-primary shadow-lg">
                                 <i class="fas fa-paper-plane"></i> Procesar Requerimiento
@@ -148,7 +165,8 @@
                     <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-3">Producto: <b id="nombre-producto-modal" class="text-primary text-uppercase"></b></p>
+                    <p class="mb-3">Producto: <b id="nombre-producto-modal" class="text-primary text-uppercase"></b>
+                    </p>
                     <div id="loading-inventario" class="text-center d-none">
                         <i class="fas fa-spinner fa-spin fa-2x text-primary"></i>
                     </div>
@@ -473,5 +491,28 @@
                 }
             });
         }
+
+        $('#codigo_operacion').on('input', function() {
+            let value = this.value.toUpperCase();
+
+            // Si contiene un guion, separamos las partes
+            if (value.includes('-')) {
+                let partes = value.split('-');
+                let prefijo = partes[0];
+                let sufijo = partes[1];
+
+                if (sufijo.length > 6) {
+                    sufijo = sufijo.substring(0, 6);
+                }
+
+                // Solo permitimos letras/números en el sufijo
+                sufijo = sufijo.replace(/[^A-Z0-9]/g, '');
+
+                this.value = prefijo + '-' + sufijo;
+            } else {
+                // Si aún no hay guion, solo prevenimos caracteres extraños
+                this.value = value.replace(/[^A-Z0-9-]/g, '');
+            }
+        });
     </script>
 @stop

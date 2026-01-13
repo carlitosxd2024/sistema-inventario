@@ -150,7 +150,15 @@
         </tr>
         <tr>
             <td class="bg-label">Departamento:</td>
-            <td colspan="3">{{ $solicitud->usuario->departamento->nombre ?? 'General' }}</td>
+            <td colspan="{{ $solicitud->codigo_operacion ? '1' : '3' }}">
+                {{ $solicitud->usuario->departamento->nombre ?? 'General' }}
+            </td>
+            @if ($solicitud->codigo_operacion)
+                <td class="bg-label">OP-SERVI:</td>
+                <td style="color: #d9534f; font-weight: bold; font-size: 13px;">
+                    {{ $solicitud->codigo_operacion }}
+                </td>
+            @endif
         </tr>
     </table>
 

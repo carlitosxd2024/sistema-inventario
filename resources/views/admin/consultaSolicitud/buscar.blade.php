@@ -41,9 +41,15 @@
             <div class="col-md-10">
                 <div class="card card-widget widget-user shadow">
                     {{-- Header dinámico --}}
-                    <div class="widget-user-header" id="header-estado">
+                    <div class="widget-user-header d-flex flex-column justify-content-center" id="header-estado"
+                        style="height: auto; padding: 7px 0;">
                         <h3 class="widget-user-username" id="res-codigo">CÓDIGO: -----</h3>
                         <h5 class="widget-user-desc" id="res-tipo-texto">-----</h5>
+                        <div id="wrapper-codigo-operacion" style="display: none; margin-bottom: 10px;">
+                            <span class="badge badge-warning shadow-sm" style="font-size: 15px; border: 1px solid #856404;">
+                                <i class="fas fa-microchip"></i> OP-SERVI: <span id="res-codigo-operacion">---</span>
+                            </span>
+                        </div>
                         <h5 class="badge badge-light p-2" id="res-estado">ESTADO: -----</h5>
                     </div>
 
@@ -157,6 +163,14 @@
                         $('#header-estado').removeClass().addClass('widget-user-header ' + d.color);
                         $('#res-codigo').text('CÓDIGO: ' + d.codigo);
                         $('#res-estado').text(d.estado.toUpperCase());
+
+                        if (d.codigo_operacion) {
+                            $('#res-codigo-operacion').text(d.codigo_operacion);
+                            $('#wrapper-codigo-operacion').fadeIn();
+                        } else {
+                            $('#wrapper-codigo-operacion').hide();
+                        }
+
                         $('#res-tipo-texto').text(
                             tipoActual === 'COMPRA' ? 'REQUERIMIENTO DE COMPRA' :
                             tipoActual === 'SUMINISTRO' ? 'REQUERIMIENTO DE SUMINISTROS (ÍTEMS)' :
