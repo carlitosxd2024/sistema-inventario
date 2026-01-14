@@ -231,8 +231,11 @@ class SolicitudSuministroController extends Controller
 
     public function getDetalles($id)
     {
-        $solicitud = SolicitudSuministro::with(['detalles.item.marca', 'detalles.item.unidadMedida'])
-            ->find($id);
+        $solicitud = SolicitudSuministro::with([
+            'detalles.item.marca',
+            'detalles.item.unidadMedida',
+            'detalles.item.inventarios'
+        ])->find($id);
 
         if (!$solicitud) {
             return response()->json(['error' => 'Solicitud no encontrada'], 404);

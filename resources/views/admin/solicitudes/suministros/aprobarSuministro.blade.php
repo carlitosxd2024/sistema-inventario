@@ -23,6 +23,7 @@
                                 <th style="text-align: center">Stock</th>
                                 <th style="text-align: center">Fecha Solicitud</th>
                                 <th style="text-align: center">Solicitante</th>
+                                <th style="text-align: center">Cód. Operación</th>
                                 <th style="text-align: center">Descripción</th>
                                 <th style="text-align: center">Estado</th>
                                 <th style="text-align: center">Acciones</th>
@@ -30,47 +31,60 @@
                         </thead>
                         <tbody>
                             @foreach ($solicitudes_suministro as $key => $solicitud)
-                                <tr>
+                                <tr class="{{ $solicitud->detalles->count() > 1 ? 'fila-multiple-item' : '' }}">
                                     <td class="align-middle text-center">{{ $key + 1 }}</td>
                                     <td class="align-middle">
-                                        @foreach ($solicitud->detalles as $detalle)
+                                        @php $primerDetalle = $solicitud->detalles->first(); @endphp
+                                        @if ($primerDetalle)
                                             <div
-                                                style="height: 50px; display: flex; flex-direction: column; justify-content: center; margin-bottom: 5px;">
+                                                style="min-height: 50px; display: flex; flex-direction: column; justify-content: center;">
                                                 <div>
                                                     <i class="fas fa-caret-right text-blue"></i>
                                                     <span
-                                                        class="font-weight-bold text-uppercase">{{ $detalle->item->nombre }}</span>
+                                                        class="font-weight-bold text-uppercase">{{ $primerDetalle->item->nombre }}</span>
                                                 </div>
                                                 <small class="text-muted" style="margin-left: 15px;">
-                                                    M: {{ $detalle->item->marca->nombre ?? 'N/A' }} | Mod:
-                                                    {{ $detalle->item->modelo ?? 'N/A' }}
+                                                    M: {{ $primerDetalle->item->marca->nombre ?? 'N/A' }} | Mod:
+                                                    {{ $primerDetalle->item->modelo ?? 'N/A' }}
                                                 </small>
                                             </div>
-                                        @endforeach
+                                        @else
+                                            <span class="text-muted italic" style="font-size: 0.8rem;">
+                                                Sin Items Registrados
+                                            </span>
+                                        @endif
                                     </td>
                                     <td class="align-middle text-center">
-                                        @foreach ($solicitud->detalles as $detalle)
+                                        @if ($primerDetalle)
                                             <div
                                                 style="height: 50px; display: flex; align-items: center; justify-content: center; margin-bottom: 5px;">
-                                                <b style="font-size: 1.1rem;">{{ $detalle->cantidad }}</b>
+                                                <b style="font-size: 1.1rem;">{{ $primerDetalle->cantidad }}</b>
                                             </div>
-                                        @endforeach
+                                        @else
+                                            <span class="text-muted italic" style="font-size: 0.8rem;">
+                                                --
+                                            </span>
+                                        @endif
                                     </td>
                                     <td class="align-middle text-center">
-                                        @foreach ($solicitud->detalles as $detalle)
+                                        @if ($primerDetalle)
                                             <div
                                                 style="height: 50px; display: flex; align-items: center; justify-content: center; margin-bottom: 5px;">
-                                                @php $stockTotal = $detalle->item->stock_total ?? 0; @endphp
+                                                @php $stockTotal = $primerDetalle->item->stock_total ?? 0; @endphp
                                                 <span
-                                                    class="badge {{ $stockTotal >= $detalle->cantidad ? 'badge-success' : 'badge-danger' }}">
+                                                    class="badge {{ $stockTotal >= $primerDetalle->cantidad ? 'badge-success' : 'badge-danger' }}">
                                                     {{ $stockTotal }}
                                                 </span>
                                                 <button type="button" class="btn btn-xs btn-link p-0 ml-1"
-                                                    onclick="verDesgloseBodegas({{ $detalle->item_id }}, '{{ $detalle->item->nombre }}', '{{ $detalle->item->marca->nombre ?? 'N/A' }}', '{{ $detalle->item->modelo ?? 'N/A' }}', '{{ $detalle->item->unidadMedida->nombre ?? '---' }}')">
+                                                    onclick="verDesgloseBodegas({{ $primerDetalle->item_id }}, '{{ $primerDetalle->item->nombre }}', '{{ $primerDetalle->item->marca->nombre ?? 'N/A' }}', '{{ $primerDetalle->item->modelo ?? 'N/A' }}', '{{ $primerDetalle->item->unidadMedida->nombre ?? '---' }}')">
                                                     <i class="fas fa-eye text-info"></i>
                                                 </button>
                                             </div>
-                                        @endforeach
+                                        @else
+                                            <span class="text-muted italic" style="font-size: 0.8rem;">
+                                                --
+                                            </span>
+                                        @endif
                                     </td>
                                     <td class="align-middle text-center">
                                         {{ \Carbon\Carbon::parse($solicitud->fecha_solicitud)->format('d/m/Y') }}</td>
@@ -78,6 +92,18 @@
                                         {{ $solicitud->usuario->name }}<br>
                                         <small
                                             class="text-muted">{{ $solicitud->usuario->departamento->nombre ?? '' }}</small>
+                                    </td>
+                                    <td class="align-middle text-center">
+                                        @if ($solicitud->codigo_operacion)
+                                            <span class="badge badge-warning p-2 shadow-sm"
+                                                style="font-size: 0.85rem; border: 1px solid #856404;">
+                                                <i class="fas fa-tag"></i> {{ $solicitud->codigo_operacion }}
+                                            </span>
+                                        @else
+                                            <span class="text-muted italic" style="font-size: 0.8rem;">
+                                                <i class="fas fa-minus-circle"></i> Sin Código
+                                            </span>
+                                        @endif
                                     </td>
                                     <td class="align-middle text-center">
                                         <span
@@ -147,27 +173,35 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalDetallesSolicitud" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal fade" id="modalDetallesUnificado" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content shadow-lg">
+            <div class="modal-content shadow-lg border-0">
                 <div class="modal-header bg-info text-white">
-                    <h5 class="modal-title"><i class="fas fa-list mr-2"></i> Ítems de la Solicitud</h5>
+                    <h5 class="modal-title font-weight-bold">
+                        <i class="fas fa-list-ul mr-2"></i> Detalles de la Solicitud
+                    </h5>
                     <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
                 </div>
-                <div class="modal-body">
-                    <table class="table table-sm table-striped table-bordered">
-                        <thead class="bg-light text-center">
-                            <tr>
-                                <th>Producto</th>
-                                <th>Marca/Modelo</th>
-                                <th>Cantidad</th>
-                                <th>Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabla-detalles-body">
-                            {{-- Se llena con AJAX --}}
-                        </tbody>
-                    </table>
+                <div class="modal-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="bg-light">
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-center">Marca/Modelo</th>
+                                    <th class="text-center">Cant. Solicitada</th>
+                                    <th class="text-center">Stock Gral.</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-unificada-body">
+                                {{-- Se llena con AJAX --}}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
@@ -228,6 +262,45 @@
             background-color: #ffc107;
             color: #212529;
             border: none;
+        }
+
+        .modal-backdrop.show {
+            z-index: 1040 !important;
+        }
+
+        .modal.show {
+            z-index: 1050 !important;
+        }
+
+        /* Si abres un modal desde otro, este ajuste manual ayuda */
+        #modalBodegas {
+            z-index: 1060 !important;
+        }
+
+        #modalBodegas+.modal-backdrop {
+            z-index: 1055 !important;
+        }
+
+        .fila-multiple-item {
+            /* Un color cian claro pero bien visible */
+            background-color: #e1f5fe !important;
+            transition: all 0.3s ease;
+        }
+
+        /* Una pequeña marca lateral para que sea más obvio */
+        .fila-multiple-item td:first-child {
+            border-left: 6px solid #007bff !important;
+        }
+
+        /* Efecto al pasar el mouse para que se sienta interactivo */
+        .fila-multiple-item:hover {
+            background-color: #b3e5fc !important;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Texto de la primera columna en negrita para estas filas */
+        .fila-multiple-item td:first-child {
+            font-weight: bold;
         }
     </style>
 @stop
@@ -371,57 +444,75 @@
             let url = "{{ route('admin.solicitudes.get_detalles', ':id') }}";
             url = url.replace(':id', id);
 
-            $('#tabla-detalles-body').html(
-                '<tr><td colspan="4" class="text-center"><i class="fas fa-spinner fa-spin"></i> Cargando detalles...</td></tr>'
+            $('#tabla-unificada-body').html(
+                '<tr><td colspan="5" class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x text-info"></i><br>Cargando información...</td></tr>'
             );
-            $('#modalDetallesSolicitud').modal('show');
+
+            $('#modalDetallesUnificado').modal('show');
 
             $.get(url, function(detalles) {
                 let html = '';
                 if (detalles.length > 0) {
                     detalles.forEach(d => {
+                        console.log(d);
+                        // Obtenemos el stock general que definimos en el controlador/modelo
+                        let stockGral = d.item.stock_total || d.item.stock_general || 0;
+                        let badgeColor = (stockGral >= d.cantidad) ? 'badge-success' :
+                            'badge-danger';
 
-                        let botonEliminar = 'Sin Autorización';
+                        // Botón eliminar condicional
+                        let botonEliminar = '';
                         if (d.item.autorizaciones == 1) {
                             botonEliminar = `
-                            <button class="btn btn-xs btn-danger" title="Eliminar" onclick="eliminarItemDetalle(${d.id})">
-                                <i class="fas fa-trash"></i>
-                            </button>`;
+                                <button class="btn btn-xs btn-danger" title="Eliminar ítem" onclick="eliminarItemDetalle(${d.id}, ${id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>`;
+                        } else {
+                            botonEliminar = '<small class="text-muted">Sin Autorización</small>';
                         }
 
                         html += `
                         <tr>
-                            <td><b class="text-uppercase">${d.item.nombre}</b></td>
-                            <td class="text-center">
-                                <small>${d.item.marca?.nombre ?? 'S/M'} | ${d.item.modelo ?? 'S/M'}</small>
+                            <td class="align-middle">
+                                <b class="text-uppercase">${d.item.nombre}</b>
                             </td>
-                            <td class="text-center"><b>${d.cantidad}</b> ${d.item.unidad_medida?.nombre ?? ''}</td>
-                            <td class="text-center">
-                                ${botonEliminar} 
+                            <td class="text-center align-middle">
+                                <small class="text-muted">${d.item.marca?.nombre ?? 'S/M'} | ${d.item.modelo ?? 'S/M'}</small>
+                            </td>
+                            <td class="text-center align-middle">
+                                <span class="h6 font-weight-bold">${d.cantidad}</span> 
+                                <small>${d.item.unidad_medida?.nombre ?? ''}</small>
+                            </td>
+                            <td class="text-center align-middle">
+                                <span class="badge ${badgeColor} p-2" style="font-size: 0.9rem;">${stockGral}</span>
+                                <button type="button" class="btn btn-xs btn-link p-0 ml-1" 
+                                    onclick="verDesgloseBodegas(${d.item_id}, '${d.item.nombre}', '${d.item.marca?.nombre ?? 'N/A'}', '${d.item.modelo ?? 'N/A'}', '${d.item.unidad_medida?.nombre ?? '---'}')">
+                                    <i class="fas fa-eye text-info"></i>
+                                </button>
+                            </td>
+                            <td class="text-center align-middle">
+                                ${botonEliminar}
                             </td>
                         </tr>`;
                     });
                 } else {
                     html =
-                        '<tr><td colspan="4" class="text-center">No hay ítems en esta solicitud.</td></tr>';
+                        '<tr><td colspan="5" class="text-center text-muted py-4">No hay ítems registrados.</td></tr>';
                 }
-                $('#tabla-detalles-body').html(html);
+                $('#tabla-unificada-body').html(html);
             });
         });
 
-        function eliminarItemDetalle(detalleId) {
+        function eliminarItemDetalle(detalleId, solicitudId) {
             Swal.fire({
                 title: '¿Estás seguro?',
-                text: "Esta acción eliminará el ítem de la solicitud de forma permanente.",
+                text: "Esta acción eliminará el ítem de la solicitud.",
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonColor: '#d33',
-                cancelButtonColor: '#3085d6',
-                confirmButtonText: 'Sí, eliminar',
-                cancelButtonText: 'Cancelar'
+                confirmButtonText: 'Sí, eliminar'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    // Usamos AJAX para enviar la petición DELETE
                     $.ajax({
                         url: "{{ route('admin.solicitudes.destroy_detalle', ':id') }}".replace(':id',
                             detalleId),
@@ -431,27 +522,28 @@
                             '_token': '{{ csrf_token() }}'
                         },
                         success: function(response) {
-                            Swal.fire(
-                                response.title,
-                                response.text,
-                                response.icon
-                            );
+                            // En lugar de location.reload(), disparamos el click del botón "ver" 
+                            $(`.btn-ver-detalles[data-id="${solicitudId}"]`).first().click();
 
-                            // Cerramos el modal de detalles
-                            $('#modalDetallesSolicitud').modal('hide');
-
-                            location.reload();
-                        },
-                        error: function() {
-                            Swal.fire(
-                                'Error',
-                                'No se pudo procesar la solicitud.',
-                                'error'
-                            );
+                            Swal.fire({
+                                toast: true,
+                                position: 'top-end',
+                                icon: 'success',
+                                title: 'Ítem eliminado correctamente',
+                                showConfirmButton: false,
+                                timer: 2000
+                            });
                         }
                     });
                 }
             });
         }
+
+        $(document).ready(function() {
+            // Este evento se dispara cuando el modal se termina de cerrar
+            $('#modalDetallesUnificado').on('hidden.bs.modal', function() {
+                location.reload();
+            });
+        });
     </script>
 @stop

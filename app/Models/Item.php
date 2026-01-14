@@ -9,6 +9,7 @@ class Item extends Model
 {
     use HasFactory;
     protected $table = 'items';
+    protected $appends = ['stock_general'];
 
     protected $fillable = [
         'codigo',
@@ -62,6 +63,12 @@ class Item extends Model
     public function auditoriaUsuario()
     {
         return $this->belongsTo(User::class, 'id_auditoria');
+    }
+
+    public function getStockGeneralAttribute()
+    {
+        // Suma el campo 'stock' de la relación inventarios
+        return $this->inventarios()->sum('stock') ?? 0;
     }
 
     // Relación con inventarios
