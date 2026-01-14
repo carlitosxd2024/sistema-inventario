@@ -77,7 +77,7 @@ class SolicitudSuministroController extends Controller
 
                 foreach ($request->items as $index => $item_id) {
                     $bodega_id = $request->bodegas_destino[$index];
-                    $cantidad_pedida = $request->cantidades[$index];
+                    $cantidad_pedida = (int) $request->cantidades[$index];
 
                     $stockActual = DB::table('inventarios')
                         ->where('item_id', $item_id)

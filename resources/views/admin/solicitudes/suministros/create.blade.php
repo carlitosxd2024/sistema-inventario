@@ -242,7 +242,6 @@
 
             let fila = `
                 <tr id="fila_${contadorFilas}" class="fila-producto" data-stock-original="${stockTotal}" data-nombre-prod="${nombre}">
-                    <input type="hidden" class="input-cantidad-tabla" name="cantidades[]" value="${cantidad}">
                     <td class="text-center align-middle">${contadorFilas}</td>
                     <td class="align-middle">
                         <input type="hidden" name="items[]" value="${idProducto}">

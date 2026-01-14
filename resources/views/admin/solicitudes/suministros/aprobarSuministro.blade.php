@@ -18,6 +18,7 @@
                         <thead class="thead-light">
                             <tr>
                                 <th style="text-align: center">Nro</th>
+                                <th style="text-align: center">Código</th>
                                 <th style="text-align: center">Producto/Item</th>
                                 <th style="text-align: center">Cantidad</th>
                                 <th style="text-align: center">Stock</th>
@@ -33,6 +34,7 @@
                             @foreach ($solicitudes_suministro as $key => $solicitud)
                                 <tr class="{{ $solicitud->detalles->count() > 1 ? 'fila-multiple-item' : '' }}">
                                     <td class="align-middle text-center">{{ $key + 1 }}</td>
+                                    <td class="align-middle text-center">{{ $solicitud->codigo }}</td>
                                     <td class="align-middle">
                                         @php $primerDetalle = $solicitud->detalles->first(); @endphp
                                         @if ($primerDetalle)
@@ -110,24 +112,28 @@
                                             class="badge badge-outline-dark">{{ $solicitud->descripcion ?? 'N/A' }}</span>
                                     </td>
                                     <td class="align-middle text-center">
-                                        @if ($solicitud->estado == 'Pendiente')
-                                            <span class="badge badge-secondary">Pendiente</span>
-                                        @elseif($solicitud->estado == 'Aprobado')
-                                            <span class="badge badge-success">Aprobado</span>
+                                        @if ($primerDetalle)
+                                            @if ($solicitud->estado == 'Pendiente')
+                                                <span class="badge badge-secondary">Pendiente</span>
+                                            @elseif($solicitud->estado == 'Aprobado')
+                                                <span class="badge badge-success">Aprobado</span>
+                                            @else
+                                                <span class="badge badge-info">{{ $solicitud->estado }}</span>
+                                            @endif
                                         @else
-                                            <span class="badge badge-info">{{ $solicitud->estado }}</span>
+                                            <span class="badge badge-secondary">Sin Detalles</span>
                                         @endif
                                     </td>
                                     <td class="align-middle text-center">
                                         <div class="btn-group">
-                                            {{-- BOTÓN VER DETALLES --}}
-                                            <button type="button" class="btn btn-info btn-sm btn-ver-detalles"
-                                                data-id="{{ $solicitud->id }}" title="Ver ítems">
-                                                <i class="fas fa-eye"></i>
-                                            </button>
 
                                             {{-- BOTÓN APROBAR (Solo si está pendiente) --}}
-                                            @if ($solicitud->estado == 'Pendiente')
+                                            @if ($solicitud->estado == 'Pendiente' && $primerDetalle)
+                                                <button type="button" class="btn btn-info btn-sm btn-ver-detalles"
+                                                    data-id="{{ $solicitud->id }}" title="Ver ítems">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+
                                                 <form
                                                     action="{{ route('admin.solicitud_suministro.aprobar', $solicitud->id) }}"
                                                     action="" method="POST" class="form-aprobar"
@@ -174,33 +180,31 @@
     </div>
 
     <div class="modal fade" id="modalDetallesUnificado" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content shadow-lg border-0">
+        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+            <div class="modal-content shadow-lg">
                 <div class="modal-header bg-info text-white">
                     <h5 class="modal-title font-weight-bold">
-                        <i class="fas fa-list-ul mr-2"></i> Detalles de la Solicitud
+                        <i class="fas fa-list mr-2"></i> Detalles de la Solicitud
                     </h5>
                     <button type="button" class="close text-white" data-dismiss="modal"><span>&times;</span></button>
                 </div>
-                <div class="modal-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="bg-light">
-                                <tr>
-                                    <th>Producto</th>
-                                    <th class="text-center">Marca/Modelo</th>
-                                    <th class="text-center">Cant. Solicitada</th>
-                                    <th class="text-center">Stock Gral.</th>
-                                    <th class="text-center">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tabla-unificada-body">
-                                {{-- Se llena con AJAX --}}
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="modal-body">
+                    <table class="table table-striped table-bordered table-hover">
+                        <thead class="bg-light text-center">
+                            <tr>
+                                <th>Producto</th>
+                                <th class="text-center">Marca/Modelo</th>
+                                <th class="text-center">Cant. Solicitada</th>
+                                <th class="text-center">Stock Gral.</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-unificada-body">
+                            {{-- Se llena con AJAX --}}
+                        </tbody>
+                    </table>
                 </div>
-                <div class="modal-footer bg-light">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
                 </div>
             </div>
@@ -464,7 +468,7 @@
                         let botonEliminar = '';
                         if (d.item.autorizaciones == 1) {
                             botonEliminar = `
-                                <button class="btn btn-xs btn-danger" title="Eliminar ítem" onclick="eliminarItemDetalle(${d.id}, ${id})">
+                                <button class="btn btn-sm btn-danger" title="Eliminar ítem" onclick="eliminarItemDetalle(${d.id}, ${id})">
                                     <i class="fas fa-trash"></i>
                                 </button>`;
                         } else {
@@ -485,7 +489,7 @@
                             </td>
                             <td class="text-center align-middle">
                                 <span class="badge ${badgeColor} p-2" style="font-size: 0.9rem;">${stockGral}</span>
-                                <button type="button" class="btn btn-xs btn-link p-0 ml-1" 
+                                <button type="button" class="btn btn-xs btn-link p-0 ml-1" title="Ver Stock Bodegas" 
                                     onclick="verDesgloseBodegas(${d.item_id}, '${d.item.nombre}', '${d.item.marca?.nombre ?? 'N/A'}', '${d.item.modelo ?? 'N/A'}', '${d.item.unidad_medida?.nombre ?? '---'}')">
                                     <i class="fas fa-eye text-info"></i>
                                 </button>

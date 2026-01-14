@@ -47,7 +47,7 @@
                         <h5 class="widget-user-desc" id="res-tipo-texto">-----</h5>
                         <div id="wrapper-codigo-operacion" style="display: none; margin-bottom: 10px;">
                             <span class="badge badge-warning shadow-sm" style="font-size: 15px; border: 1px solid #856404;">
-                                <i class="fas fa-microchip"></i> OP-SERVI: <span id="res-codigo-operacion">---</span>
+                                <i class="fas fa-microchip"></i> CÓDIGO: <span id="res-codigo-operacion">---</span>
                             </span>
                         </div>
                         <h5 class="badge badge-light p-2" id="res-estado">ESTADO: -----</h5>
