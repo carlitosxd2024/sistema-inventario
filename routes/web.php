@@ -345,7 +345,7 @@ Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transfe
 
     Route::post('store', [App\Http\Controllers\TransferenciaController::class, 'store'])
         ->name('store');
-        
+
     Route::get('{id}/pdf', [App\Http\Controllers\TransferenciaController::class, 'generarPDF'])
         ->name('pdf');
 
@@ -361,4 +361,26 @@ Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transfe
         ->name('show');
 
 
+});
+
+//==========================================
+// RUTAS DE REPORTERÍA DE ITEMS
+//==========================================
+Route::middleware(['auth', 'can:Ver reporteria'])->prefix('admin/reportes/items')->name('admin.reportes.items.')->group(function () {
+
+    // Vista principal
+    Route::get('/', [App\Http\Controllers\ReporteItemController::class, 'index'])
+        ->name('index');
+
+    // Generar reporte
+    Route::post('/generar', [App\Http\Controllers\ReporteItemController::class, 'generarReporte'])
+        ->name('generar');
+
+    // Vista previa AJAX
+    Route::post('/vista-previa', [App\Http\Controllers\ReporteItemController::class, 'vistaPrevia'])
+        ->name('vista_previa');
+
+    // Registrar movimiento (método auxiliar para otros controladores)
+    Route::post('/registrar-movimiento', [App\Http\Controllers\ReporteItemController::class, 'registrarMovimiento'])
+        ->name('registrar_movimiento');
 });

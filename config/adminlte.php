@@ -446,7 +446,7 @@ return [
                 ],
                 [
                     'text' => 'Reporte de items',
-                    'url' => 'admin/solicitudes/aprobacionSuministros',
+                    'url' => 'admin/reportes/items',
                     'icon' => 'fas fa-boxes',
                 ],
             ],
