@@ -2,8 +2,8 @@
 <html>
 
 <head>
-    <meta charset="UTF-8">
-    <title>Reporte de Items</title>
+    <meta charset="utf-8">
+    <title>Reporte de Movimientos</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -19,237 +19,235 @@
         }
 
         .header h1 {
-            margin: 0;
+            margin: 5px 0;
             font-size: 18px;
-            color: #333;
         }
 
-        .info-box {
-            background: #f4f4f4;
+        .filtros {
+            background-color: #f5f5f5;
             padding: 10px;
-            margin: 15px 0;
-            border-left: 4px solid #007bff;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+        }
+
+        .filtros p {
+            margin: 3px 0;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin: 15px 0;
+            margin-bottom: 20px;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 6px;
+            text-align: left;
         }
 
         th {
-            background: #007bff;
+            background-color: #333;
             color: white;
-            padding: 8px;
-            text-align: left;
+            font-weight: bold;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .badge {
+            padding: 2px 6px;
+            border-radius: 3px;
             font-size: 9px;
+            font-weight: bold;
         }
 
-        td {
-            padding: 6px;
-            border-bottom: 1px solid #ddd;
+        .badge-success {
+            background-color: #28a745;
+            color: white;
         }
 
-        tr:nth-child(even) {
-            background: #f9f9f9;
+        .badge-danger {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .badge-primary {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .badge-info {
+            background-color: #17a2b8;
+            color: white;
+        }
+
+        .badge-warning {
+            background-color: #ffc107;
+            color: black;
         }
 
         .totales {
-            background: #e7f3ff;
+            background-color: #f8f9fa;
             font-weight: bold;
-            border-top: 2px solid #007bff;
         }
 
-        .resumen-box {
-            display: inline-block;
-            width: 48%;
+        .footer {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 8px;
+            color: #666;
+        }
+
+        .resumen {
+            display: table;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .resumen-item {
+            display: table-cell;
+            width: 25%;
             padding: 10px;
-            margin: 5px;
+            text-align: center;
             border: 1px solid #ddd;
-            background: #f9f9f9;
         }
 
-        .page-break {
-            page-break-after: always;
+        .resumen-valor {
+            font-size: 16px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .resumen-label {
+            font-size: 9px;
+            color: #666;
         }
     </style>
 </head>
 
 <body>
+    {{-- Encabezado --}}
     <div class="header">
-        <h1>REPORTE DE ITEMS - {{ strtoupper($filtros['tipo_reporte']) }}</h1>
-        <p>Sistema de Inventarios Sendero</p>
-        <p>Período: {{ $filtros['fecha_desde'] }} al {{ $filtros['fecha_hasta'] }}</p>
-        <p><small>Generado: {{ $fecha_generacion->format('d/m/Y H:i:s') }}</small></p>
+        <h1>REPORTE DE MOVIMIENTOS DE ITEMS</h1>
+        <p>Generado el: {{ date('d/m/Y H:i:s') }} | Usuario: {{ auth()->user()->name }}</p>
     </div>
 
-    @if ($filtros['tipo_reporte'] === 'movimientos' || $filtros['tipo_reporte'] === 'todos')
-        <h2>Movimientos de Items</h2>
-
-        <div class="info-box">
-            <strong>Resumen:</strong><br>
-            Total Movimientos: {{ $datos['movimientos']['resumen']['total_movimientos'] }}<br>
-            Entradas: {{ number_format($datos['movimientos']['resumen']['entradas'], 2) }}<br>
-            Salidas: {{ number_format($datos['movimientos']['resumen']['salidas'], 2) }}<br>
-            Transferencias: {{ $datos['movimientos']['resumen']['transferencias'] }}
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Tipo</th>
-                    <th>Item</th>
-                    <th>Cantidad</th>
-                    <th>Bodega Origen</th>
-                    <th>Bodega Destino</th>
-                    <th>Usuario</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($datos['movimientos']['movimientos'] as $mov)
-                    <tr>
-                        <td>{{ $mov->fecha_movimiento->format('d/m/Y H:i') }}</td>
-                        <td>{{ $mov->tipo_movimiento }}</td>
-                        <td>{{ $mov->item->nombre }}</td>
-                        <td>{{ number_format($mov->cantidad, 2) }}</td>
-                        <td>{{ $mov->bodegaOrigen->nombre ?? '-' }}</td>
-                        <td>{{ $mov->bodegaDestino->nombre ?? '-' }}</td>
-                        <td>{{ $mov->usuario->name }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-        @if ($filtros['tipo_reporte'] === 'todos')
-            <div class="page-break"></div>
+    {{-- Filtros Aplicados --}}
+    <div class="filtros">
+        <strong>Filtros Aplicados:</strong>
+        <p><strong>Período:</strong> {{ date('d/m/Y', strtotime($filtros['fecha_desde'])) }} -
+            {{ date('d/m/Y', strtotime($filtros['fecha_hasta'])) }}</p>
+        @if (isset($filtros['tipo_documento']))
+            <p><strong>Tipo de Documento:</strong> {{ $filtros['tipo_documento'] }}</p>
         @endif
-    @endif
-
-    @if ($filtros['tipo_reporte'] === 'stock' || $filtros['tipo_reporte'] === 'todos')
-        <h2>Stock Actual de Items</h2>
-
-        <div class="info-box">
-            <strong>Resumen:</strong><br>
-            Total Items: {{ $datos['stock']['total_items'] }}<br>
-            Valor Total Inventario: ${{ number_format($datos['stock']['valor_total'], 2) }}
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Código</th>
-                    <th>Item</th>
-                    <th>Categoría</th>
-                    <th>Marca</th>
-                    <th>Stock Total</th>
-                    <th>Precio Unit.</th>
-                    <th>Valor Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($datos['stock']['items'] as $item)
-                    <tr>
-                        <td>{{ $item['item']->codigo }}</td>
-                        <td>{{ $item['item']->nombre }}</td>
-                        <td>{{ $item['item']->categoria->nombre }}</td>
-                        <td>{{ $item['item']->marca->nombre }}</td>
-                        <td>{{ number_format($item['stock_total'], 2) }}</td>
-                        <td>${{ number_format($item['item']->precio, 2) }}</td>
-                        <td>${{ number_format($item['stock_total'] * $item['item']->precio, 2) }}</td>
-                    </tr>
-
-                    @foreach ($item['stock_por_bodega'] as $inv)
-                        <tr style="font-size: 8px; color: #666;">
-                            <td colspan="3"></td>
-                            <td>└ {{ $inv->bodega->nombre }}</td>
-                            <td>{{ number_format($inv->stock, 2) }}</td>
-                            <td colspan="2"></td>
-                        </tr>
-                    @endforeach
-                @endforeach
-            </tbody>
-        </table>
-
-        @if ($filtros['tipo_reporte'] === 'todos')
-            <div class="page-break"></div>
+        @if (isset($filtros['tipo_movimiento']))
+            <p><strong>Tipo de Movimiento:</strong> {{ $filtros['tipo_movimiento'] }}</p>
         @endif
-    @endif
-
-    @if ($filtros['tipo_reporte'] === 'rotacion' || $filtros['tipo_reporte'] === 'todos')
-        <h2>Análisis de Rotación de Items</h2>
-
-        <div class="info-box">
-            <strong>Resumen:</strong><br>
-            Total Entradas: {{ number_format($datos['rotacion']['total_entradas'], 2) }}<br>
-            Total Salidas: {{ number_format($datos['rotacion']['total_salidas'], 2) }}
-        </div>
-
-        <table>
-            <thead>
-                <tr>
-                    <th>Item</th>
-                    <th>Entradas</th>
-                    <th>Salidas</th>
-                    <th>Stock Prom.</th>
-                    <th>Índice Rot.</th>
-                    <th>Días Inv.</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($datos['rotacion']['items'] as $item)
-                    <tr>
-                        <td>{{ $item['item']->nombre }}</td>
-                        <td>{{ number_format($item['entradas'], 2) }}</td>
-                        <td>{{ number_format($item['salidas'], 2) }}</td>
-                        <td>{{ number_format($item['stock_promedio'], 2) }}</td>
-                        <td>{{ $item['rotacion'] }}</td>
-                        <td>{{ $item['dias_inventario'] }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-        @if ($filtros['tipo_reporte'] === 'todos')
-            <div class="page-break"></div>
+        @if (isset($filtros['item']))
+            <p><strong>Item:</strong> {{ $filtros['item'] }}</p>
         @endif
-    @endif
+        @if (isset($filtros['bodega']))
+            <p><strong>Bodega:</strong> {{ $filtros['bodega'] }}</p>
+        @endif
+        @if (isset($filtros['categoria']))
+            <p><strong>Categoría:</strong> {{ $filtros['categoria'] }}</p>
+        @endif
+        @if (isset($filtros['marca']))
+            <p><strong>Marca:</strong> {{ $filtros['marca'] }}</p>
+        @endif
+    </div>
 
-    @if ($filtros['tipo_reporte'] === 'despachos' || $filtros['tipo_reporte'] === 'todos')
-        <h2>Despachos y Suministros</h2>
-
-        <div class="info-box">
-            <strong>Resumen:</strong><br>
-            Total Items Despachados: {{ number_format($datos['despachos']['total_items_despachados'], 2) }}<br>
-            Total Solicitudes: {{ $datos['despachos']['total_solicitudes'] }}
+    {{-- Resumen --}}
+    <div class="resumen">
+        <div class="resumen-item">
+            <div class="resumen-valor">{{ number_format($totales['total_entradas'], 2) }}</div>
+            <div class="resumen-label">TOTAL ENTRADAS</div>
         </div>
+        <div class="resumen-item">
+            <div class="resumen-valor">{{ number_format($totales['total_salidas'], 2) }}</div>
+            <div class="resumen-label">TOTAL SALIDAS</div>
+        </div>
+        <div class="resumen-item">
+            <div class="resumen-valor">${{ number_format($totales['valor_entradas'], 2) }}</div>
+            <div class="resumen-label">VALOR ENTRADAS</div>
+        </div>
+        <div class="resumen-item">
+            <div class="resumen-valor">${{ number_format($totales['valor_salidas'], 2) }}</div>
+            <div class="resumen-label">VALOR SALIDAS</div>
+        </div>
+    </div>
 
-        <h3>Top Items Despachados</h3>
-        <table>
-            <thead>
+    {{-- Tabla de Movimientos --}}
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 8%;">Fecha</th>
+                <th style="width: 6%;">Tipo</th>
+                <th style="width: 10%;">N° Doc</th>
+                <th style="width: 20%;">Item</th>
+                <th style="width: 12%;">Bodega</th>
+                <th style="width: 8%;">Mov.</th>
+                <th style="width: 8%;">Cant.</th>
+                <th style="width: 8%;">P.Unit.</th>
+                <th style="width: 8%;">Subtotal</th>
+                <th style="width: 12%;">Usuario</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($movimientos as $mov)
                 <tr>
-                    <th>Código</th>
-                    <th>Item</th>
-                    <th>Total Despachado</th>
-                    <th>Nº Solicitudes</th>
-                    <th>Usuarios</th>
-                    <th>Departamentos</th>
+                    {{-- 🔥 Accedemos como array, no como objeto --}}
+                    <td class="text-center">
+                        {{ is_object($mov['fecha_movimiento']) ? $mov['fecha_movimiento']->format('d/m/Y') : date('d/m/Y', strtotime($mov['fecha_movimiento'])) }}
+                    </td>
+                    <td class="text-center">
+                        <span
+                            class="badge badge-{{ $mov['tipo_documento'] === 'REQC' ? 'primary' : ($mov['tipo_documento'] === 'REQI' ? 'info' : 'warning') }}">
+                            {{ $mov['tipo_documento'] }}
+                        </span>
+                    </td>
+                    <td>{{ $mov['numero_documento'] }}</td>
+                    <td>
+                        <strong>{{ $mov['item_codigo'] }}</strong><br>
+                        {{ substr($mov['item_nombre'], 0, 35) }}{{ strlen($mov['item_nombre']) > 35 ? '...' : '' }}
+                    </td>
+                    <td>{{ substr($mov['bodega'], 0, 18) }}</td>
+                    <td class="text-center">
+                        <span class="badge badge-{{ $mov['tipo_movimiento'] === 'ENTRADA' ? 'success' : 'danger' }}">
+                            {{ substr($mov['tipo_movimiento'], 0, 3) }}
+                        </span>
+                    </td>
+                    <td class="text-right">{{ number_format($mov['cantidad'], 2) }}</td>
+                    <td class="text-right">${{ number_format($mov['precio_unitario'], 2) }}</td>
+                    <td class="text-right">${{ number_format($mov['subtotal'], 2) }}</td>
+                    <td>{{ substr($mov['usuario'], 0, 15) }}</td>
                 </tr>
-            </thead>
-            <tbody>
-                @foreach ($datos['despachos']['despachos']->take(20) as $desp)
-                    <tr>
-                        <td>{{ $desp->codigo }}</td>
-                        <td>{{ $desp->nombre }}</td>
-                        <td>{{ number_format($desp->total_despachado, 2) }}</td>
-                        <td>{{ $desp->total_solicitudes }}</td>
-                        <td>{{ $desp->usuarios_distintos }}</td>
-                        <td>{{ $desp->departamentos_distintos }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endif
+            @endforeach
+        </tbody>
+        <tfoot class="totales">
+            <tr>
+                <td colspan="6" class="text-right"><strong>TOTALES:</strong></td>
+                <td class="text-right"><strong>{{ number_format($movimientos->sum('cantidad'), 2) }}</strong></td>
+                <td></td>
+                <td class="text-right"><strong>${{ number_format($movimientos->sum('subtotal'), 2) }}</strong></td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    {{-- Footer --}}
+    <div class="footer">
+        <p>Sistema de Gestión de Inventarios</p>
+    </div>
 </body>
 
 </html>

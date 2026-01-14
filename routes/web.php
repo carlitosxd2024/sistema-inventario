@@ -362,12 +362,10 @@ Route::middleware(['auth'])->prefix('admin/transferencias')->name('admin.transfe
 
 
 });
-
 //==========================================
 // RUTAS DE REPORTERÍA DE ITEMS
 //==========================================
 Route::middleware(['auth', 'can:Ver reporteria'])->prefix('admin/reportes/items')->name('admin.reportes.items.')->group(function () {
-
     // Vista principal
     Route::get('/', [App\Http\Controllers\ReporteItemController::class, 'index'])
         ->name('index');
@@ -380,7 +378,7 @@ Route::middleware(['auth', 'can:Ver reporteria'])->prefix('admin/reportes/items'
     Route::post('/vista-previa', [App\Http\Controllers\ReporteItemController::class, 'vistaPrevia'])
         ->name('vista_previa');
 
-    // Registrar movimiento (método auxiliar para otros controladores)
+    // Registrar movimiento (método auxiliar)
     Route::post('/registrar-movimiento', [App\Http\Controllers\ReporteItemController::class, 'registrarMovimiento'])
         ->name('registrar_movimiento');
 });

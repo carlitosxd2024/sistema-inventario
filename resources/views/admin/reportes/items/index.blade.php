@@ -3,7 +3,7 @@
 @section('title', 'Reportería de Items')
 
 @section('content_header')
-    <h1><i class="fas fa-chart-line"></i> <b>Reportería de Items</b></h1>
+    <h1><i class="fas fa-chart-line"></i> <b>Reportería</b></h1>
 @stop
 
 @section('css')
@@ -12,25 +12,13 @@
             border-left: 4px solid #007bff;
         }
 
-        .report-type-card {
-            cursor: pointer;
-            transition: all 0.3s;
-            border: 2px solid transparent;
+        .stats-card {
+            border-radius: 10px;
+            transition: transform 0.3s;
         }
 
-        .report-type-card:hover {
+        .stats-card:hover {
             transform: translateY(-5px);
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-        }
-
-        .report-type-card.selected {
-            border-color: #007bff;
-            background-color: #e7f3ff;
-        }
-
-        .report-icon {
-            font-size: 3rem;
-            margin-bottom: 10px;
         }
     </style>
 @stop
@@ -39,61 +27,10 @@
     <form action="{{ route('admin.reportes.items.generar') }}" method="POST" id="form-reporte" target="_blank">
         @csrf
 
-        {{-- Selección de Tipo de Reporte --}}
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card">
-                    <div class="card-header bg-primary">
-                        <h3 class="card-title"><i class="fas fa-list-check"></i> Seleccione el Tipo de Reporte</h3>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-2">
-                                <div class="report-type-card card text-center p-3" data-type="movimientos">
-                                    <i class="fas fa-exchange-alt report-icon text-info"></i>
-                                    <h6>Movimientos</h6>
-                                    <small>Entradas, Salidas y Transferencias</small>
-                                </div>
-                            </div>
-                            <div class="col-md-2">
-                                <div class="report-type-card card text-center p-3" data-type="stock">
-                                    <i class="fas fa-boxes report-icon text-success"></i>
-                                    <h6>Stock Actual</h6>
-                                    <small>Existencias por Bodega</small>
-                                </div>
-                            </div>
-                            <div class="col-md-2">
-                                <div class="report-type-card card text-center p-3" data-type="rotacion">
-                                    <i class="fas fa-sync-alt report-icon text-warning"></i>
-                                    <h6>Rotación</h6>
-                                    <small>Índice de Rotación de Items</small>
-                                </div>
-                            </div>
-                            <div class="col-md-2">
-                                <div class="report-type-card card text-center p-3" data-type="despachos">
-                                    <i class="fas fa-truck report-icon text-danger"></i>
-                                    <h6>Despachos</h6>
-                                    <small>Suministros Entregados</small>
-                                </div>
-                            </div>
-                            <div class="col-md-2">
-                                <div class="report-type-card card text-center p-3" data-type="todos">
-                                    <i class="fas fa-file-invoice report-icon text-dark"></i>
-                                    <h6>Reporte Completo</h6>
-                                    <small>Todos los Análisis</small>
-                                </div>
-                            </div>
-                        </div>
-                        <input type="hidden" name="tipo_reporte" id="tipo_reporte" required>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         {{-- Filtros Avanzados --}}
         <div class="row">
             <div class="col-md-12">
-                <div class="card filter-card">
+                <div class="card ">
                     <div class="card-header bg-secondary">
                         <h3 class="card-title"><i class="fas fa-filter"></i> Filtros de Búsqueda</h3>
                     </div>
@@ -115,12 +52,44 @@
                                 </div>
                             </div>
 
-                            {{-- Item Específico --}}
+                            {{-- Tipo de Documento --}}
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Tipo de Documento</label>
+                                    <select name="tipo_documento" class="form-control">
+                                        <option value="NONE">-- Seleccione una opción --</option>
+                                        <option value="">Todos los Documentos</option>
+                                        <option value="REQC">REQC - Solicitud de Compra</option>
+                                        <option value="REQI">REQI - Solicitud de Suministro</option>
+                                        <option value="TEMP">TEMP - Solicitud Temporal</option>
+                                        <option value="TRF">TRF - Transferencias</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- Tipo de Movimiento --}}
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label>Tipo de Movimiento</label>
+                                    <select name="tipo_movimiento" class="form-control">
+                                        <option value="NONE">-- Seleccione una opción --</option>
+                                        <option value="">Todos los Movimientos</option>
+                                        <option value="ENTRADA">Entradas</option>
+                                        <option value="SALIDA">Salidas</option>
+                                        <option value="TRANSFERENCIA_INTERNA">Transferencias Internas (Misma Bodega)
+                                        </option>
+                                        <option value="TRANSFERENCIA_BODEGA">Transferencias entre Bodegas</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- Item --}}
                             <div class="col-md-6">
                                 <div class="form-group">
-                                    <label>Item Específico (Opcional)</label>
+                                    <label>Item</label>
                                     <select name="item_id" class="form-control">
-                                        <option value="">Todos los Items</option>
+                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">Todos los Items</option>
                                         @foreach ($items as $item)
                                             <option value="{{ $item->id }}">
                                                 {{ $item->codigo }} - {{ $item->nombre }} - {{ $item->marca->nombre }}
@@ -131,11 +100,12 @@
                             </div>
 
                             {{-- Bodega --}}
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <div class="form-group">
-                                    <label>Bodega (Opcional)</label>
+                                    <label>Bodega</label>
                                     <select name="bodega_id" class="form-control">
-                                        <option value="">Todas las Bodegas</option>
+                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">Todas las Bodegas</option>
                                         @foreach ($bodegas as $bodega)
                                             <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
                                         @endforeach
@@ -146,9 +116,10 @@
                             {{-- Categoría --}}
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label>Categoría (Opcional)</label>
+                                    <label>Categoría</label>
                                     <select name="categoria_id" class="form-control">
-                                        <option value="">Todas las Categorías</option>
+                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">Todas las Categorías</option>
                                         @foreach ($categorias as $categoria)
                                             <option value="{{ $categoria->id }}">{{ $categoria->nombre }}</option>
                                         @endforeach
@@ -159,11 +130,26 @@
                             {{-- Marca --}}
                             <div class="col-md-4">
                                 <div class="form-group">
-                                    <label>Marca (Opcional)</label>
+                                    <label>Marca</label>
                                     <select name="marca_id" class="form-control">
-                                        <option value="">Todas las Marcas</option>
+                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">Todas las Marcas</option>
                                         @foreach ($marcas as $marca)
                                             <option value="{{ $marca->id }}">{{ $marca->nombre }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- Departamento --}}
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label>Departamento</label>
+                                    <select name="departamento_id" class="form-control">
+                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">Todos los Departamentos</option>
+                                        @foreach ($departamentos as $departamento)
+                                            <option value="{{ $departamento->id }}">{{ $departamento->nombre }}</option>
                                         @endforeach
                                     </select>
                                 </div>
@@ -179,14 +165,14 @@
             <div class="col-md-12">
                 <div class="card">
                     <div class="card-body text-center">
-                        <button type="button" class="btn btn-danger btn-lg" id="btn-pdf">
+                        <button type="button" class="btn btn-info btn-lg" id="btn-vista-previa">
+                            <i class="fas fa-search"></i> Buscar
+                        </button>
+                        <button type="button" class="btn btn-danger btn-lg ml-2" id="btn-pdf">
                             <i class="fas fa-file-pdf"></i> Generar PDF
                         </button>
                         <button type="button" class="btn btn-success btn-lg ml-2" id="btn-excel">
                             <i class="fas fa-file-excel"></i> Generar Excel
-                        </button>
-                        <button type="button" class="btn btn-info btn-lg ml-2" id="btn-vista-previa">
-                            <i class="fas fa-eye"></i> Vista Previa
                         </button>
                     </div>
                 </div>
@@ -215,31 +201,13 @@
 @section('js')
     <script>
         $(document).ready(function() {
-            // Selección de tipo de reporte
-            $('.report-type-card').click(function() {
-                $('.report-type-card').removeClass('selected');
-                $(this).addClass('selected');
-                $('#tipo_reporte').val($(this).data('type'));
-            });
-
             // Cerrar vista previa
             $('#btn-cerrar-preview').click(function() {
                 $('#vista-previa-container').slideUp();
             });
 
-            // Función de validación mejorada
+            // Función de validación
             function validarFormulario() {
-                // Validar tipo de reporte
-                if (!$('#tipo_reporte').val()) {
-                    Swal.fire({
-                        icon: 'error',
-                        title: 'Error',
-                        text: 'Debe seleccionar un tipo de reporte'
-                    });
-                    return false;
-                }
-
-                // Validar fechas
                 var fechaDesde = $('input[name="fecha_desde"]').val();
                 var fechaHasta = $('input[name="fecha_hasta"]').val();
 
@@ -252,7 +220,6 @@
                     return false;
                 }
 
-                // Validar que fecha desde sea menor o igual a fecha hasta
                 if (fechaDesde > fechaHasta) {
                     Swal.fire({
                         icon: 'error',
@@ -269,19 +236,13 @@
             $('#btn-pdf').click(function() {
                 if (!validarFormulario()) return;
 
-                // Remover campo formato previo si existe
                 $('input[name="formato"]').remove();
-
-                // Agregar campo formato
                 $('<input>').attr({
                     type: 'hidden',
                     name: 'formato',
                     value: 'pdf'
                 }).appendTo('#form-reporte');
 
-                console.log('Generando PDF...');
-
-                // Mostrar mensaje
                 Swal.fire({
                     title: 'Generando PDF...',
                     text: 'Por favor espere',
@@ -291,10 +252,8 @@
                     }
                 });
 
-                // Submit del formulario
                 $('#form-reporte')[0].submit();
 
-                // Cerrar mensaje después de un tiempo
                 setTimeout(() => {
                     Swal.close();
                 }, 3000);
@@ -304,19 +263,13 @@
             $('#btn-excel').click(function() {
                 if (!validarFormulario()) return;
 
-                // Remover campo formato previo si existe
                 $('input[name="formato"]').remove();
-
-                // Agregar campo formato
                 $('<input>').attr({
                     type: 'hidden',
                     name: 'formato',
                     value: 'excel'
                 }).appendTo('#form-reporte');
 
-                console.log('Generando Excel...');
-
-                // Mostrar mensaje
                 Swal.fire({
                     title: 'Generando Excel...',
                     text: 'Por favor espere',
@@ -326,10 +279,8 @@
                     }
                 });
 
-                // Submit del formulario
                 $('#form-reporte')[0].submit();
 
-                // Cerrar mensaje después de un tiempo
                 setTimeout(() => {
                     Swal.close();
                 }, 3000);
@@ -338,8 +289,6 @@
             // Vista Previa
             $('#btn-vista-previa').click(function() {
                 if (!validarFormulario()) return;
-
-                console.log('Cargando vista previa...');
 
                 Swal.fire({
                     title: 'Cargando Vista Previa...',
@@ -352,9 +301,20 @@
                 $.ajax({
                     url: '{{ route('admin.reportes.items.vista_previa') }}',
                     method: 'POST',
-                    data: $('#form-reporte').serialize(),
+                    data: {
+                        _token: '{{ csrf_token() }}',
+                        fecha_desde: $('input[name="fecha_desde"]').val(),
+                        fecha_hasta: $('input[name="fecha_hasta"]').val(),
+                        tipo_documento: $('select[name="tipo_documento"]').val(),
+                        tipo_movimiento: $('select[name="tipo_movimiento"]').val(),
+                        item_id: $('select[name="item_id"]').val(),
+                        bodega_id: $('select[name="bodega_id"]').val(),
+                        categoria_id: $('select[name="categoria_id"]').val(),
+                        marca_id: $('select[name="marca_id"]').val(),
+                        departamento_id: $('select[name="departamento_id"]').val()
+                    },
                     success: function(response) {
-                        console.log('Vista previa cargada');
+                        console.log('✅ Respuesta recibida:', response);
                         Swal.close();
                         $('#vista-previa-content').html(response);
                         $('#vista-previa-container').slideDown();
@@ -363,20 +323,15 @@
                         }, 500);
                     },
                     error: function(xhr, status, error) {
-                        console.error('Error:', error);
-                        console.error('Response:', xhr.responseText);
+                        console.error('❌ Error:', xhr.responseText);
                         Swal.fire({
                             icon: 'error',
                             title: 'Error',
-                            text: 'No se pudo cargar la vista previa: ' + error
+                            text: 'No se pudo cargar la vista previa: ' + error,
+                            footer: '<small>Revisa la consola para más detalles</small>'
                         });
                     }
                 });
-            });
-
-            // Debug: Ver cuando se hace clic en los botones
-            $('button').click(function() {
-                console.log('Botón clickeado:', $(this).attr('id'));
             });
         });
     </script>

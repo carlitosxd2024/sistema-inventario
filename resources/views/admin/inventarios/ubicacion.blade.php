@@ -229,7 +229,7 @@
                                 {{ $inv->subdivisionPercha?->nombre ?? 'N/A' }}
                             </td>
 
-                            {{-- FILA - CORREGIDA --}}
+                            {{-- FILA -  --}}
                             <td class="text-center">
                                 @if ($inv->fila_id)
                                     Fila {{ $inv->fila_id }}
@@ -548,8 +548,19 @@
                         {
                             data: null,
                             className: 'text-center',
-                            render: function(data) {
-                                return `<strong>${data.item_codigo}</strong><br><small>${data.item_nombre}</small>`;
+                            render: function(data, type, row) {
+
+
+                                if (type === 'export') {
+                                    return `${data.item_codigo} ${data.item_nombre}`;
+                                }
+
+
+                                return `
+                             ${data.item_codigo}
+                             <br>
+                              ${data.item_nombre}
+                             `;
                             }
                         },
                         {
@@ -579,13 +590,28 @@
                         {
                             data: null,
                             className: 'text-center',
-                            render: function(data) {
-                                if (!data.cajon_nombre) return '<span class="text-muted">-</span>';
-                                let html = data.cajon_nombre;
+                            render: function(data, type, row) {
+
+                                let cajon = data.cajon_nombre ?? '-';
+                                let subdivision = data.subdivision ? ` Sub: ${data.subdivision}` :
+                                    '';
+
+
+                                if (type === 'export') {
+                                    return cajon + subdivision;
+                                }
+
+
+                                if (!data.cajon_nombre) {
+                                    return '<span class="text-muted">-</span>';
+                                }
+
+                                let html = `${cajon}`;
                                 if (data.subdivision) {
                                     html +=
                                         `<br><small class="badge badge-info">Sub: ${data.subdivision}</small>`;
                                 }
+
                                 return html;
                             }
                         },
@@ -656,7 +682,8 @@
                         filename: 'ReporteInventario',
                         title: 'Inventario por Ubicación',
                         exportOptions: {
-                            columns: ':not(:last-child)'
+                            columns: ':not(:last-child)',
+                            orthogonal: 'export'
                         }
                     }, {
                         extend: 'pdfHtml5',
@@ -667,40 +694,46 @@
                         orientation: 'landscape',
                         pageSize: 'A4',
                         exportOptions: {
-                            columns: ':not(:last-child)'
+                            columns: ':not(:last-child)',
+                            orthogonal: 'export'
                         }
                     }],
                     destroy: true
                 });
 
                 // Filtro de bodega
+
                 let filtroBodega = `
-        <div class="d-inline-flex align-items-center ml-2">
-            <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
-                Filtro por bodega:
-            </label>
-            <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-                <option value="">-- Selecciona una bodega --</option>
-                @foreach ($bodegas as $bodega)
-                    <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
-                @endforeach
-            </select>
-        </div>
-    `;
+    <div class="d-inline-flex align-items-center ml-2">
+        <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+            Filtro por bodega:
+        </label>
+        <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+            <option value="" selected>-- Selecciona una bodega --</option>
+              <option value="todas">📦 TODAS LAS BODEGAS</option>
+            @foreach ($bodegas as $bodega)
+                <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
+            @endforeach
+        </select>
+    </div>
+`;
 
                 $('.dt-buttons').append(filtroBodega);
 
                 // Evento del filtro - Actualización en tiempo real
                 $('#filtroBodega').on('change', function() {
                     const bodegaId = $(this).val();
-                    console.log('🔍 Filtrando por bodega ID:', bodegaId || 'NINGUNA');
+
+                    if (bodegaId === 'todas') {
+                        console.log('🔍 Mostrando TODAS las bodegas');
+                    } else if (bodegaId === '' || bodegaId === null) {
+                        console.log('🔍 Sin filtro - No mostrar datos');
+                    } else {
+                        console.log('🔍 Filtrando por bodega ID:', bodegaId);
+                    }
+
                     table.ajax.reload(null, false);
                 });
-
-                // Recargar automáticamente cada 30 segundos
-                setInterval(function() {
-                    table.ajax.reload(null, false);
-                }, 30000);
 
             } catch (error) {
                 console.error('Error inicializando DataTable:', error);

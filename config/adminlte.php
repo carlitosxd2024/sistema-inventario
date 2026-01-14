@@ -436,20 +436,9 @@ return [
 
         [
             'text' => 'Reporteria',
+            'url' => 'admin/reportes/items',
             'icon' => 'fas fa-chart-bar',
             'can' => 'Ver reporteria',
-            'submenu' => [
-                [
-                    'text' => 'Reporte de compras',
-                    'url' => 'admin/solicitudes/aprobacionItems',
-                    'icon' => 'fas fa-file-invoice-dollar',
-                ],
-                [
-                    'text' => 'Reporte de items',
-                    'url' => 'admin/reportes/items',
-                    'icon' => 'fas fa-boxes',
-                ],
-            ],
         ],
     ],
 

@@ -994,13 +994,17 @@ class InventarioController extends Controller
      * API para obtener datos del inventario (DataTable AJAX)
      * Retorna JSON con datos actualizados en tiempo real
      */
+    /**
+     * API para obtener datos del inventario (DataTable AJAX)
+     * Retorna JSON con datos actualizados en tiempo real
+     */
     public function getDatos(Request $request)
     {
         try {
             $bodegaId = $request->get('bodega_id');
 
-            // 🔹 SI NO HAY BODEGA SELECCIONADA → RETORNAR VACÍO
-            if (!$bodegaId || $bodegaId === '') {
+            // 🔹 SI NO HAY BODEGA O ESTÁ VACÍO → RETORNAR VACÍO (NO MOSTRAR NADA)
+            if (!$bodegaId || $bodegaId === '' || $bodegaId === null) {
                 return response()->json([
                     'data' => [],
                     'resumen' => [
@@ -1013,8 +1017,8 @@ class InventarioController extends Controller
                 ]);
             }
 
-            // Obtener inventarios SOLO de la bodega seleccionada
-            $inventarios = Inventario::with([
+            // Obtener inventarios - con o sin filtro de bodega
+            $query = Inventario::with([
                 'item:id,codigo,nombre',
                 'bodega:id,nombre',
                 'ubicacion:id,tipo,nombre_principal',
@@ -1023,10 +1027,14 @@ class InventarioController extends Controller
                 'subdivisionPercha:id,nombre'
             ])
                 ->where('estado', 1)
-                ->whereNotNull('ubicacion_id')
-                ->where('bodega_id', $bodegaId)
-                ->orderBy('created_at', 'desc')
-                ->get();
+                ->whereNotNull('ubicacion_id');
+
+            // 🔹 SOLO FILTRAR SI LA BODEGA NO ES "TODAS"
+            if ($bodegaId !== 'todas') {
+                $query->where('bodega_id', $bodegaId);
+            }
+
+            $inventarios = $query->orderBy('created_at', 'desc')->get();
 
             // Formatear datos para DataTable
             $data = $inventarios->map(function ($inv) {
