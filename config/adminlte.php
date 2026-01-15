@@ -440,6 +440,13 @@ return [
             'icon' => 'fas fa-chart-bar',
             'can' => 'Ver reporteria',
         ],
+
+        [
+            'text' => 'Descargar Solicitudes',
+            'url' => 'admin/descargas/index',
+            'icon' => 'fas fa-file-download',
+            'can' => 'Ver Descargas solicitudes',
+        ],
     ],
 
     /*

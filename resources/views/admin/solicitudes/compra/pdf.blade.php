@@ -187,10 +187,12 @@
         </tbody>
     </table>
 
-    <div class="descripcion-titulo">JUSTIFICACIÓN DE LA COMPRA:</div>
-    <div class="descripcion-box">
-        {{ $solicitud->descripcion ?? 'Sin observaciones adicionales para este requerimiento.' }}
-    </div>
+    @if ($solicitud->descripcion)
+        <div class="descripcion-titulo">JUSTIFICACIÓN DE LA COMPRA:</div>
+        <div class="descripcion-box">
+            {{ $solicitud->descripcion ?? 'Sin observaciones adicionales para este requerimiento.' }}
+        </div>
+    @endif
 
     @if ($solicitud->observacion_revision)
         <div class="descripcion-titulo">OBSERVACIONES DE APROBACIÓN (SUPERVISOR):</div>
@@ -203,7 +205,7 @@
 
         @if ($solicitud->estado_impresion == 1)
             <div class="firma-box">
-                <div style="height: 60px;"></div>
+                <div style="height: 50px;"></div>
                 <div class="firma-linea"></div>
                 <strong>DEP. COMPRAS</strong><br>
                 Responsable de Compra
@@ -212,14 +214,14 @@
             <div class="espaciador">&nbsp;</div>
 
             <div class="firma-box">
-                <div style="height: 60px;"></div>
+                <div style="height: 50px;"></div>
                 <div class="firma-linea"></div>
                 <strong>RECIBIDO</strong><br>
                 Responsable Bodega
             </div>
         @else
             <div class="firma-box">
-                <div style="height: 60px;"></div>
+                <div style="height: 50px;"></div>
                 <div class="firma-linea"></div>
                 <strong>SOLICITANTE</strong><br>
                 Jefe de Área
@@ -228,7 +230,7 @@
             <div class="espaciador">&nbsp;</div>
 
             <div class="firma-box">
-                <div style="height: 60px;"></div>
+                <div style="height: 50px;"></div>
                 <div class="firma-linea"></div>
                 <strong>AUTORIZADO POR</strong><br>
                 Supervisor

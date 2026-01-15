@@ -200,15 +200,17 @@
         </tbody>
     </table>
 
-    <div class="descripcion-titulo">Descripción de la Solicitud:</div>
-    <div class="descripcion-box">
-        {{ $solicitud->descripcion ?? 'Sin observaciones adicionales para este requerimiento.' }}
-    </div>
+    @if ($solicitud->descripcion)
+        <div class="descripcion-titulo">Descripción de la Solicitud:</div>
+        <div class="descripcion-box">
+            {{ $solicitud->descripcion ?? 'Sin observaciones adicionales para este requerimiento.' }}
+        </div>
+    @endif
 
     <div class="seccion-firmas">
 
         <div class="firma-box">
-            <div style="height: 60px;"></div>
+            <div style="height: 50px;"></div>
             <div class="firma-linea"></div>
             <strong>DESPACHADO POR:</strong><br>
             Responsable Bodega
@@ -217,7 +219,7 @@
         <div class="espaciador">&nbsp;</div>
 
         <div class="firma-box">
-            <div style="height: 60px;"></div>
+            <div style="height: 50px;"></div>
             <div class="firma-linea"></div>
             <strong>RECIBÍ CONFORME:</strong><br>
             Jefe de Área

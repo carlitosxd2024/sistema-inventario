@@ -134,7 +134,6 @@ class SolicitudCompraController extends Controller
 
                 $solicitud->update([
                     'estado' => 'Aprobado',
-                    'observacion_revision' => 'Solicitud aprobada por supervisor.'
                 ]);
 
                 DB::table('solicitud_compra_historial')->insert([

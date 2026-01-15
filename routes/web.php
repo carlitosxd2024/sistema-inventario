@@ -188,6 +188,14 @@ Route::post('/notifications/seen', function () {
 Route::get('admin/solicitudes/{solicitud}', [SolicitudAutorizacionController::class, 'ver'])->name('admin.solicitudes.ver')->middleware('auth');
 Route::post('admin/solicitudes/{solicitud}/aprobar', [SolicitudAutorizacionController::class, 'aprobar'])->name('admin.solicitudes.aprobar')->middleware('auth');
 
+//Ruta para Consultar Solicitudes
+Route::middleware(['auth', 'can:Ver Descargas solicitudes'])->group(function () {
+    Route::get('admin/descargas/index', [App\Http\Controllers\DescargaSolicitudController::class, 'index'])->name('admin.descargas.index');
+    Route::get('admin/descargas/consultar', [App\Http\Controllers\DescargaSolicitudController::class, 'consultar'])->name('admin.descargas.consultar');
+    Route::get('admin/descargas/pdf/{tipo}/{id}', [App\Http\Controllers\DescargaSolicitudController::class, 'generarPdf'])->name('admin.descargas.pdf');
+});
+
+
 //==========================================
 // RUTAS DE INVENTARIO (COMPLETAS)
 //==========================================

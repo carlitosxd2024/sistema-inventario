@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <title>Solicitud Bodega Temporal - {{ $solicitud->codigo }}</title>
     <style>
         body {
             font-family: 'Helvetica', sans-serif;
