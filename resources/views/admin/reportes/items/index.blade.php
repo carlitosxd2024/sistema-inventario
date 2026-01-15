@@ -3,7 +3,7 @@
 @section('title', 'Reportería de Items')
 
 @section('content_header')
-    <h1><i class="fas fa-chart-line"></i> <b>Reportería</b></h1>
+    <h1><i class="fas fa-chart-line"></i> <b>Reportería de Movimientos</b></h1>
 @stop
 
 @section('css')
@@ -20,6 +20,11 @@
         .stats-card:hover {
             transform: translateY(-5px);
         }
+
+        .badge-doc {
+            font-size: 0.9rem;
+            padding: 0.4rem 0.8rem;
+        }
     </style>
 @stop
 
@@ -30,7 +35,7 @@
         {{-- Filtros Avanzados --}}
         <div class="row">
             <div class="col-md-12">
-                <div class="card ">
+                <div class="card">
                     <div class="card-header bg-secondary">
                         <h3 class="card-title"><i class="fas fa-filter"></i> Filtros de Búsqueda</h3>
                     </div>
@@ -53,35 +58,33 @@
                             </div>
 
                             {{-- Tipo de Documento --}}
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <div class="form-group">
                                     <label>Tipo de Documento</label>
-                                    <select name="tipo_documento" class="form-control">
+                                    <select name="tipo_documento" id="tipo_documento" class="form-control">
                                         <option value="NONE">-- Seleccione una opción --</option>
-                                        <option value="">Todos los Documentos</option>
-                                        <option value="REQC">REQC - Solicitud de Compra</option>
-                                        <option value="REQI">REQI - Solicitud de Suministro</option>
-                                        <option value="TEMP">TEMP - Solicitud Temporal</option>
-                                        <option value="TRF">TRF - Transferencias</option>
+                                        <option value="ALL">Todos los Documentos</option>
+                                        <option value="REQC">
+                                            <span class="badge badge-success">REQC</span> Solicitud de Compra
+                                        </option>
+                                        <option value="REQI">
+                                            <span class="badge badge-danger">REQI</span> Solicitud de Suministro
+                                        </option>
+                                        <option value="TEMP">
+                                            <span class="badge badge-info">TEMP</span> Solicitud Temporal
+                                        </option>
+                                        <option value="TRF">
+                                            <span class="badge badge-warning">TRF</span> Transferencias
+                                        </option>
+                                        <option value="OP">
+                                            <span class="badge badge-primary">OP</span> Orden de Producción
+                                        </option>
+
                                     </select>
                                 </div>
                             </div>
 
-                            {{-- Tipo de Movimiento --}}
-                            <div class="col-md-3">
-                                <div class="form-group">
-                                    <label>Tipo de Movimiento</label>
-                                    <select name="tipo_movimiento" class="form-control">
-                                        <option value="NONE">-- Seleccione una opción --</option>
-                                        <option value="">Todos los Movimientos</option>
-                                        <option value="ENTRADA">Entradas</option>
-                                        <option value="SALIDA">Salidas</option>
-                                        <option value="TRANSFERENCIA_INTERNA">Transferencias Internas (Misma Bodega)
-                                        </option>
-                                        <option value="TRANSFERENCIA_BODEGA">Transferencias entre Bodegas</option>
-                                    </select>
-                                </div>
-                            </div>
+
 
                             {{-- Item --}}
                             <div class="col-md-6">
@@ -155,36 +158,48 @@
                                 </div>
                             </div>
                         </div>
+
+                        {{-- Leyenda informativa --}}
+                        {{-- <div class="alert alert-info">
+                            <h5><i class="icon fas fa-info-circle"></i> Información:</h5>
+                            <ul class="mb-0">
+                                <li><strong>REQC:</strong> Solicitudes de Compra (Entradas al inventario)</li>
+                                <li><strong>REQI:</strong> Solicitudes de Suministro (Salidas del inventario)</li>
+                                <li><strong>TEMP:</strong> Solicitudes Temporales (No afectan inventario, solo proceso
+                                    administrativo)</li>
+                                <li><strong>TRF:</strong> Transferencias de items entre ubicaciones o bodegas</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
         {{-- Botones de Acción --}}
-        <div class="row">
-            <div class="col-md-12">
-                <div class="card">
-                    <div class="card-body text-center">
-                        <button type="button" class="btn btn-info btn-lg" id="btn-vista-previa">
-                            <i class="fas fa-search"></i> Buscar
-                        </button>
-                        <button type="button" class="btn btn-danger btn-lg ml-2" id="btn-pdf">
-                            <i class="fas fa-file-pdf"></i> Generar PDF
-                        </button>
-                        <button type="button" class="btn btn-success btn-lg ml-2" id="btn-excel">
-                            <i class="fas fa-file-excel"></i> Generar Excel
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <button type="button" class="btn btn-info btn-lg" id="btn-vista-previa">
+                                            <i class="fas fa-search"></i> Buscar
+                                        </button>
+                                        <button type="button" class="btn btn-danger btn-lg ml-2" id="btn-pdf">
+                                            <i class="fas fa-file-pdf"></i> Generar PDF
+                                        </button>
+                                        <button type="button" class="btn btn-success btn-lg ml-2" id="btn-excel">
+                                            <i class="fas fa-file-excel"></i> Generar Excel
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
     </form>
 
     {{-- Área de Vista Previa --}}
     <div id="vista-previa-container" style="display: none;">
         <div class="card">
             <div class="card-header bg-info">
-                <h3 class="card-title"><i class="fas fa-eye"></i> Vista Previa del Reporte</h3>
+                <h3 class="card-title"><i class="fas fa-eye"></i>  Reporte</h3>
                 <div class="card-tools">
                     <button type="button" class="btn btn-tool" id="btn-cerrar-preview">
                         <i class="fas fa-times"></i>
@@ -201,6 +216,16 @@
 @section('js')
     <script>
         $(document).ready(function() {
+            // Mostrar/ocultar subtipo de transferencia según selección
+            $('#tipo_documento').change(function() {
+                if ($(this).val() === 'TRF') {
+                    $('#div_subtipo_transferencia').slideDown();
+                } else {
+                    $('#div_subtipo_transferencia').slideUp();
+                    $('select[name="subtipo_transferencia"]').val('ALL');
+                }
+            });
+
             // Cerrar vista previa
             $('#btn-cerrar-preview').click(function() {
                 $('#vista-previa-container').slideUp();
@@ -291,7 +316,7 @@
                 if (!validarFormulario()) return;
 
                 Swal.fire({
-                    title: 'Cargando Vista Previa...',
+                    title: 'Cargando...',
                     allowOutsideClick: false,
                     didOpen: () => {
                         Swal.showLoading();
@@ -306,7 +331,7 @@
                         fecha_desde: $('input[name="fecha_desde"]').val(),
                         fecha_hasta: $('input[name="fecha_hasta"]').val(),
                         tipo_documento: $('select[name="tipo_documento"]').val(),
-                        tipo_movimiento: $('select[name="tipo_movimiento"]').val(),
+                        subtipo_transferencia: $('select[name="subtipo_transferencia"]').val(),
                         item_id: $('select[name="item_id"]').val(),
                         bodega_id: $('select[name="bodega_id"]').val(),
                         categoria_id: $('select[name="categoria_id"]').val(),

@@ -12,6 +12,8 @@ use App\Models\SolicitudCompra;
 use App\Models\SolicitudSuministro;
 use App\Models\SolicitudTemporal;
 use App\Models\Movimiento;
+use App\Models\Transferencia;
+use App\Models\Inventario;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\MovimientosExport;
@@ -44,9 +46,20 @@ class ReporteItemController extends Controller
 
         $movimientos = $this->obtenerMovimientos($request);
 
-        Log::info("📊 Total movimientos encontrados: {$movimientos->count()}");
+        // 🔥 CALCULAR STOCKS CRONOLÓGICAMENTE
+        $movimientos = $this->calcularStocksCronologicos($movimientos, $request);
 
-        if ($movimientos->isEmpty()) {
+        // Agrupar solo los documentos OP para la vista
+        $movimientosAgrupados = $movimientos->groupBy(function ($mov) {
+            if ($mov['tipo_documento'] === 'OP') {
+                return 'OP-' . $mov['numero_documento'];
+            }
+            return uniqid();
+        });
+
+        Log::info("📊 Total movimientos encontrados: {$movimientosAgrupados->count()}");
+
+        if ($movimientosAgrupados->isEmpty()) {
             return '<div class="alert alert-warning">
                 <i class="fas fa-exclamation-triangle"></i> 
                 No se encontraron movimientos para los filtros seleccionados.
@@ -62,7 +75,91 @@ class ReporteItemController extends Controller
             'valor_salidas' => $movimientos->where('tipo_movimiento', 'SALIDA')->sum('subtotal'),
         ];
 
-        return view('admin.reportes.items.vista_previa', compact('movimientos', 'totales'));
+        // Pasar ambas variables: movimientos sin agrupar (para el modal) y agrupados (para la tabla)
+        return view('admin.reportes.items.vista_previa', compact('movimientos', 'movimientosAgrupados', 'totales'));
+    }
+
+    /**
+     * 🔥 CÁLCULO CORRECTO DE STOCKS
+     * Parte del stock ACTUAL del inventario y calcula hacia atrás en el tiempo
+     */
+    private function calcularStocksCronologicos($movimientos, $request)
+    {
+        if ($movimientos->isEmpty()) {
+            return $movimientos;
+        }
+
+        // 1️⃣ Ordenar del MÁS RECIENTE al MÁS ANTIGUO
+        $movimientosArray = $movimientos
+            ->sortByDesc('fecha_movimiento')
+            ->values()
+            ->toArray();
+
+        // 2️⃣ Obtener el stock ACTUAL del inventario (punto de partida)
+        $stocksPorItemBodega = [];
+
+        foreach ($movimientosArray as $index => $movimiento) {
+            // ❌ TEMP no afecta stock
+            if (($movimiento['tipo_documento'] ?? '') === 'TEMP') {
+                $movimientosArray[$index]['stock_anterior'] = null;
+                $movimientosArray[$index]['stock_actual'] = null;
+                $movimientosArray[$index]['subtotal'] = 0;
+                continue;
+            }
+
+            $itemId = $movimiento['item_id'];
+            $bodegaId = $movimiento['bodega_id'] ?? 1;
+            $key = "{$itemId}_{$bodegaId}";
+
+            // 3️⃣ Inicializar stock ACTUAL desde el inventario (solo la primera vez)
+            if (!isset($stocksPorItemBodega[$key])) {
+                $inventario = Inventario::where('item_id', $itemId)
+                    ->where('bodega_id', $bodegaId)
+                    ->where('estado', 1)
+                    ->first();
+
+                $stocksPorItemBodega[$key] = $inventario ? $inventario->stock : 0;
+            }
+
+            // 4️⃣ El stock ACTUAL es el que tenemos AHORA (antes de procesar este movimiento hacia atrás)
+            $stockActual = $stocksPorItemBodega[$key];
+
+            // 5️⃣ Calcular el stock ANTERIOR según el tipo de movimiento
+            // Como vamos del presente al pasado, invertimos la lógica:
+            if ($movimiento['tipo_movimiento'] === 'ENTRADA') {
+                // Si fue una ENTRADA, antes tenía MENOS
+                // Stock Anterior = Stock Actual - Cantidad Entrante
+                $stockAnterior = max(0, $stockActual - $movimiento['cantidad']);
+            } elseif (
+                in_array($movimiento['tipo_movimiento'], [
+                    'SALIDA',
+                    'TRANSFERENCIA_BODEGA',
+                    'TRANSFERENCIA_INTERNA'
+                ])
+            ) {
+                // Si fue una SALIDA, antes tenía MÁS
+                // Stock Anterior = Stock Actual + Cantidad Saliente
+                $stockAnterior = $stockActual + $movimiento['cantidad'];
+            } else {
+                $stockAnterior = $stockActual;
+            }
+
+            // 6️⃣ Actualizar el stock "actual" para el siguiente movimiento (que es más antiguo)
+            $stocksPorItemBodega[$key] = $stockAnterior;
+
+            // 7️⃣ Asignar valores al movimiento
+            $movimientosArray[$index]['stock_anterior'] = $stockAnterior;
+            $movimientosArray[$index]['stock_actual'] = $stockActual;
+
+            // 8️⃣ SUBTOTAL = precio_unitario * stock_actual
+            $precioUnitario = $movimiento['precio_unitario'] ?? 0;
+            $movimientosArray[$index]['subtotal'] = $precioUnitario * $stockActual;
+        }
+
+        // 9️⃣ Reordenar de MÁS ANTIGUO a MÁS RECIENTE para mostrar
+        $movimientosArray = array_reverse($movimientosArray);
+
+        return collect($movimientosArray);
     }
 
     private function obtenerMovimientos(Request $request)
@@ -71,160 +168,292 @@ class ReporteItemController extends Controller
         $fechaHasta = $request->fecha_hasta . ' 23:59:59';
         $movimientos = collect();
 
-        // 🔥 Si selecciona "Ninguno" en tipo_documento o tipo_movimiento, retornar vacío
-        if ($request->tipo_documento === 'NONE' || $request->tipo_movimiento === 'NONE') {
+        // Si selecciona "Ninguno" en tipo_documento, retornar vacío
+        if ($request->tipo_documento === 'NONE') {
             return $movimientos;
         }
 
-        // 1️⃣ SOLICITUDES DE COMPRA (ENTRADAS)
-        if (!$request->filled('tipo_documento') || $request->tipo_documento === '' || $request->tipo_documento === 'ALL' || $request->tipo_documento === 'REQC') {
-            if (!$request->filled('tipo_movimiento') || $request->tipo_movimiento === '' || $request->tipo_movimiento === 'ALL' || $request->tipo_movimiento === 'ENTRADA') {
-                try {
-                    $compras = SolicitudCompra::with(['detalles.item.categoria', 'detalles.item.marca', 'usuario'])
-                        ->where('estado', 'Recibido')
-                        ->whereBetween('created_at', [$fechaDesde, $fechaHasta])
-                        ->get();
+        // 1️⃣ REQC - SOLICITUDES DE COMPRA (ENTRADAS)
+        // Solo ejecutar si NO hay filtro de tipo, o si el filtro es ALL o REQC
+        $debeTraerCompras = !$request->filled('tipo_documento') ||
+            $request->tipo_documento === 'ALL' ||
+            $request->tipo_documento === 'REQC';
 
-                    foreach ($compras as $compra) {
-                        foreach ($compra->detalles as $detalle) {
-                            if ($this->aplicarFiltros($detalle->item, $request)) {
-                                $departamento = 'N/A';
-                                if ($compra->usuario && method_exists($compra->usuario, 'departamento')) {
-                                    $dept = $compra->usuario->departamento;
-                                    $departamento = $dept ? $dept->nombre : 'N/A';
-                                }
-
-                                $movimientos->push([
-                                    'fecha_movimiento' => $compra->created_at,
-                                    'tipo_documento' => 'REQC',
-                                    'numero_documento' => $compra->codigo,
-                                    'tipo_movimiento' => 'ENTRADA',
-                                    'item_codigo' => $detalle->item->codigo,
-                                    'item_nombre' => $detalle->item->nombre,
-                                    'categoria' => $detalle->item->categoria->nombre ?? 'N/A',
-                                    'marca' => $detalle->item->marca->nombre ?? 'N/A',
-                                    'cantidad' => $detalle->cantidad,
-                                    'precio_unitario' => 0,
-                                    'subtotal' => 0,
-                                    'bodega' => 'Bodega Matriz',
-                                    'departamento' => $departamento,
-                                    'usuario' => $compra->usuario->name ?? 'N/A',
-                                    'observaciones' => $compra->descripcion ?? '',
-                                ]);
-                            }
-                        }
-                    }
-                } catch (\Exception $e) {
-                    Log::warning('⚠️ Error al consultar solicitudes de compra: ' . $e->getMessage());
-                }
-            }
-        }
-
-        // 2️⃣ SOLICITUDES DE SUMINISTRO (SALIDAS)
-        if (!$request->filled('tipo_documento') || $request->tipo_documento === '' || $request->tipo_documento === 'ALL' || $request->tipo_documento === 'REQI') {
-            if (!$request->filled('tipo_movimiento') || $request->tipo_movimiento === '' || $request->tipo_movimiento === 'ALL' || $request->tipo_movimiento === 'SALIDA') {
-                try {
-                    $suministros = SolicitudSuministro::with(['detalles.item.categoria', 'detalles.item.marca', 'detalles.bodega', 'usuario.departamento'])
-                        ->where('estado', 'Despachado')
-                        ->whereBetween('updated_at', [$fechaDesde, $fechaHasta])
-                        ->get();
-
-                    foreach ($suministros as $suministro) {
-                        foreach ($suministro->detalles as $detalle) {
-                            if ($this->aplicarFiltros($detalle->item, $request, $detalle->bodega_id)) {
-                                $movimientos->push([
-                                    'fecha_movimiento' => $suministro->updated_at,
-                                    'tipo_documento' => 'REQI',
-                                    'numero_documento' => $suministro->codigo,
-                                    'tipo_movimiento' => 'SALIDA',
-                                    'item_codigo' => $detalle->item->codigo,
-                                    'item_nombre' => $detalle->item->nombre,
-                                    'categoria' => $detalle->item->categoria->nombre ?? 'N/A',
-                                    'marca' => $detalle->item->marca->nombre ?? 'N/A',
-                                    'cantidad' => $detalle->cantidad,
-                                    'precio_unitario' => 0,
-                                    'subtotal' => 0,
-                                    'bodega' => $detalle->bodega->nombre ?? 'N/A',
-                                    'departamento' => $suministro->usuario->departamento->nombre ?? 'N/A',
-                                    'usuario' => $suministro->usuario->name ?? 'N/A',
-                                    'observaciones' => $suministro->observacion_despacho ?? '',
-                                ]);
-                            }
-                        }
-                    }
-                } catch (\Exception $e) {
-                    Log::warning('⚠️ Error al consultar solicitudes de suministro: ' . $e->getMessage());
-                }
-            }
-        }
-
-        // 3️⃣ SOLICITUDES TEMPORALES
-        if (!$request->filled('tipo_documento') || $request->tipo_documento === '' || $request->tipo_documento === 'ALL' || $request->tipo_documento === 'TEMP') {
+        if ($debeTraerCompras) {
             try {
-                $temporales = SolicitudTemporal::with(['user.departamento', 'bodega'])
-                    ->whereBetween('created_at', [$fechaDesde, $fechaHasta])
-                    ->get();
+                $query = SolicitudCompra::with(['detalles.item.categoria', 'detalles.item.marca', 'usuario.departamento'])
+                    ->where('estado', 'Recibido')
+                    ->whereBetween('created_at', [$fechaDesde, $fechaHasta]);
+
+                if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
+                    $query->whereHas('usuario', function ($q) use ($request) {
+                        $q->where('departamento_id', $request->departamento_id);
+                    });
+                }
+
+                // 🔥 FILTRO POR ITEM: Si se selecciona un item específico, filtrar por él
+                if ($request->filled('item_id') && $request->item_id !== 'ALL') {
+                    $query->whereHas('detalles', function ($q) use ($request) {
+                        $q->where('item_id', $request->item_id);
+                    });
+                }
+
+                $compras = $query->get();
+
+                foreach ($compras as $compra) {
+                    foreach ($compra->detalles as $detalle) {
+                        if ($this->aplicarFiltros($detalle->item, $request, $detalle->bodega_id ?? 1)) {
+                            $departamento = 'N/A';
+                            if ($compra->usuario && $compra->usuario->departamento) {
+                                $departamento = $compra->usuario->departamento->nombre;
+                            }
+
+                            $precioUnitario = $detalle->item->precio ?? 0;
+
+                            $movimientos->push([
+                                'fecha_movimiento' => $compra->created_at,
+                                'tipo_documento' => 'REQC',
+                                'numero_documento' => $compra->codigo,
+                                'codigo_operacion' => null,
+                                'tipo_movimiento' => 'ENTRADA',
+                                'item_id' => $detalle->item_id,
+                                'item_codigo' => $detalle->item->codigo,
+                                'item_nombre' => $detalle->item->nombre,
+                                'categoria' => $detalle->item->categoria->nombre ?? 'N/A',
+                                'marca' => $detalle->item->marca->nombre ?? 'N/A',
+                                'cantidad' => $detalle->cantidad,
+                                'precio_unitario' => $precioUnitario,
+                                'subtotal' => 0,
+                                'stock_anterior' => 0,
+                                'stock_actual' => 0,
+                                'bodega_id' => $detalle->bodega_id ?? 1,
+                                'bodega' => 'Bodega Matriz',
+                                'departamento' => $departamento,
+                                'usuario' => $compra->usuario->name ?? 'N/A',
+                                'observaciones' => $compra->descripcion ?? '',
+                            ]);
+                        }
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::warning('⚠️ Error al consultar solicitudes de compra: ' . $e->getMessage());
+            }
+        }
+
+        // 2️⃣ REQI - SOLICITUDES DE SUMINISTRO (SALIDAS) y OP
+        // 🔥 LÓGICA MEJORADA: Si filtro OP o REQI, traer AMBOS tipos relacionados
+        // Solo ejecutar si NO hay filtro de tipo, o si el filtro es ALL, REQI, o OP
+        $debeTraerSuministros = !$request->filled('tipo_documento') ||
+            $request->tipo_documento === 'ALL' ||
+            $request->tipo_documento === 'REQI' ||
+            $request->tipo_documento === 'OP';
+
+        if ($debeTraerSuministros) {
+            try {
+                $query = SolicitudSuministro::with(['detalles.item.categoria', 'detalles.item.marca', 'detalles.bodega', 'usuario.departamento'])
+                    ->where('estado', 'Despachado')
+                    ->whereBetween('updated_at', [$fechaDesde, $fechaHasta]);
+
+                if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
+                    $query->whereHas('usuario', function ($q) use ($request) {
+                        $q->where('departamento_id', $request->departamento_id);
+                    });
+                }
+
+                // 🔥 FILTRO POR ITEM: Si se selecciona un item específico, filtrar por él
+                if ($request->filled('item_id') && $request->item_id !== 'ALL') {
+                    $query->whereHas('detalles', function ($q) use ($request) {
+                        $q->where('item_id', $request->item_id);
+                    });
+                }
+
+                // 🔥 NUEVA LÓGICA: Si filtro por OP o REQI, traer todos los relacionados
+                if ($request->tipo_documento === 'OP') {
+                    // Traer todas las solicitudes que tengan código de operación
+                    $query->whereNotNull('codigo_operacion')
+                        ->where('codigo_operacion', '!=', '');
+                } elseif ($request->tipo_documento === 'REQI') {
+                    // Obtener códigos de operación únicos que existen
+                    $codigosOP = SolicitudSuministro::where('estado', 'Despachado')
+                        ->whereBetween('updated_at', [$fechaDesde, $fechaHasta])
+                        ->whereNotNull('codigo_operacion')
+                        ->where('codigo_operacion', '!=', '')
+                        ->distinct()
+                        ->pluck('codigo_operacion');
+
+                    // Si hay códigos OP, incluir todos los REQI (con o sin OP) que compartan esos códigos
+                    if ($codigosOP->isNotEmpty()) {
+                        $query->where(function ($q) use ($codigosOP) {
+                            $q->whereIn('codigo_operacion', $codigosOP)
+                                ->orWhere(function ($subQ) {
+                                    $subQ->whereNull('codigo_operacion')
+                                        ->orWhere('codigo_operacion', '');
+                                });
+                        });
+                    } else {
+                        // Si no hay OP, solo traer REQI sin código
+                        $query->where(function ($q) {
+                            $q->whereNull('codigo_operacion')
+                                ->orWhere('codigo_operacion', '');
+                        });
+                    }
+                }
+
+                $suministros = $query->get();
+
+                foreach ($suministros as $suministro) {
+                    $esOP = !empty($suministro->codigo_operacion);
+
+                    foreach ($suministro->detalles as $detalle) {
+                        if ($this->aplicarFiltros($detalle->item, $request, $detalle->bodega_id)) {
+                            $precioUnitario = $detalle->item->precio ?? 0;
+
+                            $movimientos->push([
+                                'fecha_movimiento' => $suministro->updated_at,
+                                'tipo_documento' => $esOP ? 'OP' : 'REQI',
+                                'numero_documento' => $suministro->codigo,
+                                'codigo_operacion' => $suministro->codigo_operacion ?? null,
+                                'tipo_movimiento' => 'SALIDA',
+                                'item_id' => $detalle->item_id,
+                                'item_codigo' => $detalle->item->codigo,
+                                'item_nombre' => $detalle->item->nombre,
+                                'categoria' => $detalle->item->categoria->nombre ?? 'N/A',
+                                'marca' => $detalle->item->marca->nombre ?? 'N/A',
+                                'cantidad' => $detalle->cantidad,
+                                'precio_unitario' => $precioUnitario,
+                                'subtotal' => 0,
+                                'stock_anterior' => 0,
+                                'stock_actual' => 0,
+                                'bodega_id' => $detalle->bodega_id,
+                                'bodega' => $detalle->bodega->nombre ?? 'N/A',
+                                'departamento' => $suministro->usuario->departamento->nombre ?? 'N/A',
+                                'usuario' => $suministro->usuario->name ?? 'N/A',
+                                'observaciones' => $suministro->observacion_despacho ?? '',
+                            ]);
+                        }
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::warning('⚠️ Error al consultar solicitudes de suministro: ' . $e->getMessage());
+            }
+        }
+
+        // 3️⃣ TEMP - SOLICITUDES TEMPORALES
+        // Solo ejecutar si NO hay filtro de tipo, o si el filtro es ALL o TEMP
+        // 🔥 IMPORTANTE: Si hay filtro de item, categoría o marca, NO traer TEMP porque no tienen esos datos
+        $debeTraerTemporales = (!$request->filled('tipo_documento') ||
+            $request->tipo_documento === 'ALL' ||
+            $request->tipo_documento === 'TEMP') &&
+            (!$request->filled('item_id') || $request->item_id === 'ALL') &&
+            (!$request->filled('categoria_id') || $request->categoria_id === 'ALL') &&
+            (!$request->filled('marca_id') || $request->marca_id === 'ALL');
+
+        if ($debeTraerTemporales) {
+            try {
+                $query = SolicitudTemporal::with(['user.departamento', 'bodega'])
+                    ->whereBetween('created_at', [$fechaDesde, $fechaHasta]);
+
+                if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
+                    $query->where('bodega_id', $request->bodega_id);
+                }
+
+                if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
+                    $query->whereHas('user', function ($q) use ($request) {
+                        $q->where('departamento_id', $request->departamento_id);
+                    });
+                }
+
+                $temporales = $query->get();
 
                 foreach ($temporales as $temporal) {
-                    if ((!$request->filled('bodega_id') || $request->bodega_id === '' || $request->bodega_id === 'ALL') || $request->bodega_id == $temporal->bodega_id) {
-                        $movimientos->push([
-                            'fecha_movimiento' => $temporal->created_at,
-                            'tipo_documento' => 'TEMP',
-                            'numero_documento' => $temporal->codigo,
-                            'tipo_movimiento' => 'TEMPORAL',
-                            'item_codigo' => 'N/A',  // 🔥 CAMBIADO
-                            'item_nombre' => 'N/A',  // 🔥 CAMBIADO
-                            'categoria' => 'N/A',    // 🔥 CAMBIADO
-                            'marca' => 'N/A',        // 🔥 CAMBIADO
-                            'cantidad' => 0,
-                            'precio_unitario' => 0,
-                            'subtotal' => 0,
-                            'bodega' => $temporal->bodega->nombre ?? 'N/A',
-                            'departamento' => $temporal->user->departamento->nombre ?? 'N/A',
-                            'usuario' => $temporal->user->name ?? 'N/A',
-                            'observaciones' => $temporal->descripcion ?? '',
-                        ]);
-                    }
+                    $movimientos->push([
+                        'fecha_movimiento' => $temporal->created_at,
+                        'tipo_documento' => 'TEMP',
+                        'numero_documento' => $temporal->codigo,
+                        'codigo_operacion' => null,
+                        'tipo_movimiento' => 'TEMPORAL',
+                        'item_id' => null,
+                        'item_codigo' => 'N/A',
+                        'item_nombre' => 'N/A',
+                        'categoria' => 'N/A',
+                        'marca' => 'N/A',
+                        'cantidad' => 0,
+                        'precio_unitario' => 0,
+                        'subtotal' => 0,
+                        'stock_anterior' => null,
+                        'stock_actual' => null,
+                        'bodega_id' => $temporal->bodega_id,
+                        'bodega' => $temporal->bodega->nombre ?? 'N/A',
+                        'departamento' => $temporal->user->departamento->nombre ?? 'N/A',
+                        'usuario' => $temporal->user->name ?? 'N/A',
+                        'observaciones' => $temporal->descripcion ?? '',
+                    ]);
                 }
             } catch (\Exception $e) {
                 Log::warning('⚠️ Error al consultar solicitudes temporales: ' . $e->getMessage());
             }
         }
 
-        // 4️⃣ TRANSFERENCIAS/REUBICACIONES
-        if (!$request->filled('tipo_documento') || $request->tipo_documento === '' || $request->tipo_documento === 'ALL' || $request->tipo_documento === 'TRF') {
-            try {
-                $transferencias = Movimiento::with(['item.categoria', 'item.marca', 'bodegaOrigen', 'bodegaDestino', 'usuario.departamento'])
-                    ->whereBetween('created_at', [$fechaDesde, $fechaHasta])
-                    ->get();
+        // 4️⃣ TRF - TRANSFERENCIAS
+        // Solo ejecutar si NO hay filtro de tipo, o si el filtro es ALL o TRF
+        $debeTraerTransferencias = !$request->filled('tipo_documento') ||
+            $request->tipo_documento === 'ALL' ||
+            $request->tipo_documento === 'TRF';
 
-                foreach ($transferencias as $mov) {
-                    $tipoMov = ($mov->bodega_origen_id == $mov->bodega_destino_id)
+        if ($debeTraerTransferencias) {
+            try {
+                $query = Transferencia::with(['item.categoria', 'item.marca', 'bodegaOrigen', 'bodegaDestino', 'usuarioAuditoria.departamento'])
+                    ->where('estado', true)
+                    ->whereBetween('fecha_transferencia', [$fechaDesde, $fechaHasta]);
+
+                $transferencias = $query->get();
+
+                foreach ($transferencias as $transf) {
+                    $tipoMov = ($transf->bodega_origen_id == $transf->bodega_destino_id)
                         ? 'TRANSFERENCIA_INTERNA'
                         : 'TRANSFERENCIA_BODEGA';
 
-                    if ($request->filled('tipo_movimiento') && $request->tipo_movimiento !== '' && $request->tipo_movimiento !== 'ALL' && $request->tipo_movimiento !== $tipoMov) {
-                        continue;
+                    if ($request->filled('subtipo_transferencia') && $request->subtipo_transferencia !== 'ALL') {
+                        if ($request->subtipo_transferencia !== $tipoMov) {
+                            continue;
+                        }
                     }
 
-                    if ($this->aplicarFiltros($mov->item, $request, $mov->bodega_origen_id)) {
+                    if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
+                        if (
+                            !$transf->usuarioAuditoria ||
+                            !$transf->usuarioAuditoria->departamento ||
+                            $transf->usuarioAuditoria->departamento->id != $request->departamento_id
+                        ) {
+                            continue;
+                        }
+                    }
+
+                    if ($this->aplicarFiltros($transf->item, $request, $transf->bodega_origen_id)) {
+                        $precioUnitario = $transf->item->precio ?? 0;
+
                         $movimientos->push([
-                            'fecha_movimiento' => $mov->created_at,
+                            'fecha_movimiento' => $transf->fecha_transferencia,
                             'tipo_documento' => 'TRF',
-                            'numero_documento' => 'MOV-' . $mov->id,
+                            'numero_documento' => $transf->codigo_transferencia,
+                            'codigo_operacion' => null,
                             'tipo_movimiento' => $tipoMov,
-                            'item_codigo' => $mov->item->codigo,
-                            'item_nombre' => $mov->item->nombre,
-                            'categoria' => $mov->item->categoria->nombre ?? 'N/A',
-                            'marca' => $mov->item->marca->nombre ?? 'N/A',
-                            'cantidad' => $mov->cantidad,
-                            'precio_unitario' => 0,
+                            'item_id' => $transf->item_id,
+                            'item_codigo' => $transf->item->codigo,
+                            'item_nombre' => $transf->item->nombre,
+                            'categoria' => $transf->item->categoria->nombre ?? 'N/A',
+                            'marca' => $transf->item->marca->nombre ?? 'N/A',
+                            'cantidad' => $transf->cantidad,
+                            'precio_unitario' => $precioUnitario,
                             'subtotal' => 0,
-                            'bodega' => $mov->bodegaOrigen->nombre ?? 'N/A',
-                            'bodega_destino' => $mov->bodegaDestino->nombre ?? 'N/A',
-                            'departamento' => $mov->usuario->departamento->nombre ?? 'N/A',
-                            'usuario' => $mov->usuario->name ?? 'Sistema',
-                            'observaciones' => $mov->observaciones ?? '',
+                            'stock_anterior' => 0,
+                            'stock_actual' => 0,
+                            'bodega_id' => $transf->bodega_origen_id,
+                            'bodega' => $transf->bodegaOrigen->nombre ?? 'N/A',
+                            'bodega_destino' => $transf->bodegaDestino->nombre ?? 'N/A',
+                            'departamento' => $transf->usuarioAuditoria->departamento->nombre ?? 'N/A',
+                            'usuario' => $transf->usuarioAuditoria->name ?? 'Sistema',
+                            'observaciones' => 'Transferencia completada',
                         ]);
                     }
                 }
@@ -233,29 +462,24 @@ class ReporteItemController extends Controller
             }
         }
 
-        // Ordenar por fecha descendente
-        return $movimientos->sortByDesc('fecha_movimiento')->values();
+        return $movimientos->sortBy('fecha_movimiento')->values();
     }
 
     private function aplicarFiltros($item, $request, $bodegaId = null)
     {
-        // Filtro por item específico
-        if ($request->filled('item_id') && $request->item_id !== '' && $request->item_id !== 'ALL' && $item->id != $request->item_id) {
+        if ($request->filled('item_id') && $request->item_id !== 'ALL' && $item->id != $request->item_id) {
             return false;
         }
 
-        // Filtro por bodega
-        if ($request->filled('bodega_id') && $request->bodega_id !== '' && $request->bodega_id !== 'ALL' && $bodegaId && $bodegaId != $request->bodega_id) {
+        if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL' && $bodegaId && $bodegaId != $request->bodega_id) {
             return false;
         }
 
-        // Filtro por categoría
-        if ($request->filled('categoria_id') && $request->categoria_id !== '' && $request->categoria_id !== 'ALL' && $item->categoria_id != $request->categoria_id) {
+        if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL' && $item->categoria_id != $request->categoria_id) {
             return false;
         }
 
-        // Filtro por marca
-        if ($request->filled('marca_id') && $request->marca_id !== '' && $request->marca_id !== 'ALL' && $item->marca_id != $request->marca_id) {
+        if ($request->filled('marca_id') && $request->marca_id !== 'ALL' && $item->marca_id != $request->marca_id) {
             return false;
         }
 
@@ -271,6 +495,9 @@ class ReporteItemController extends Controller
         ]);
 
         $movimientos = $this->obtenerMovimientos($request);
+
+        // 🔥 CALCULAR STOCKS ANTES DE GENERAR REPORTES
+        $movimientos = $this->calcularStocksCronologicos($movimientos, $request);
 
         if ($request->formato === 'pdf') {
             return $this->generarPDF($movimientos, $request);
@@ -312,41 +539,46 @@ class ReporteItemController extends Controller
             'fecha_hasta' => $request->fecha_hasta,
         ];
 
-        if ($request->filled('tipo_documento')) {
+        if ($request->filled('tipo_documento') && $request->tipo_documento !== 'ALL') {
             $tipos = [
-                'REQC' => 'Solicitud de Compra',
-                'REQI' => 'Solicitud de Suministro',
+                'REQC' => 'Solicitud de Compra (Entradas)',
+                'REQI' => 'Solicitud de Suministro (Salidas)',
                 'TEMP' => 'Solicitud Temporal',
-                'TRF' => 'Transferencias'
+                'TRF' => 'Transferencias',
+                'OP' => 'Orden de Producción'
             ];
             $filtros['tipo_documento'] = $tipos[$request->tipo_documento] ?? $request->tipo_documento;
         }
 
-        if ($request->filled('tipo_movimiento')) {
-            $filtros['tipo_movimiento'] = $request->tipo_movimiento;
+        if ($request->filled('subtipo_transferencia') && $request->subtipo_transferencia !== 'ALL') {
+            $subtipos = [
+                'TRANSFERENCIA_INTERNA' => 'Transferencias Internas (Misma Bodega)',
+                'TRANSFERENCIA_BODEGA' => 'Transferencias Entre Bodegas'
+            ];
+            $filtros['subtipo_transferencia'] = $subtipos[$request->subtipo_transferencia];
         }
 
-        if ($request->filled('item_id')) {
+        if ($request->filled('item_id') && $request->item_id !== 'ALL') {
             $item = Item::find($request->item_id);
             $filtros['item'] = $item ? $item->nombre : null;
         }
 
-        if ($request->filled('bodega_id')) {
+        if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
             $bodega = Bodega::find($request->bodega_id);
             $filtros['bodega'] = $bodega ? $bodega->nombre : null;
         }
 
-        if ($request->filled('categoria_id')) {
+        if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
             $categoria = Categoria::find($request->categoria_id);
             $filtros['categoria'] = $categoria ? $categoria->nombre : null;
         }
 
-        if ($request->filled('marca_id')) {
+        if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
             $marca = Marca::find($request->marca_id);
             $filtros['marca'] = $marca ? $marca->nombre : null;
         }
 
-        if ($request->filled('departamento_id')) {
+        if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
             $departamento = Departamento::find($request->departamento_id);
             $filtros['departamento'] = $departamento ? $departamento->nombre : null;
         }
