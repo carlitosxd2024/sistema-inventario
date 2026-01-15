@@ -134,7 +134,7 @@
                                 <label>Código de Operación</label>
                                 <div class="input-group">
                                     <div class="input-group-prepend">
-                                        <span class="input-group-text bg-gray">OP-SERVI</span>
+                                        <span class="input-group-text bg-gray">OP-SERV</span>
                                     </div>
                                     {{-- Usamos un input mask o validación simple por JS --}}
                                     <input type="text" name="codigo_operacion" id="codigo_operacion" class="form-control"
@@ -300,7 +300,7 @@
             let bodegaId = select.val();
             let fila = select.closest('tr');
             let itemId = fila.find('input[name="items[]"]').val();
-            let cantidadPedida = parseFloat(fila.find('.input-cantidad-tabla').val());
+            let cantidadPedida = parseFloat(fila.find('input[name="cantidades[]"]').val());
             let nombreProd = fila.data('nombre-prod');
             let nombreBodega = select.find('option:selected').text();
 
@@ -494,23 +494,33 @@
         $('#codigo_operacion').on('input', function() {
             let value = this.value.toUpperCase();
 
-            // Si contiene un guion, separamos las partes
-            if (value.includes('-')) {
-                let partes = value.split('-');
-                let prefijo = partes[0];
-                let sufijo = partes[1];
-
-                if (sufijo.length > 6) {
-                    sufijo = sufijo.substring(0, 6);
+            // Si no hay guion, validamos el prefijo (solo letras, max 4)
+            if (!value.includes('-')) {
+                // Limpiamos: solo letras
+                let prefijo = value.replace(/[^A-Z]/g, '');
+                // Limitamos longitud a 4
+                if (prefijo.length > 4) {
+                    prefijo = prefijo.substring(0, 4);
                 }
+                this.value = prefijo;
+            } else {
+                // Si ya hay guion, separamos las partes
+                let partes = value.split('-');
+                let prefijo = partes[0].replace(/[^A-Z]/g, '').substring(0, 4);
+                let sufijo = partes[1] || '';
 
-                // Solo permitimos letras/números en el sufijo
-                sufijo = sufijo.replace(/[^A-Z0-9]/g, '');
+                // Limpiamos sufijo: solo números y max 6
+                sufijo = sufijo.replace(/[^0-9]/g, '').substring(0, 6);
 
                 this.value = prefijo + '-' + sufijo;
-            } else {
-                // Si aún no hay guion, solo prevenimos caracteres extraños
-                this.value = value.replace(/[^A-Z0-9-]/g, '');
+            }
+        });
+
+        $('#codigo_operacion').on('keypress', function(e) {
+            let value = this.value;
+            // Si ya escribió 4 letras y no hay guion, lo ponemos automáticamente
+            if (value.length === 4 && !value.includes('-') && e.which !== 8) {
+                this.value = value + '-';
             }
         });
     </script>

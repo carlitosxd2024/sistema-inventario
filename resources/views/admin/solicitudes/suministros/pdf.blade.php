@@ -154,7 +154,7 @@
                 {{ $solicitud->usuario->departamento->nombre ?? 'General' }}
             </td>
             @if ($solicitud->codigo_operacion)
-                <td class="bg-label">OP-SERVI:</td>
+                <td class="bg-label">Código Operación:</td>
                 <td style="color: #d9534f; font-weight: bold; font-size: 13px;">
                     {{ $solicitud->codigo_operacion }}
                 </td>
