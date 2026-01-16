@@ -377,6 +377,15 @@ return [
             'icon' => 'fas fa-exchange-alt',
             'can' => 'Ver transferencias',
         ],
+
+        [
+            'text' => 'Devoluciones',
+            'url' => 'admin/devoluciones',
+            'icon' => 'fas fa-undo-alt',
+            'can' => 'Ver devoluciones',
+        ],
+
+
         [
             'text' => 'Solicitudes',
             'icon' => 'fas fa-file-import',

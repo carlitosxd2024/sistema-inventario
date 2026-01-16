@@ -46,7 +46,7 @@ class ReporteItemController extends Controller
 
         $movimientos = $this->obtenerMovimientos($request);
 
-        // 🔥 CALCULAR STOCKS CRONOLÓGICAMENTE
+        //  CALCULAR STOCKS CRONOLÓGICAMENTE
         $movimientos = $this->calcularStocksCronologicos($movimientos, $request);
 
         // Agrupar solo los documentos OP para la vista
@@ -101,7 +101,7 @@ class ReporteItemController extends Controller
             ->unique()
             ->values();
 
-        // 🔥 OBTENER TODOS LOS STOCKS ACTUALES DE INVENTARIO
+        //  OBTENER TODOS LOS STOCKS ACTUALES DE INVENTARIO
         // No solo de las combinaciones en movimientos, sino de TODAS las bodegas para los items filtrados
         $stocksRealesQuery = Inventario::where('estado', 1);
 
@@ -143,7 +143,7 @@ class ReporteItemController extends Controller
             $itemId = $movimiento['item_id'];
             $bodegaId = $movimiento['bodega_id'] ?? 1;
 
-            // 🔥 PARA TRANSFERENCIAS: Si hay filtro de bodega, usar la bodega filtrada
+            //  PARA TRANSFERENCIAS: Si hay filtro de bodega, usar la bodega filtrada
             // Si no hay filtro, usar la bodega de origen del movimiento
             if ($movimiento['tipo_documento'] === 'TRF') {
                 // Si hay filtro de bodega específica, calcular stock de ESA bodega
@@ -156,7 +156,7 @@ class ReporteItemController extends Controller
             $key = "{$itemId}_{$bodegaId}";
 
             if (!isset($stocksPorItemBodega[$key])) {
-                // 🔥 INTENTAR OBTENER EL STOCK REAL SI NO ESTABA EN LA CONSULTA INICIAL
+                //  INTENTAR OBTENER EL STOCK REAL SI NO ESTABA EN LA CONSULTA INICIAL
                 $stockReal = Inventario::where('item_id', $itemId)
                     ->where('bodega_id', $bodegaId)
                     ->where('estado', 1)
@@ -170,7 +170,7 @@ class ReporteItemController extends Controller
             $stockActual = $stocksPorItemBodega[$key];
             $cantidad = (int) $movimiento['cantidad'];
 
-            // 🔥 CALCULAR STOCK ANTERIOR SEGÚN EL TIPO DE MOVIMIENTO Y LA BODEGA
+            //  CALCULAR STOCK ANTERIOR SEGÚN EL TIPO DE MOVIMIENTO Y LA BODEGA
             if ($movimiento['tipo_documento'] === 'TRF') {
                 $bodegaOrigenId = $movimiento['bodega_id'];
                 $bodegaDestinoId = $movimiento['bodega_destino_id'] ?? null;
@@ -227,7 +227,7 @@ class ReporteItemController extends Controller
             return $movimientos;
         }
 
-        // 🔥 REQC - SOLICITUDES DE COMPRA (ENTRADAS)
+        //  REQC - SOLICITUDES DE COMPRA (ENTRADAS)
         $debeTraerCompras = !$request->filled('tipo_documento') ||
             $request->tipo_documento === 'ALL' ||
             $request->tipo_documento === 'REQC';
@@ -238,35 +238,35 @@ class ReporteItemController extends Controller
                     ->where('estado', 'Recibido')
                     ->whereBetween('created_at', [$fechaDesde, $fechaHasta]);
 
-                // 🔥 FILTRO POR DEPARTAMENTO
+                //  FILTRO POR DEPARTAMENTO
                 if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
                     $query->whereHas('usuario', function ($q) use ($request) {
                         $q->where('departamento_id', $request->departamento_id);
                     });
                 }
 
-                // 🔥 FILTRO POR ITEM
+                //  FILTRO POR ITEM
                 if ($request->filled('item_id') && $request->item_id !== 'ALL') {
                     $query->whereHas('detalles', function ($q) use ($request) {
                         $q->where('item_id', $request->item_id);
                     });
                 }
 
-                // 🔥 FILTRO POR BODEGA
+                //  FILTRO POR BODEGA
                 if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
                     $query->whereHas('detalles', function ($q) use ($request) {
                         $q->where('bodega_id', $request->bodega_id);
                     });
                 }
 
-                // 🔥 FILTRO POR CATEGORÍA
+                //  FILTRO POR CATEGORÍA
                 if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
                     $query->whereHas('detalles.item', function ($q) use ($request) {
                         $q->where('categoria_id', $request->categoria_id);
                     });
                 }
 
-                // 🔥 FILTRO POR MARCA
+                //  FILTRO POR MARCA
                 if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
                     $query->whereHas('detalles.item', function ($q) use ($request) {
                         $q->where('marca_id', $request->marca_id);
@@ -345,7 +345,7 @@ class ReporteItemController extends Controller
             }
         }
 
-        // 🔥 REQI - SOLICITUDES DE SUMINISTRO (SALIDAS) y OP
+        //  REQI - SOLICITUDES DE SUMINISTRO (SALIDAS) y OP
         $debeTraerSuministros = !$request->filled('tipo_documento') ||
             $request->tipo_documento === 'ALL' ||
             $request->tipo_documento === 'REQI' ||
@@ -357,42 +357,42 @@ class ReporteItemController extends Controller
                     ->where('estado', 'Despachado')
                     ->whereBetween('updated_at', [$fechaDesde, $fechaHasta]);
 
-                // 🔥 FILTRO POR DEPARTAMENTO
+                //  FILTRO POR DEPARTAMENTO
                 if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
                     $query->whereHas('usuario', function ($q) use ($request) {
                         $q->where('departamento_id', $request->departamento_id);
                     });
                 }
 
-                // 🔥 FILTRO POR ITEM
+                //  FILTRO POR ITEM
                 if ($request->filled('item_id') && $request->item_id !== 'ALL') {
                     $query->whereHas('detalles', function ($q) use ($request) {
                         $q->where('item_id', $request->item_id);
                     });
                 }
 
-                // 🔥 FILTRO POR BODEGA
+                //  FILTRO POR BODEGA
                 if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
                     $query->whereHas('detalles', function ($q) use ($request) {
                         $q->where('bodega_id', $request->bodega_id);
                     });
                 }
 
-                // 🔥 FILTRO POR CATEGORÍA
+                //  FILTRO POR CATEGORÍA
                 if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
                     $query->whereHas('detalles.item', function ($q) use ($request) {
                         $q->where('categoria_id', $request->categoria_id);
                     });
                 }
 
-                // 🔥 FILTRO POR MARCA
+                //  FILTRO POR MARCA
                 if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
                     $query->whereHas('detalles.item', function ($q) use ($request) {
                         $q->where('marca_id', $request->marca_id);
                     });
                 }
 
-                // 🔥 FILTRO POR TIPO DE DOCUMENTO (OP o REQI)
+                //  FILTRO POR TIPO DE DOCUMENTO (OP o REQI)
                 if ($request->tipo_documento === 'OP') {
                     $query->whereNotNull('codigo_operacion')
                         ->where('codigo_operacion', '!=', '');
@@ -487,7 +487,7 @@ class ReporteItemController extends Controller
             }
         }
 
-        // 🔥 TEMP - SOLICITUDES TEMPORALES
+        //  TEMP - SOLICITUDES TEMPORALES
         $debeTraerTemporales = (!$request->filled('tipo_documento') ||
             $request->tipo_documento === 'ALL' ||
             $request->tipo_documento === 'TEMP') &&
@@ -500,12 +500,12 @@ class ReporteItemController extends Controller
                 $query = SolicitudTemporal::with(['user.departamento', 'bodega'])
                     ->whereBetween('created_at', [$fechaDesde, $fechaHasta]);
 
-                // 🔥 FILTRO POR BODEGA
+                //  FILTRO POR BODEGA
                 if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
                     $query->where('bodega_id', $request->bodega_id);
                 }
 
-                // 🔥 FILTRO POR DEPARTAMENTO
+                //  FILTRO POR DEPARTAMENTO
                 if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
                     $query->whereHas('user', function ($q) use ($request) {
                         $q->where('departamento_id', $request->departamento_id);
@@ -543,7 +543,7 @@ class ReporteItemController extends Controller
             }
         }
 
-        // 🔥 TRF - TRANSFERENCIAS
+        //  TRF - TRANSFERENCIAS
         $debeTraerTransferencias = !$request->filled('tipo_documento') ||
             $request->tipo_documento === 'ALL' ||
             $request->tipo_documento === 'TRF';
@@ -554,12 +554,12 @@ class ReporteItemController extends Controller
                     ->where('estado', true)
                     ->whereBetween('fecha_transferencia', [$fechaDesde, $fechaHasta]);
 
-                // 🔥 FILTRO POR ITEM
+                //  FILTRO POR ITEM
                 if ($request->filled('item_id') && $request->item_id !== 'ALL') {
                     $query->where('item_id', $request->item_id);
                 }
 
-                // 🔥 FILTRO POR BODEGA (buscar en origen O destino)
+                //  FILTRO POR BODEGA (buscar en origen O destino)
                 if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
                     $query->where(function ($q) use ($request) {
                         $q->where('bodega_origen_id', $request->bodega_id)
@@ -567,21 +567,21 @@ class ReporteItemController extends Controller
                     });
                 }
 
-                // 🔥 FILTRO POR CATEGORÍA
+                //  FILTRO POR CATEGORÍA
                 if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
                     $query->whereHas('item', function ($q) use ($request) {
                         $q->where('categoria_id', $request->categoria_id);
                     });
                 }
 
-                // 🔥 FILTRO POR MARCA
+                //  FILTRO POR MARCA
                 if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
                     $query->whereHas('item', function ($q) use ($request) {
                         $q->where('marca_id', $request->marca_id);
                     });
                 }
 
-                // 🔥 FILTRO POR DEPARTAMENTO
+                //  FILTRO POR DEPARTAMENTO
                 if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
                     $query->whereHas('usuarioAuditoria', function ($q) use ($request) {
                         $q->where('departamento_id', $request->departamento_id);
@@ -595,7 +595,7 @@ class ReporteItemController extends Controller
                         ? 'TRANSFERENCIA_INTERNA'
                         : 'TRANSFERENCIA_BODEGA';
 
-                    // 🔥 FILTRO POR SUBTIPO DE TRANSFERENCIA
+                    //  FILTRO POR SUBTIPO DE TRANSFERENCIA
                     if ($request->filled('subtipo_transferencia') && $request->subtipo_transferencia !== 'ALL') {
                         if ($request->subtipo_transferencia !== $tipoMov) {
                             continue;
