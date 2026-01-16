@@ -67,4 +67,8 @@ class User extends Authenticatable
     {
         return $this->hasMany(SolicitudSuministro::class);
     }
+    public function companias()
+    {
+        return $this->hasMany(Compania::class, 'auditoria_id');
+    }
 }

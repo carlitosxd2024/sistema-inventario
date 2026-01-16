@@ -361,6 +361,12 @@ return [
             'icon' => 'fas fa-warehouse',
             'can' => 'Ver bodegas',
         ],
+        [
+            'text' => 'Compañías',
+            'url' => 'admin/companias',
+            'icon' => 'fas fa-industry',
+            'can' => 'Ver compañias',
+        ],
 
         ['header' => 'PROCESOS DEL SISTEMA'],
         [

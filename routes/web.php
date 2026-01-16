@@ -195,6 +195,14 @@ Route::middleware(['auth', 'can:Ver Descargas solicitudes'])->group(function () 
     Route::get('admin/descargas/pdf/{tipo}/{id}', [App\Http\Controllers\DescargaSolicitudController::class, 'generarPdf'])->name('admin.descargas.pdf');
 });
 
+//Ruta para Roles
+Route::middleware(['auth', 'can:Ver compañias'])->group(function () {
+    Route::get('/admin/companias', [App\Http\Controllers\CompaniaController::class, 'index'])->name('admin.companias.index');
+    Route::get('/admin/companias/create', [App\Http\Controllers\CompaniaController::class, 'create'])->name('admin.companias.create');
+    Route::post('/admin/companias/create', [App\Http\Controllers\CompaniaController::class, 'store'])->name('admin.companias.store');
+    Route::get('/admin/companias/{id}/edit', [App\Http\Controllers\CompaniaController::class, 'edit'])->name('admin.companias.edit');
+    Route::put('/admin/companias/{id}', [App\Http\Controllers\CompaniaController::class, 'update'])->name('admin.companias.update');
+});
 
 //==========================================
 // RUTAS DE INVENTARIO (COMPLETAS)
