@@ -76,8 +76,8 @@
                             {{ $mov['tipo_documento'] }}
                         </span>
 
-                        @if ($esOP)
-                            <br><strong>{{ $codigoOperacion }}</strong><br>
+                        @if ($esOP && $codigoOperacion)
+                            <br><small >{{ $codigoOperacion }}</small>
                         @endif
                     </td>
 
@@ -89,10 +89,14 @@
                     {{-- Item --}}
                     <td>
                         @if ($esOP && $codigoOperacion)
-                          
                             <small class="text-muted">
                                 {{ $grupo->count() }} ítems asociados
                             </small>
+
+                            <span class="d-none">
+                                {{ $grupo->pluck('item_nombre')->implode(' ') }}
+                                {{ $grupo->pluck('item_codigo')->implode(' ') }}
+                            </span>
                         @elseif ($esOP)
                             <strong class="text-warning">SIN CÓDIGO OP</strong><br>
                             <small class="text-muted">
@@ -119,15 +123,15 @@
 
                         @if ($cantidad === 0)
                             <span class="text-info font-weight-bold">
-                                ↔ {{ $cantidad }}
+                                {{ $cantidad }}
                             </span>
                         @elseif ($esEntrada)
                             <span class="text-success font-weight-bold">
-                                ↓ {{ $cantidad }}
+                                + {{ $cantidad }}
                             </span>
                         @else
                             <span class="text-danger font-weight-bold">
-                                ↑ {{ $cantidad }}
+                                - {{ $cantidad }}
                             </span>
                         @endif
                     </td>
@@ -135,7 +139,33 @@
 
                     {{-- Stock Anterior --}}
                     <td class="text-center">
-                        @if ($mostrarStock && isset($mov['stock_anterior']))
+                        @if ($esOP)
+                            {{-- Para OP: Mostrar los primeros 2 stocks anteriores --}}
+                            @php
+                                $stocksAnteriores = $grupo
+                                    ->pluck('stock_anterior')
+                                    ->filter(function ($stock) {
+                                        return isset($stock);
+                                    })
+                                    ->take(2);
+                                $totalItems = $grupo->count();
+                                $hayMas = $totalItems > 2;
+                            @endphp
+
+                            @if ($stocksAnteriores->isNotEmpty())
+                                @foreach ($stocksAnteriores as $stockAnt)
+                                    <span class="badge badge-light">
+                                        {{ number_format($stockAnt, 0) }}
+                                    </span>
+                                @endforeach
+
+                                @if ($hayMas)
+                                    <span class="text-primary">+</span>
+                                @endif
+                            @else
+                                <span class="text-muted">-</span>
+                            @endif
+                        @elseif ($mostrarStock && isset($mov['stock_anterior']))
                             <span class="badge badge-light">
                                 {{ number_format($mov['stock_anterior'], 0) }}
                             </span>
@@ -146,7 +176,42 @@
 
                     {{-- Stock Actual --}}
                     <td class="text-center">
-                        @if ($mostrarStock && isset($mov['stock_actual']))
+                        @if ($esOP)
+                            {{-- Para OP: Mostrar los primeros 2 stocks --}}
+                            @php
+                                $stocks = $grupo
+                                    ->pluck('stock_actual')
+                                    ->filter(function ($stock) {
+                                        return isset($stock);
+                                    })
+                                    ->take(2);
+                                $totalItems = $grupo->count();
+                                $hayMas = $totalItems > 2;
+                            @endphp
+
+                            @if ($stocks->isNotEmpty())
+                                @foreach ($stocks as $stock)
+                                    @php
+                                        $stockClass =
+                                            $stock <= 0
+                                                ? 'badge-danger'
+                                                : ($stock < 10
+                                                    ? 'badge-warning'
+                                                    : 'badge-success');
+                                    @endphp
+                                    <span class="badge {{ $stockClass }}">
+                                        {{ number_format($stock, 0) }}
+                                    </span>
+                                @endforeach
+
+                                @if ($hayMas)
+                                    <span class="text-primary">+</span>
+                                @endif
+                            @else
+                                <span class="text-muted">-</span>
+                            @endif
+                        @elseif ($mostrarStock && isset($mov['stock_actual']))
+                            {{-- Para otros tipos de documento --}}
                             @php
                                 $stockClass =
                                     $mov['stock_actual'] <= 0
@@ -166,12 +231,12 @@
 
                     {{-- Bodega --}}
                     <td>
-                        <strong>{{ $mov['bodega'] }}</strong>
+                        <strong>{{ Str::upper($mov['bodega']) }}</strong>
 
                         @if ($esTRF && isset($mov['bodega_destino']))
                             <br>
                             <small class="text-primary">
-                                <i class="fas fa-arrow-right"></i> {{ $mov['bodega_destino'] }}
+                                <i class="fas fa-arrow-right"></i> {{ Str::upper($mov['bodega_destino']) }}
                             </small>
                         @endif
                     </td>
@@ -198,11 +263,7 @@
                     /
                     <span class="text-danger">↑ {{ number_format($totales['total_salidas'], 0) }}</span>
                 </th>
-                <th colspan="2" class="text-right">
-                    <span class="text-success">${{ number_format($totales['valor_entradas'], 2) }}</span>
-                    /
-                    <span class="text-danger">${{ number_format($totales['valor_salidas'], 2) }}</span>
-                </th>
+
                 <th colspan="5"></th>
             </tr>
         </tfoot>
@@ -219,23 +280,25 @@
 <div class="modal fade" id="modalOP" tabindex="-1">
     <div class="modal-dialog modal-xl">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Detalle Orden de Producción</h5>
-                <button type="button" class="close" data-dismiss="modal">&times;</button>
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modal-op-title">
+                    <i class="fas fa-list-alt"></i> Detalle Orden de Producción
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal">
+                    <span aria-hidden="true">&times;</span>
+                </button>
             </div>
 
             <div class="modal-body">
-                <table class="table table-sm table-bordered">
+                <table class="table table-sm table-bordered table-hover">
                     <thead class="bg-light">
                         <tr>
                             <th>Item</th>
                             <th>Categoría</th>
                             <th>Marca</th>
-                            <th>Cantidad</th>
-                            <th>Precio Unit.</th>
-                            <th>Subtotal</th>
-                            <th>Stock Ant.</th>
-                            <th>Stock Act.</th>
+                            <th class="text-center">Cantidad</th>
+                            <th class="text-center">Stock Ant.</th>
+                            <th class="text-center">Stock Act.</th>
                         </tr>
                     </thead>
                     <tbody id="detalle-op-body"></tbody>
@@ -311,26 +374,35 @@
             const items = movimientosOP[op];
 
             let html = '';
+            let tituloModal = '<i class="fas fa-list-alt"></i> Detalle Orden de Producción';
 
             if (items && items.length > 0) {
+                // 🔥 OBTENER EL CÓDIGO DE OPERACIÓN DEL PRIMER ITEM
+                const codigoOperacion = items[0].codigo_operacion;
+
+                if (codigoOperacion) {
+                    tituloModal =
+                        `<i class="fas fa-list-alt"></i> Detalle Orden de Producción - <span class="badge badge-light">${codigoOperacion}</span>`;
+                }
+
                 items.forEach(item => {
                     html += `
-                        <tr>
-                            <td><strong>${item.item_codigo}</strong> - ${item.item_nombre}</td>
-                            <td>${item.categoria}</td>
-                            <td>${item.marca}</td>
-                            <td class="text-center">${item.cantidad}</td>
-                            <td class="text-right">$${parseFloat(item.precio_unitario || 0).toFixed(2)}</td>
-                            <td class="text-right"><strong>$${parseFloat(item.subtotal || 0).toFixed(2)}</strong></td>
-                            <td class="text-center">${item.stock_anterior ?? '-'}</td>
-                            <td class="text-center">${item.stock_actual ?? '-'}</td>
-                        </tr>
-                    `;
+                <tr>
+                    <td><strong>${item.item_codigo}</strong> - ${item.item_nombre}</td>
+                    <td>${item.categoria}</td>
+                    <td>${item.marca}</td>
+                    <td class="text-center">${item.cantidad}</td>
+                    <td class="text-center">${item.stock_anterior ?? '-'}</td>
+                    <td class="text-center">${item.stock_actual ?? '-'}</td>
+                </tr>
+            `;
                 });
             } else {
-                html = '<tr><td colspan="8" class="text-center">No se encontraron detalles</td></tr>';
+                html = '<tr><td colspan="6" class="text-center">No se encontraron detalles</td></tr>';
             }
 
+            // 🔥 ACTUALIZAR EL TÍTULO DEL MODAL
+            $('#modal-op-title').html(tituloModal);
             $('#detalle-op-body').html(html);
             $('#modalOP').modal('show');
         });

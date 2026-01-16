@@ -62,12 +62,23 @@ class MovimientosExport implements
             'OBSERVACIONES'
         ];
     }
-
     public function map($movimiento): array
     {
         // Determinar si es transferencia
         $esTransferencia = ($movimiento['tipo_documento'] ?? '') === 'TRF';
         $mostrarStock = ($movimiento['tipo_documento'] ?? '') !== 'TEMP';
+        $esOP = ($movimiento['tipo_documento'] ?? '') === 'OP';
+
+        // 🔥 CALCULAR INV_TOTAL = PRECIO UNITARIO × STOCK ACTUAL
+        $precioUnitario = floatval($movimiento['precio_unitario'] ?? 0);
+        $stockActual = $mostrarStock && isset($movimiento['stock_actual']) ? floatval($movimiento['stock_actual']) : 0;
+        $invTotal = $precioUnitario * $stockActual;
+
+        // 🔥 N° DOCUMENTO: Si es OP, agregar código de operación
+        $numeroDocumento = $movimiento['numero_documento'] ?? '';
+        if ($esOP && !empty($movimiento['codigo_operacion'])) {
+            $numeroDocumento .= ' - OP: ' . $movimiento['codigo_operacion'];
+        }
 
         return [
             // Fecha
@@ -79,8 +90,8 @@ class MovimientosExport implements
             // Tipo Documento
             $movimiento['tipo_documento'] ?? '',
 
-            // N° Documento
-            $movimiento['numero_documento'] ?? '',
+            // N° Documento (con código OP si aplica)
+            $numeroDocumento,
 
             // Código Item
             $movimiento['item_codigo'] ?? '',
@@ -115,10 +126,10 @@ class MovimientosExport implements
             $movimiento['stock_actual'] : '-',
 
             // Precio Unitario
-            $movimiento['precio_unitario'] ?? 0,
+            $precioUnitario,
 
-            // Subtotal
-            $movimiento['subtotal'] ?? 0,
+            // INV_TOTAL (Precio Unitario × Stock Actual)
+            $invTotal,
 
             // Departamento
             $movimiento['departamento'] ?? '',
@@ -130,7 +141,6 @@ class MovimientosExport implements
             $movimiento['observaciones'] ?? ''
         ];
     }
-
     public function columnWidths(): array
     {
         return [

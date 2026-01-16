@@ -311,15 +311,15 @@ class TransferenciaController extends Controller
             if (!$inventarioOrigen) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ No existe inventario en la ubicación de origen seleccionada'
+                    'message' => ' No existe inventario en la ubicación de origen seleccionada'
                 ], 400);
             }
 
-            // ✅ VALIDAR: La cantidad NO puede exceder el stock disponible
+            //  VALIDAR: La cantidad NO puede exceder el stock disponible
             if ($request->cantidad > $inventarioOrigen->stock) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => "❌ Stock insuficiente. Disponible: {$inventarioOrigen->stock} unidades"
+                    'message' => " Stock insuficiente. Disponible: {$inventarioOrigen->stock} unidades"
                 ], 400);
             }
 
@@ -335,7 +335,7 @@ class TransferenciaController extends Controller
             if ($ubicacionDestino->bodega_id != $request->bodega_destino_id) {
                 return response()->json([
                     'status' => 'error',
-                    'message' => '❌ La ubicación de destino no pertenece a la bodega seleccionada'
+                    'message' => ' La ubicación de destino no pertenece a la bodega seleccionada'
                 ], 400);
             }
             $MultiplesItems = strtoupper($ubicacionDestino->tipo) === 'ZONA';
@@ -385,7 +385,7 @@ class TransferenciaController extends Controller
                     DB::rollBack();
                     return response()->json([
                         'status' => 'error',
-                        'message' => '❌ La ubicación destino está ocupada por el item: ' .
+                        'message' => ' La ubicación destino está ocupada por el item: ' .
                             $itemEnDestino->item->codigo . ' - ' . $itemEnDestino->item->nombre .
                             ' (Stock: ' . $itemEnDestino->stock . ')'
                     ], 400);
@@ -433,7 +433,7 @@ class TransferenciaController extends Controller
             $transferencia->ejecutar();
             DB::commit();
 
-            Log::info('✅ Transferencia creada y ejecutada exitosamente', [
+            Log::info(' Transferencia creada y ejecutada exitosamente', [
                 'codigo' => $transferencia->codigo_transferencia,
                 'usuario' => Auth::user()->name,
                 'item' => $transferencia->item->codigo,
@@ -464,19 +464,19 @@ class TransferenciaController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "✅ Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente",
+                'message' => " Transferencia {$transferencia->codigo_transferencia} ejecutada exitosamente",
                 'pdf_base64' => base64_encode($pdf->output()),
                 'filename' => $transferencia->codigo_transferencia . '.pdf'
             ], 200);
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('❌ Error al crear transferencia: ' . $e->getMessage());
+            Log::error(' Error al crear transferencia: ' . $e->getMessage());
             Log::error('Stack trace: ' . $e->getTraceAsString());
 
             return response()->json([
                 'status' => 'error',
-                'message' => '❌ Error al crear la transferencia: ' . $e->getMessage()
+                'message' => ' Error al crear la transferencia: ' . $e->getMessage()
             ], 500);
         }
     }
