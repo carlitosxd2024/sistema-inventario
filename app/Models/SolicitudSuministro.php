@@ -19,7 +19,9 @@ class SolicitudSuministro extends Model
         'observacion_despacho',
         'estado'
     ];
-
+    protected $casts = [
+        'fecha_solicitud' => 'datetime',
+    ];
     public function usuario()
     {
         return $this->belongsTo(User::class, 'user_id');

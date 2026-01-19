@@ -398,3 +398,22 @@ Route::middleware(['auth', 'can:Ver reporteria'])->prefix('admin/reportes/items'
     Route::post('/registrar-movimiento', [App\Http\Controllers\ReporteItemController::class, 'registrarMovimiento'])
         ->name('registrar_movimiento');
 });
+
+// Rutas de Devoluciones
+Route::prefix('admin/devoluciones')->name('admin.devoluciones.')->group(function () {
+    Route::get('/', [App\Http\Controllers\DevolucionController::class, 'index'])->name('index');
+    Route::get('/create', [App\Http\Controllers\DevolucionController::class, 'create'])->name('create');
+    Route::post('/', [App\Http\Controllers\DevolucionController::class, 'store'])->name('store');
+    Route::get('/{id}', [App\Http\Controllers\DevolucionController::class, 'show'])->name('show');
+
+    // Obtener detalles de solicitud para AJAX
+    Route::get('/solicitud/{id}/detalles', [App\Http\Controllers\DevolucionController::class, 'getDetallesSolicitud'])
+        ->name('solicitud.detalles');
+
+    // Rutas para bodegueros
+    Route::middleware(['auth'])->group(function () {
+        Route::get('/{id}/revisar', [App\Http\Controllers\DevolucionController::class, 'revisar'])->name('revisar');
+        Route::get('/{id}/procesar', [App\Http\Controllers\DevolucionController::class, 'procesar'])->name('procesar');
+        Route::get('/{id}/no-procesar', [App\Http\Controllers\DevolucionController::class, 'noProcesar'])->name('no-procesar');
+    });
+});
