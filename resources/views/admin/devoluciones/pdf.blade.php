@@ -147,7 +147,7 @@
 
     <table class="tabla-datos">
         <tr>
-            <td class="bg-gray">REQI Asociado:</td>
+            <td class="bg-gray">Código de requirimiento Asociado:</td>
             <td>{{ $devolucion->solicitudSuministro->codigo }}</td>
         </tr>
         <tr>
@@ -214,9 +214,9 @@
     @if ($devolucion->estado == 'Procesado')
         <div
             style="margin-top: 15px; padding: 10px; background-color: #f9f9f9; border: 1px solid #ccc; border-radius: 3px;">
-            <strong>✓ DEVOLUCIÓN PROCESADA</strong><br>
+            <strong>DEVOLUCIÓN PROCESADA</strong><br>
             <span style="font-size: 10px;">
-                Los ítems permanecen en la bodega origen
+                Los ítems procederan a gestionarse.
             </span>
         </div>
     @endif
@@ -224,7 +224,7 @@
     @if ($devolucion->estado == 'No Procesado')
         <div
             style="margin-top: 15px; padding: 10px; background-color: #f9f9f9; border: 1px solid #ccc; border-radius: 3px;">
-            <strong>⚠ DEVOLUCIÓN NO PROCESADA</strong><br>
+            <strong>DEVOLUCIÓN NO PROCESADA</strong><br>
             <span style="font-size: 10px;">
                 Los ítems han sido transferidos a BODEGA DEVOLUCIONES
             </span>
@@ -242,7 +242,7 @@
 
         <div class="firma-box">
             <div class="firma-linea"></div>
-            <strong>Supervisor/Responsable:</strong><br>
+            <strong>Responsable:</strong><br>
             @if ($devolucion->responsable)
                 {{ $devolucion->responsable->name }}<br>
             @endif

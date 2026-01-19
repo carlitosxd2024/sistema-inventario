@@ -20,29 +20,30 @@
             <table id="tablaDevoluciones" class="table table-striped table-hover table-sm">
                 <thead class="bg-primary">
                     <tr>
-                        <th>Código</th>
-                        <th>REQI</th>
-                        <th>Usuario</th>
-                        <th>Departamento</th>
-                        <th>Fecha</th>
-                        <th>Estado</th>
-                        <th>Items</th>
-                        <th>Acciones</th>
+                        <th class="text-center">Código Devolución</th>
+                        <th class="text-center">Código Requirimiento</th>
+                        <th class="text-center">Usuario</th>
+                        <th class="text-center">Departamento</th>
+                        <th class="text-center">Fecha</th>
+                        <th class="text-center">Estado</th>
+                        <th class="text-center">Items</th>
+                        <th class="text-center">Acciones</th>
+                        <th class="text-center">Docs</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($devoluciones as $devolucion)
                         <tr>
-                            <td><strong>{{ $devolucion->codigo }}</strong></td>
-                            <td>
+                            <td class="text-center"><strong>{{ $devolucion->codigo }}</strong></td>
+                            <td class="text-center">
                                 <span class="badge badge-info">
                                     {{ $devolucion->solicitudSuministro->codigo }}
                                 </span>
                             </td>
-                            <td>{{ $devolucion->usuario->name }}</td>
-                            <td>{{ $devolucion->usuario->departamento->nombre ?? 'N/A' }}</td>
-                            <td>{{ $devolucion->fecha_devolucion->format('d/m/Y') }}</td>
-                            <td>
+                            <td class="text-center">{{ $devolucion->usuario->name }}</td>
+                            <td class="text-center">{{ $devolucion->usuario->departamento->nombre ?? 'N/A' }}</td>
+                            <td class="text-center">{{ $devolucion->fecha_devolucion->format('d/m/Y') }}</td>
+                            <td class="text-center">
                                 @if ($devolucion->estado == 'En Revisión')
                                     <span class="badge badge-secondary">
                                         <i class="fas fa-clock"></i> En Revisión
@@ -57,12 +58,20 @@
                                     </span>
                                 @endif
                             </td>
-                            <td>
-                                <span class="badge badge-primary">
-                                    {{ $devolucion->detalles->count() }} ítem(s)
-                                </span>
+                            <td class="text-center">
+                                @if ($devolucion->detalles->count() == 1)
+                                    <span class="badge badge-primary"
+                                        title="{{ $devolucion->detalles->first()->item->nombre }}">
+                                        <i class="fas fa-box"></i>
+                                        {{ Str::limit($devolucion->detalles->first()->item->nombre, 25) }}
+                                    </span>
+                                @else
+                                    <span class="badge badge-primary">
+                                        <i class="fas fa-boxes"></i> {{ $devolucion->detalles->count() }} o más ítems
+                                    </span>
+                                @endif
                             </td>
-                            <td>
+                            <td class="text-center">
                                 <div class="btn-group" role="group">
                                     <a href="{{ route('admin.devoluciones.show', $devolucion->id) }}"
                                         class="btn btn-info btn-sm" title="Ver detalle">
@@ -72,10 +81,16 @@
                                     @if ($devolucion->estado == 'En Revisión' && auth()->user()->hasRole('BODEGA'))
                                         <a href="{{ route('admin.devoluciones.revisar', $devolucion->id) }}"
                                             class="btn btn-warning btn-sm" title="Revisar">
-                                            <i class="fas fa-tasks"></i>
+                                            <i class="fas fa-check"></i>
                                         </a>
                                     @endif
                                 </div>
+                            </td>
+                            <td class="text-center">
+                                <a href="{{ route('admin.devoluciones.pdf', $devolucion->id) }}"
+                                    class="btn btn-sm btn-danger" title="Descargar PDF" target="_blank">
+                                    <i class="fas fa-file-pdf"></i>
+                                </a>
                             </td>
                         </tr>
                     @endforeach
@@ -87,6 +102,22 @@
 
 @section('css')
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap4.min.css">
+    <style>
+        /* Ocultar las flechas de ordenamiento */
+        table.dataTable thead th.sorting:before,
+        table.dataTable thead th.sorting:after,
+        table.dataTable thead th.sorting_asc:before,
+        table.dataTable thead th.sorting_asc:after,
+        table.dataTable thead th.sorting_desc:before,
+        table.dataTable thead th.sorting_desc:after {
+            display: none !important;
+        }
+
+        /* Remover cursor pointer de los headers */
+        table.dataTable thead th {
+            cursor: default !important;
+        }
+    </style>
 @stop
 
 @section('js')
@@ -103,7 +134,8 @@
                 },
                 order: [
                     [0, 'desc']
-                ]
+                ], // Orden descendente por código
+                ordering: false // Deshabilitar ordenamiento completamente
             });
         });
 

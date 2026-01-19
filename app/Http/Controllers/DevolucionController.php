@@ -374,4 +374,27 @@ class DevolucionController extends Controller
 
         return view('admin.devoluciones.show', compact('devolucion'));
     }
+
+
+    /**
+     * Generar PDF de devolución
+     */
+    public function generarPDF($id)
+    {
+        $devolucion = Devolucion::with([
+            'usuario.departamento',
+            'responsable',
+            'solicitudSuministro',
+            'detalles.item.marca',
+            'detalles.item.unidadMedida',
+            'detalles.bodegaOrigen'
+        ])->findOrFail($id);
+
+        $pdf = PDF::loadView('admin.devoluciones.pdf', [
+            'devolucion' => $devolucion,
+            'fechaHoy' => date('d/m/Y')
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream($devolucion->codigo . '.pdf');
+    }
 }

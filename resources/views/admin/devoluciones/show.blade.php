@@ -33,7 +33,7 @@
                         <div class="col-md-6">
                             <table class="table table-sm table-borderless">
                                 <tr>
-                                    <th width="40%">REQI Asociado:</th>
+                                    <th width="40%">Código de requirimiento Asociado:</th>
                                     <td>
                                         <span class="badge badge-info">
                                             {{ $devolucion->solicitudSuministro->codigo }}
@@ -97,7 +97,7 @@
                                 <tr>
                                     <th>Ítems:</th>
                                     <td>
-                                        <span class="badge badge-primary">
+                                        <span class="text-bold">
                                             {{ $devolucion->detalles->count() }}
                                         </span>
                                     </td>
@@ -118,7 +118,7 @@
                     @if ($devolucion->estado === 'Procesado')
                         <div class="alert alert-success mt-3">
                             <i class="fas fa-check-circle"></i>
-                            Los ítems permanecen en la bodega de origen.
+                            Los ítems se estan gestionando.
                         </div>
                     @endif
 

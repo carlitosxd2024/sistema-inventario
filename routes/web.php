@@ -405,7 +405,7 @@ Route::prefix('admin/devoluciones')->name('admin.devoluciones.')->group(function
     Route::get('/create', [App\Http\Controllers\DevolucionController::class, 'create'])->name('create');
     Route::post('/', [App\Http\Controllers\DevolucionController::class, 'store'])->name('store');
     Route::get('/{id}', [App\Http\Controllers\DevolucionController::class, 'show'])->name('show');
-
+    Route::get('/{id}/pdf', [App\Http\Controllers\DevolucionController::class, 'generarPDF'])->name('pdf');
     // Obtener detalles de solicitud para AJAX
     Route::get('/solicitud/{id}/detalles', [App\Http\Controllers\DevolucionController::class, 'getDetallesSolicitud'])
         ->name('solicitud.detalles');
@@ -416,4 +416,6 @@ Route::prefix('admin/devoluciones')->name('admin.devoluciones.')->group(function
         Route::get('/{id}/procesar', [App\Http\Controllers\DevolucionController::class, 'procesar'])->name('procesar');
         Route::get('/{id}/no-procesar', [App\Http\Controllers\DevolucionController::class, 'noProcesar'])->name('no-procesar');
     });
+
+
 });

@@ -23,7 +23,7 @@
                             <span class="badge badge-primary badge-lg">{{ $devolucion->codigo }}</span>
                         </div>
                         <div class="col-md-3">
-                            <strong>REQI:</strong><br>
+                            <strong>Código de requirimiento Asociado:</strong><br>
                             <span class="badge badge-info badge-lg">
                                 {{ $devolucion->solicitudSuministro->codigo }}
                             </span>
@@ -133,7 +133,7 @@
                     <div class="alert alert-info">
                         <h5><i class="fas fa-info-circle"></i> Instrucciones:</h5>
                         <ul class="mb-0">
-                            <li><strong>PROCESAR:</strong> La devolución es válida, los ítems procederan a gestionarse</li>
+                            <li><strong>PROCESAR:</strong> La devolución es válida, los ítems procederan a gestionarse.</li>
                             <li><strong>NO PROCESAR:</strong> La devolución no es válida, los ítems se mueven a BODEGA
                                 DEVOLUCIONES.</li>
                         </ul>

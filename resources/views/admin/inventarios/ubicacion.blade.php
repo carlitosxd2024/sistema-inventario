@@ -615,14 +615,25 @@
                                 return html;
                             }
                         },
+                   
+
                         {
                             data: null,
                             className: 'text-center',
                             render: function(data) {
+                                // Convertir stock a número y asegurar que no sea negativo
+                                let stock = parseInt(data.stock) || 0;
+                                stock = stock < 0 ? 0 : stock; // Si es negativo, mostrar 0
+
+                                // Determinar el badge según el stock
                                 let badgeClass = 'badge-success';
-                                if (data.stock <= 0) badgeClass = 'badge-danger';
-                                else if (data.stock <= 10) badgeClass = 'badge-warning';
-                                return `<span class="badge ${badgeClass}">${data.stock}</span>`;
+                                if (stock <= 0) {
+                                    badgeClass = 'badge-danger';
+                                } else if (stock <= 10) {
+                                    badgeClass = 'badge-warning';
+                                }
+
+                                return `<span class="badge ${badgeClass}">${stock}</span>`;
                             }
                         },
                         {
