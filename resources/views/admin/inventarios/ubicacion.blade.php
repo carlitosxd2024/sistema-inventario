@@ -466,6 +466,51 @@
         .btn-reubicar {
             margin-right: 5px;
         }
+
+        /* Estilos para stock de devolución */
+        .badge-warning-devolucion {
+            background-color: #ff9800 !important;
+            color: white !important;
+            border: 2px solid #f57c00;
+            font-weight: bold;
+            padding: 0.35em 0.65em;
+            margin-left: 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .badge-warning-devolucion i {
+            font-size: 0.85em;
+        }
+
+        .stock-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            flex-wrap: wrap;
+        }
+
+        .tooltip-devolucion {
+            position: relative;
+            cursor: help;
+        }
+
+        .tooltip-devolucion:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            white-space: nowrap;
+            font-size: 12px;
+            z-index: 1000;
+        }
     </style>
 @stop
 
@@ -514,6 +559,7 @@
             // DATATABLE
             // ========================================
             // ========================================
+            // ========================================
             // DATATABLE CON ACTUALIZACIÓN EN TIEMPO REAL
             // ========================================
             try {
@@ -549,18 +595,10 @@
                             data: null,
                             className: 'text-center',
                             render: function(data, type, row) {
-
-
                                 if (type === 'export') {
                                     return `${data.item_codigo} ${data.item_nombre}`;
                                 }
-
-
-                                return `
-                             ${data.item_codigo}
-                             <br>
-                              ${data.item_nombre}
-                             `;
+                                return `${data.item_codigo}<br>${data.item_nombre}`;
                             }
                         },
                         {
@@ -591,16 +629,13 @@
                             data: null,
                             className: 'text-center',
                             render: function(data, type, row) {
-
                                 let cajon = data.cajon_nombre ?? '-';
                                 let subdivision = data.subdivision ? ` Sub: ${data.subdivision}` :
                                     '';
 
-
                                 if (type === 'export') {
                                     return cajon + subdivision;
                                 }
-
 
                                 if (!data.cajon_nombre) {
                                     return '<span class="text-muted">-</span>';
@@ -611,21 +646,27 @@
                                     html +=
                                         `<br><small class="badge badge-info">Sub: ${data.subdivision}</small>`;
                                 }
-
                                 return html;
                             }
                         },
-                   
-
                         {
                             data: null,
                             className: 'text-center',
-                            render: function(data) {
-                                // Convertir stock a número y asegurar que no sea negativo
+                            render: function(data, type) {
+                                //  CORRECCIÓN: NO restar, solo mostrar ambos valores
                                 let stock = parseInt(data.stock) || 0;
-                                stock = stock < 0 ? 0 : stock; // Si es negativo, mostrar 0
+                                let stockDevolucion = parseInt(data.stock_devolucion) || 0;
 
-                                // Determinar el badge según el stock
+                                // Para exportación
+                                if (type === 'export') {
+                                    let texto = `Stock: ${stock}`;
+                                    if (stockDevolucion > 0) {
+                                        texto += ` | Devolución: ${stockDevolucion}`;
+                                    }
+                                    return texto;
+                                }
+
+                                //  Determinar badge según stock NORMAL (sin tocar devolución)
                                 let badgeClass = 'badge-success';
                                 if (stock <= 0) {
                                     badgeClass = 'badge-danger';
@@ -633,7 +674,25 @@
                                     badgeClass = 'badge-warning';
                                 }
 
-                                return `<span class="badge ${badgeClass}">${stock}</span>`;
+                                //  HTML de renderizado - MOSTRAR AMBOS POR SEPARADO
+                                let html = `<div class="stock-container">`;
+
+                                // Badge de stock normal
+                                html +=
+                                    `<span class="badge ${badgeClass}" title="Stock normal">${stock}</span>`;
+
+                                // Badge de devolución (si existe)
+                                if (stockDevolucion > 0) {
+                                    html += `
+                <span class="badge badge-warning-devolucion tooltip-devolucion" 
+                      data-tooltip="Items devueltos no procesados">
+                    <i class="fas fa-undo-alt"></i> ${stockDevolucion}
+                </span>
+            `;
+                                }
+
+                                html += `</div>`;
+                                return html;
                             }
                         },
                         {
@@ -641,27 +700,26 @@
                             className: 'text-center',
                             orderable: false,
                             render: function(data) {
-                                //  CAMBIO AQUÍ: Generar URL correctamente
                                 const urlShow = "{{ url('admin/inventarios') }}/" + data.id;
 
                                 return `
-                <button class="btn btn-warning btn-sm btn-reubicar" 
-                    data-id="${data.id}"
-                    data-item="${data.item_codigo} - ${data.item_nombre}"
-                    data-bodega="${data.bodega_id}"
-                    data-ubicacion="${data.ubicacion_id}"
-                    data-bodega-nombre="${data.bodega_nombre}"
-                    data-subdivision-percha="${data.subdivision_percha_id || ''}"
-                    data-fila="${data.fila_id || ''}"
-                    data-cajon="${data.cajon_id || ''}"
-                    data-subdivision="${data.subdivision || ''}"
-                    title="Reubicar Item">
-                    <i class="fas fa-exchange-alt"></i>
-                </button>
-                <a href="${urlShow}" class="btn btn-info btn-sm" title="Ver Detalles">
-                    <i class="fas fa-eye"></i>
-                </a>
-            `;
+                        <button class="btn btn-warning btn-sm btn-reubicar" 
+                            data-id="${data.id}"
+                            data-item="${data.item_codigo} - ${data.item_nombre}"
+                            data-bodega="${data.bodega_id}"
+                            data-ubicacion="${data.ubicacion_id}"
+                            data-bodega-nombre="${data.bodega_nombre}"
+                            data-subdivision-percha="${data.subdivision_percha_id || ''}"
+                            data-fila="${data.fila_id || ''}"
+                            data-cajon="${data.cajon_id || ''}"
+                            data-subdivision="${data.subdivision || ''}"
+                            title="Reubicar Item">
+                            <i class="fas fa-exchange-alt"></i>
+                        </button>
+                        <a href="${urlShow}" class="btn btn-info btn-sm" title="Ver Detalles">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                    `;
                             }
                         }
                     ],
@@ -679,7 +737,6 @@
                             next: "Siguiente",
                             previous: "Anterior"
                         },
-
                     },
                     order: [
                         [0, 'asc']
@@ -687,51 +744,52 @@
                     pageLength: 25,
                     dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
                     buttons: [{
-                        extend: 'excelHtml5',
-                        text: '<i class="fas fa-file-excel"></i> Excel',
-                        className: 'btn btn-success btn-sm',
-                        filename: 'ReporteInventario',
-                        title: 'Inventario por Ubicación',
-                        exportOptions: {
-                            columns: ':not(:last-child)',
-                            orthogonal: 'export'
+                            extend: 'excelHtml5',
+                            text: '<i class="fas fa-file-excel"></i> Excel',
+                            className: 'btn btn-success btn-sm',
+                            filename: 'ReporteInventario',
+                            title: 'Inventario por Ubicación',
+                            exportOptions: {
+                                columns: ':not(:last-child)',
+                                orthogonal: 'export'
+                            }
+                        },
+                        {
+                            extend: 'pdfHtml5',
+                            text: '<i class="fas fa-file-pdf"></i> PDF',
+                            className: 'btn btn-danger btn-sm',
+                            filename: 'ReporteInventario',
+                            title: 'Inventario por Ubicación',
+                            orientation: 'landscape',
+                            pageSize: 'A4',
+                            exportOptions: {
+                                columns: ':not(:last-child)',
+                                orthogonal: 'export'
+                            }
                         }
-                    }, {
-                        extend: 'pdfHtml5',
-                        text: '<i class="fas fa-file-pdf"></i> PDF',
-                        className: 'btn btn-danger btn-sm',
-                        filename: 'ReporteInventario',
-                        title: 'Inventario por Ubicación',
-                        orientation: 'landscape',
-                        pageSize: 'A4',
-                        exportOptions: {
-                            columns: ':not(:last-child)',
-                            orthogonal: 'export'
-                        }
-                    }],
+                    ],
                     destroy: true
                 });
 
                 // Filtro de bodega
-
                 let filtroBodega = `
-    <div class="d-inline-flex align-items-center ml-2">
-        <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
-            Filtro por bodega:
-        </label>
-        <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
-            <option value="" selected>-- Selecciona una bodega --</option>
-              <option value="todas">📦 TODAS LAS BODEGAS</option>
-            @foreach ($bodegas as $bodega)
-                <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
-            @endforeach
-        </select>
-    </div>
-`;
+        <div class="d-inline-flex align-items-center ml-2">
+            <label class="mb-0 mr-2 font-weight-bold" style="font-size: 13px;">
+                Filtro por bodega:
+            </label>
+            <select id="filtroBodega" class="form-control form-control-sm" style="width:220px;">
+                <option value="" selected>-- Selecciona una bodega --</option>
+                <option value="todas">📦 TODAS LAS BODEGAS</option>
+                @foreach ($bodegas as $bodega)
+                    <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
+                @endforeach
+            </select>
+        </div>
+    `;
 
                 $('.dt-buttons').append(filtroBodega);
 
-                // Evento del filtro - Actualización en tiempo real
+                // Evento del filtro
                 $('#filtroBodega').on('change', function() {
                     const bodegaId = $(this).val();
 

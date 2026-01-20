@@ -35,7 +35,7 @@
                                 <tr>
                                     <th width="40%">Código de requirimiento Asociado:</th>
                                     <td>
-                                        <span class="badge badge-info">
+                                        <span class="text-bold">
                                             {{ $devolucion->solicitudSuministro->codigo }}
                                         </span>
                                     </td>

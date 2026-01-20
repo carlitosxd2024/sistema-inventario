@@ -127,8 +127,6 @@
                                             Fila {{ $inventario->fila_id ?? 'N/A' }} >
                                             {{ $inventario->cajon->nombre_cajon ?? 'N/A' }} >
                                             {{ $inventario->subdivision ?? 'N/A' }}
-
-
                                         </span>
                                     </td>
                                 </tr>
@@ -145,26 +143,68 @@
                         </div>
                         <div class="card-body">
                             <div class="row">
+                                {{-- STOCK ACTUAL --}}
                                 <div class="col-md-3 text-center">
                                     <h5>Stock Actual</h5>
+                                    @php
+                                        $stockTotal = $inventario->stock;
+                                        $stockDevolucion = $inventario->stock_devolucion ?? 0;
+                                        $stockReal = $stockTotal - $stockDevolucion;
+                                        $stockReal = $stockReal < 0 ? 0 : $stockReal;
+
+                                        // Determinar clase del badge según stock real
+                                        if ($stockReal <= 0) {
+                                            $badgeClass = 'badge-danger';
+                                        } elseif ($stockReal <= 10) {
+                                            $badgeClass = 'badge-warning';
+                                        } else {
+                                            $badgeClass = 'badge-success';
+                                        }
+                                    @endphp
+
                                     <h1>
-                                        <span class="badge {{ $inventario->stock_badge_class }}" style="font-size: 2rem;">
-                                            {{ $inventario->stock }}
+                                        <span class="badge {{ $badgeClass }}" style="font-size: 2rem;">
+                                            {{ $stockReal }}
                                         </span>
                                     </h1>
+
+                                    {{-- Mostrar stock de devolución si existe --}}
+                                    @if ($stockDevolucion > 0)
+                                        <div class="mt-2">
+                                            <span class="badge badge-warning-devolucion"
+                                                style="font-size: 0.9rem; padding: 8px 12px;" data-toggle="tooltip"
+                                                title="Items devueltos pendientes de revisión">
+                                                <i class="fas fa-undo-alt"></i> {{ $stockDevolucion }} devueltos
+                                            </span>
+                                        </div>
+                                        <small class="text-muted d-block mt-1">
+                                            Stock total en bodega: {{ $stockTotal }}
+                                        </small>
+                                    @endif
                                 </div>
+
+                                {{-- ESTADO DEL STOCK --}}
                                 <div class="col-md-3 text-center">
                                     <h5>Estado del Stock</h5>
                                     <h3>
-                                        @if ($inventario->stock <= 0)
+                                        @if ($stockReal <= 0)
                                             <span class="badge badge-danger">Sin Stock</span>
-                                        @elseif($inventario->stock <= 10)
+                                        @elseif($stockReal <= 10)
                                             <span class="badge badge-warning">Stock Bajo</span>
                                         @else
                                             <span class="badge badge-success">Disponible</span>
                                         @endif
                                     </h3>
+
+                                    @if ($stockDevolucion > 0 && $stockReal <= 0)
+                                        <small class="text-muted d-block mt-2">
+                                            <i class="fas fa-info-circle"></i>
+                                            Solo hay stock de devolución
+                                        </small>
+                                    @endif
                                 </div>
+
+                                {{-- ESTADO DEL REGISTRO --}}
                                 <div class="col-md-3 text-center">
                                     <h5>Estado del Registro</h5>
                                     <h3>
@@ -173,6 +213,8 @@
                                         </span>
                                     </h3>
                                 </div>
+
+                                {{-- FECHA DE REGISTRO --}}
                                 <div class="col-md-3 text-center">
                                     <h5>Fecha de Registro</h5>
                                     <p class="mt-2">
@@ -182,6 +224,25 @@
                                     </p>
                                 </div>
                             </div>
+
+                            {{-- DESGLOSE DE STOCK (si hay devolución) --}}
+                            @if ($stockDevolucion > 0)
+                                <div class="row mt-4">
+                                    <div class="col-12">
+                                        <div class="alert alert-info">
+                                            <h6 class="mb-2"><i class="fas fa-info-circle"></i> <b>Desglose de Stock:</b>
+                                            </h6>
+                                            <ul class="mb-0">
+                                                <li><strong>Stock Disponible:</strong> {{ $stockReal }} unidades</li>
+                                                <li><strong>Stock de Devolución:</strong> {{ $stockDevolucion }} unidades
+                                                    <small class="text-muted">(pendientes de revisión)</small></li>
+                                                <li><strong>Stock Total en Bodega:</strong> {{ $stockTotal }} unidades
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -213,13 +274,9 @@
                         </div>
                     </div>
                 @endif
-
-
             </div>
         </div>
     </div>
-
-
 
 @stop
 
@@ -251,6 +308,21 @@
             max-width: 100%;
         }
 
+        /* Badge de devolución */
+        .badge-warning-devolucion {
+            background-color: #ff9800 !important;
+            color: white !important;
+            border: 2px solid #f57c00;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .badge-warning-devolucion i {
+            font-size: 0.85em;
+        }
+
         /* Badge de coordenada completa */
         .badge-dark {
             font-size: 0.85rem;
@@ -274,6 +346,15 @@
         .badge[style*="font-size: 2rem"] {
             font-size: 1.8rem !important;
             padding: 15px 20px;
+        }
+
+        /* Alert de desglose */
+        .alert-info ul {
+            padding-left: 20px;
+        }
+
+        .alert-info li {
+            margin-bottom: 5px;
         }
 
         /* Responsive para tablets */
@@ -301,6 +382,10 @@
             .badge[style*="font-size: 2rem"] {
                 font-size: 1.5rem !important;
                 padding: 10px 15px;
+            }
+
+            .badge-warning-devolucion {
+                font-size: 0.8rem !important;
             }
         }
 
@@ -345,6 +430,11 @@
             .badge[style*="font-size: 2rem"] {
                 font-size: 1.3rem !important;
                 padding: 8px 12px;
+            }
+
+            .badge-warning-devolucion {
+                font-size: 0.75rem !important;
+                padding: 6px 10px !important;
             }
 
             .card-header h5 {
@@ -399,6 +489,11 @@
                 padding: 6px 10px;
             }
 
+            .badge-warning-devolucion {
+                font-size: 0.7rem !important;
+                padding: 5px 8px !important;
+            }
+
             .col-md-3.text-center h5 {
                 font-size: 0.85rem;
                 margin-bottom: 0.5rem;
@@ -411,6 +506,10 @@
             .btn-light {
                 font-size: 0.75rem;
                 padding: 0.25rem 0.5rem;
+            }
+
+            .alert-info {
+                font-size: 0.85rem;
             }
         }
 
@@ -500,4 +599,13 @@
             }
         }
     </style>
+@stop
+
+@section('js')
+    <script>
+        // Activar tooltips de Bootstrap
+        $(function() {
+            $('[data-toggle="tooltip"]').tooltip();
+        });
+    </script>
 @stop

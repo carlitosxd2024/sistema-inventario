@@ -20,11 +20,10 @@ class InventarioController extends Controller
      */
     public function ubicacion(Request $request)
     {
-
-
         $bodegas = Bodega::where('estado', 1)->orderBy('nombre')->get();
         $bodegaId = $request->get('bodega_id');
         $inventarios = collect([]);
+
         $inventarios = Inventario::with(['item', 'bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
             ->when($bodegaId, function ($query) use ($bodegaId) {
                 $query->where('bodega_id', $bodegaId);
@@ -34,7 +33,7 @@ class InventarioController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // Resúmenes
+        // ✅ Resúmenes usando stock (NO stock_total, para no contar devoluciones)
         $totalItems = $inventarios->count();
         $disponibles = $inventarios->where('stock', '>', 10)->count();
         $stockBajo = $inventarios->whereBetween('stock', [1, 10])->count();
@@ -50,7 +49,6 @@ class InventarioController extends Controller
             'sinStock'
         ));
     }
-
     /**
      * Guardar asignación de inventario
      * MEJORADO: Lógica correcta para manejar items con/sin stock
@@ -91,8 +89,16 @@ class InventarioController extends Controller
             }
             $MultiplesItems = strtoupper($ubicacion->tipo) === 'ZONA';
             $item = Item::findOrFail($request->item_id);
-            $stockItemAsignar = $item->cantidad;
+            $stockItemAsignar = (int) $item->cantidad;
 
+            // BLOQUEO DURO DE STOCK NEGATIVO
+            if ($stockItemAsignar < 0) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'El item tiene stock negativo. Revise movimientos o devoluciones.'
+                ], 400);
+            }
             // VALIDACIÓN 1: Verificar si el item ya tiene una ubicación asignada (con stock > 0)
             $inventarioExistente = Inventario::with(['bodega', 'ubicacion', 'fila', 'cajon', 'subdivisionPercha'])
                 ->where('item_id', $request->item_id)
@@ -293,13 +299,25 @@ class InventarioController extends Controller
 
             if ($existente) {
 
-                // 1️⃣ Ya existe el item EXACTO en la misma ubicación
-                $existente->increment('stock', $stockItemAsignar);
+                $nuevoStock = $existente->stock + $stockItemAsignar;
 
-                $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $existente->stock;
+                if ($nuevoStock < 0) {
+                    DB::rollBack();
+                    throw new \Exception('Operación inválida: el stock no puede ser negativo.');
+                }
+
+                $existente->update([
+                    'stock' => $nuevoStock,
+                    'id_auditoria' => auth()->id(),
+                ]);
+
+                $mensaje = 'Stock actualizado correctamente. Nuevo stock: ' . $nuevoStock;
 
             } elseif ($inventarioBase) {
-
+                if ($stockItemAsignar < 0) {
+                    DB::rollBack();
+                    throw new \Exception('No se puede asignar inventario base con stock negativo.');
+                }
                 // 2️⃣ EXISTE INVENTARIO BASE → SOLO ACTUALIZAR (NO CREAR)
                 $inventarioBase->update([
                     'ubicacion_id' => $request->ubicacion_id,
@@ -986,10 +1004,14 @@ class InventarioController extends Controller
     {
         $stock = Inventario::where('item_id', $item_id)
             ->where('bodega_id', $bodega_id)
-            ->value('stock') ?? 0;
+            ->where('estado', 1)
+            ->sum('stock');
 
-        return response()->json(['stock' => $stock]);
+        return response()->json([
+            'stock' => max(0, $stock)
+        ]);
     }
+
     /**
      * API para obtener datos del inventario (DataTable AJAX)
      * Retorna JSON con datos actualizados en tiempo real
@@ -997,13 +1019,16 @@ class InventarioController extends Controller
     /**
      * API para obtener datos del inventario (DataTable AJAX)
      * Retorna JSON con datos actualizados en tiempo real
+     */
+    /**
+     * API para obtener datos del inventario (DataTable AJAX)
+     * ✅ SIMPLIFICADO: Solo retorna stock y stock_devolucion (NO stock_total)
      */
     public function getDatos(Request $request)
     {
         try {
             $bodegaId = $request->get('bodega_id');
 
-            // 🔹 SI NO HAY BODEGA O ESTÁ VACÍO → RETORNAR VACÍO (NO MOSTRAR NADA)
             if (!$bodegaId || $bodegaId === '' || $bodegaId === null) {
                 return response()->json([
                     'data' => [],
@@ -1017,7 +1042,6 @@ class InventarioController extends Controller
                 ]);
             }
 
-            // Obtener inventarios - con o sin filtro de bodega
             $query = Inventario::with([
                 'item:id,codigo,nombre',
                 'bodega:id,nombre',
@@ -1027,16 +1051,15 @@ class InventarioController extends Controller
                 'subdivisionPercha:id,nombre'
             ])
                 ->where('estado', 1)
+                ->where('stock', '>=', 0)
                 ->whereNotNull('ubicacion_id');
 
-            // 🔹 SOLO FILTRAR SI LA BODEGA NO ES "TODAS"
             if ($bodegaId !== 'todas') {
                 $query->where('bodega_id', $bodegaId);
             }
 
             $inventarios = $query->orderBy('created_at', 'desc')->get();
 
-            // Formatear datos para DataTable
             $data = $inventarios->map(function ($inv) {
                 return [
                     'id' => $inv->id,
@@ -1053,11 +1076,13 @@ class InventarioController extends Controller
                     'cajon_id' => $inv->cajon_id,
                     'cajon_nombre' => $inv->cajon->nombre_cajon ?? null,
                     'subdivision' => $inv->subdivision,
-                    'stock' => $inv->stock,
+                    'stock' => $inv->stock, // ✅ Stock normal
+                    'stock_devolucion' => $inv->stock_devolucion ?? 0, // ✅ Stock de devolución
+                    // ❌ NO retornamos stock_total (solo se usa internamente)
                 ];
             });
 
-            // Calcular resúmenes
+            // ✅ Resúmenes basados en stock normal (sin contar devoluciones)
             $resumen = [
                 'totalItems' => $inventarios->count(),
                 'disponibles' => $inventarios->where('stock', '>', 10)->count(),

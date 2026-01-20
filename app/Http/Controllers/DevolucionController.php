@@ -278,7 +278,8 @@ class DevolucionController extends Controller
     }
 
     /**
-     * No procesar devolución (mueve items a bodega de devoluciones)
+     * No procesar devolución (devuelve items a bodega origen con marcado especial)
+     *  CORREGIDO: Calcula stock_total correctamente
      */
     public function noProcesar(Request $request, $id)
     {
@@ -294,42 +295,57 @@ class DevolucionController extends Controller
                     throw new \Exception('Esta devolución ya fue procesada.');
                 }
 
-                // Buscar o crear bodega de devoluciones
-                $bodegaDevolucion = Bodega::firstOrCreate(
-                    ['nombre' => 'BODEGA DEVOLUCIONES'],
-                    [
-                        'estado' => 1,
-                        'id_auditoria' => Auth::id()
-                    ]
-                );
-
-                // Mover items a bodega de devoluciones
+                // Devolver items a bodega origen con marcado de devolución
                 foreach ($devolucion->detalles as $detalle) {
-                    // Restar del inventario origen
-                    DB::table('inventarios')
+                    // Buscar el inventario en la bodega origen
+                    $inventario = DB::table('inventarios')
                         ->where('item_id', $detalle->item_id)
                         ->where('bodega_id', $detalle->bodega_origen_id)
-                        ->decrement('stock', $detalle->cantidad_devuelta);
-
-                    // Sumar a bodega de devoluciones
-                    $inventarioDevolucion = DB::table('inventarios')
-                        ->where('item_id', $detalle->item_id)
-                        ->where('bodega_id', $bodegaDevolucion->id)
                         ->first();
 
-                    if ($inventarioDevolucion) {
+                    if ($inventario) {
+                        //  CORRECCIÓN: Calcular primero el nuevo stock_devolucion
+                        $nuevoStockDevolucion = ($inventario->stock_devolucion ?? 0) + $detalle->cantidad_devuelta;
+
+                        //  Luego calcular stock_total = stock + nuevo_stock_devolucion
+                        $nuevoStockTotal = $inventario->stock + $nuevoStockDevolucion;
+
                         DB::table('inventarios')
-                            ->where('id', $inventarioDevolucion->id)
-                            ->increment('stock', $detalle->cantidad_devuelta);
-                    } else {
-                        DB::table('inventarios')->insert([
-                            'bodega_id' => $bodegaDevolucion->id,
+                            ->where('id', $inventario->id)
+                            ->update([
+                                'stock_devolucion' => $nuevoStockDevolucion,
+                                'stock_total' => $nuevoStockTotal,
+                                'updated_at' => now()
+                            ]);
+
+                        Log::info(' Devolución agregada al inventario', [
+                            'inventario_id' => $inventario->id,
                             'item_id' => $detalle->item_id,
-                            'stock' => $detalle->cantidad_devuelta,
+                            'stock_normal' => $inventario->stock,
+                            'stock_devolucion_anterior' => $inventario->stock_devolucion ?? 0,
+                            'cantidad_devuelta' => $detalle->cantidad_devuelta,
+                            'nuevo_stock_devolucion' => $nuevoStockDevolucion,
+                            'nuevo_stock_total' => $nuevoStockTotal,
+                        ]);
+
+                    } else {
+                        //  Si no existe inventario, crear nuevo con solo devolución
+                        DB::table('inventarios')->insert([
+                            'bodega_id' => $detalle->bodega_origen_id,
+                            'item_id' => $detalle->item_id,
+                            'stock' => 0,
+                            'stock_devolucion' => $detalle->cantidad_devuelta,
+                            'stock_total' => $detalle->cantidad_devuelta, // 0 + cantidad_devuelta
                             'id_auditoria' => Auth::id(),
                             'estado' => 1,
                             'created_at' => now(),
                             'updated_at' => now(),
+                        ]);
+
+                        Log::info(' Nuevo inventario creado (solo devolución)', [
+                            'item_id' => $detalle->item_id,
+                            'bodega_id' => $detalle->bodega_origen_id,
+                            'cantidad_devuelta' => $detalle->cantidad_devuelta,
                         ]);
                     }
                 }
@@ -339,11 +355,16 @@ class DevolucionController extends Controller
                     'observacion' => $request->observacion,
                     'responsable_id' => Auth::id(),
                 ]);
+
+                Log::info('Devolución no procesada - Items devueltos a bodega origen', [
+                    'devolucion_id' => $id,
+                    'responsable_id' => Auth::id(),
+                ]);
             });
 
             return redirect()
                 ->route('admin.devoluciones.index')
-                ->with('mensaje', 'Devolución no procesada. Los ítems se movieron a BODEGA DEVOLUCIONES.')
+                ->with('mensaje', 'Devolución no procesada. Los ítems se devolvieron a la bodega origen y se marcaron como devolución.')
                 ->with('icono', 'success');
 
         } catch (\Exception $e) {

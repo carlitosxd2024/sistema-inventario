@@ -273,7 +273,7 @@
                                    value="${detalle.cantidad_solicitada}" readonly>
                         </div>
                         <div class="col-md-3">
-                            <label>Cantidad a Devolver *</label>
+                            <label>Cantidad a Devolver <span class="text-danger">*<span></label>
                             <input type="number" class="form-control form-control-sm" 
                                    id="cantidad_devuelta_${index}" 
                                    min="1" max="${detalle.cantidad_solicitada}" 

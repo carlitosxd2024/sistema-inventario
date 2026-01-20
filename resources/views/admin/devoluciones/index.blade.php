@@ -36,7 +36,7 @@
                         <tr>
                             <td class="text-center"><strong>{{ $devolucion->codigo }}</strong></td>
                             <td class="text-center">
-                                <span class="badge badge-info">
+                                <span class="text-bold">
                                     {{ $devolucion->solicitudSuministro->codigo }}
                                 </span>
                             </td>
@@ -70,6 +70,12 @@
                                         <i class="fas fa-boxes"></i> {{ $devolucion->detalles->count() }} o más ítems
                                     </span>
                                 @endif
+                                {{-- Data oculta para exportación --}}
+                                <span class="d-none export-items">
+                                    @foreach ($devolucion->detalles as $detalle)
+                                        {{ $detalle->item->nombre }}{{ !$loop->last ? ', ' : '' }}
+                                    @endforeach
+                                </span>
                             </td>
                             <td class="text-center">
                                 <div class="btn-group" role="group">
@@ -102,6 +108,7 @@
 
 @section('css')
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.bootstrap4.min.css">
     <style>
         /* Ocultar las flechas de ordenamiento */
         table.dataTable thead th.sorting:before,
@@ -117,12 +124,24 @@
         table.dataTable thead th {
             cursor: default !important;
         }
+
+        /* Estilos para los botones de exportación */
+        .dt-buttons .btn {
+            margin-right: 8px;
+        }
     </style>
 @stop
 
 @section('js')
     <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.bootstrap4.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.print.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script>
@@ -135,7 +154,54 @@
                 order: [
                     [0, 'desc']
                 ], // Orden descendente por código
-                ordering: false // Deshabilitar ordenamiento completamente
+                ordering: false, // Deshabilitar ordenamiento completamente
+                pageLength: 25,
+                dom: "<'row mb-2'<'col-md-6'B><'col-md-6 text-right'f>>rtip",
+                buttons: [{
+                        extend: 'excelHtml5',
+                        text: '<i class="fas fa-file-excel"></i> Excel',
+                        className: 'btn btn-success btn-sm',
+                        filename: 'ReporteDevoluciones',
+                        title: 'Reporte de Devoluciones',
+                        exportOptions: {
+                            columns: ':not(:last-child):not(:nth-last-child(2))', // Excluir columnas Acciones y Docs
+                            format: {
+                                body: function(data, row, column, node) {
+                                    // Si la columna contiene items, extraer el texto oculto para exportación
+                                    var exportItems = $(node).find('.export-items');
+                                    if (exportItems.length) {
+                                        return exportItems.text().trim();
+                                    }
+                                    // Para otras columnas, eliminar todas las etiquetas HTML
+                                    return $('<div>').html(data).text().trim();
+                                }
+                            }
+                        }
+                    },
+                    {
+                        extend: 'pdfHtml5',
+                        text: '<i class="fas fa-file-pdf"></i> PDF',
+                        className: 'btn btn-danger btn-sm',
+                        filename: 'ReporteDevoluciones',
+                        title: 'Reporte de Devoluciones',
+                        orientation: 'landscape',
+                        pageSize: 'A4',
+                        exportOptions: {
+                            columns: ':not(:last-child):not(:nth-last-child(2))', // Excluir columnas Acciones y Docs
+                            format: {
+                                body: function(data, row, column, node) {
+                                    // Si la columna contiene items, extraer el texto oculto para exportación
+                                    var exportItems = $(node).find('.export-items');
+                                    if (exportItems.length) {
+                                        return exportItems.text().trim();
+                                    }
+                                    // Para otras columnas, eliminar todas las etiquetas HTML
+                                    return $('<div>').html(data).text().trim();
+                                }
+                            }
+                        }
+                    }
+                ]
             });
         });
 
