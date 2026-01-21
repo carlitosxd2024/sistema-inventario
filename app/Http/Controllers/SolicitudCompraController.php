@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Compania;
+use App\Models\CompraCotizacion;
 use App\Models\Item;
 use App\Models\SolicitudCompra;
 use App\Models\SolicitudCompraDetalle;
@@ -191,12 +193,14 @@ class SolicitudCompraController extends Controller
 
     public function comprasAprobadas()
     {
-        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item'])
+        $solicitudes_compra = SolicitudCompra::with(['usuario.departamento', 'detalles.item', 'cotizaciones'])
             ->whereIn('estado', ['Aprobado', 'Recibido'])
             ->latest()
             ->get();
 
-        return view('admin.solicitudes.compra.aprobadas', compact('solicitudes_compra'));
+        $companias = Compania::where('estado', 1)->get();
+
+        return view('admin.solicitudes.compra.aprobadas', compact('solicitudes_compra', 'companias'));
     }
 
     public function verPdf($id)
@@ -252,6 +256,72 @@ class SolicitudCompraController extends Controller
                 'title' => 'Error',
                 'text' => 'No se pudo eliminar el ítem.'
             ], 500);
+        }
+    }
+
+    public function generarPdfConCompania($solicitud_id, $compania_id)
+    {
+        $solicitud = SolicitudCompra::with([
+            'usuario.departamento',
+            'detalles.item.unidadMedida'
+        ])->findOrFail($solicitud_id);
+
+        $compania = Compania::findOrFail($compania_id);
+
+        $solicitud->update([
+            'compania_id' => $compania_id
+        ]);
+
+        $data = [
+            'solicitud' => $solicitud,
+            'compania' => $compania,
+            'fechaHoy' => date('d/m/Y')
+        ];
+
+        $pdf = Pdf::loadView('admin.solicitudes.compra.pdfCompra', $data)
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->stream('Orden_Compra_' . $solicitud->codigo . '.pdf');
+    }
+
+    public function guardarCotizacion(Request $request)
+    {
+        $request->validate([
+            'solicitud_id' => 'required|exists:solicitud_compras,id',
+            'detalles' => 'required|array'
+        ]);
+
+        try {
+
+            DB::beginTransaction();
+
+            CompraCotizacion::where('solicitud_id', $request->solicitud_id)->delete();
+
+            foreach ($request->detalles as $det) {
+                $cantidad = intval($det['cantidad']);
+
+                CompraCotizacion::create([
+                    'solicitud_id' => $request->solicitud_id,
+                    'item_id' => $det['item_id'],
+                    'ruc_proveedor' => $det['ruc'],
+                    'nombre_proveedor' => $det['proveedor'],
+                    'cantidad_comprada' => $cantidad,
+                    'precio_unitario' => $det['precio'],
+                    'valor_total' => $det['total'],
+                    'auditoria_id' => auth()->id(),
+                ]);
+
+                SolicitudCompraDetalle::where('solicitud_id', $request->solicitud_id)
+                    ->where('item_id', $det['item_id'])
+                    ->update(['cantidad_comprada' => $cantidad]);
+            }
+
+            DB::commit();
+            return response()->json(['status' => 'success', 'message' => 'Trazabilidad y cotización guardadas con éxito.']);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 }

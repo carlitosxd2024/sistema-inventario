@@ -12,6 +12,7 @@ class SolicitudCompra extends Model
     protected $fillable = [
         'codigo',
         'user_id',
+        'compania_id',
         'fecha_solicitud',
         'descripcion',
         'estado',
@@ -28,5 +29,15 @@ class SolicitudCompra extends Model
     public function detalles()
     {
         return $this->hasMany(SolicitudCompraDetalle::class, 'solicitud_id');
+    }
+
+    public function cotizaciones()
+    {
+        return $this->hasMany(CompraCotizacion::class, 'solicitud_id');
+    }
+
+    public function compania()
+    {
+        return $this->belongsTo(Compania::class, 'compania_id');
     }
 }

@@ -14,7 +14,8 @@ class SolicitudCompraDetalle extends Model
     protected $fillable = [
         'solicitud_id',
         'item_id',
-        'cantidad'
+        'cantidad',
+        'cantidad_comprada'
     ];
 
     // Relación con la cabecera

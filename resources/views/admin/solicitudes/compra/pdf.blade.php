@@ -160,9 +160,10 @@
         <thead>
             <tr>
                 <th style="width: 15%;">Código</th>
-                <th style="width: 50%;">Descripción del Ítem</th>
+                <th style="width: 35%;">Descripción del Ítem</th>
                 <th style="width: 20%;">Marca/Modelo</th>
-                <th style="width: 15%;">Cantidad</th>
+                <th style="width: 15%; text-align: center;">Cant. Solicitada</th>
+                <th style="width: 15%; text-align: center;">Cant. Comprada</th>
             </tr>
         </thead>
         <tbody>
@@ -181,6 +182,9 @@
                     </td>
                     <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
                         <strong>{{ $detalle->cantidad }}</strong>
+                    </td>
+                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
+                        <strong>{{ $detalle->cantidad_comprada }}</strong>
                     </td>
                 </tr>
             @endforeach

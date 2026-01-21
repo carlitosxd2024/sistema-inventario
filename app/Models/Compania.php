@@ -25,4 +25,9 @@ class Compania extends Model
     {
         return $this->belongsTo(User::class, 'auditoria_id');
     }
+
+    public function solicitudes()
+    {
+        return $this->hasMany(SolicitudCompra::class, 'compania_id');
+    }
 }

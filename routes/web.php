@@ -171,6 +171,8 @@ Route::middleware(['auth', 'can:Ver solicitudes'])->group(function () {
 Route::middleware(['auth', 'can:Ver compras aprobadas'])->group(function () {
     Route::get('/admin/solicitudes/comprasAprobadas', [App\Http\Controllers\SolicitudCompraController::class, 'comprasAprobadas'])->name('admin.solicitudes.comprasAprobadas');
     Route::get('/admin/solicitudes/{id}/ver-pdf', [App\Http\Controllers\SolicitudCompraController::class, 'verPdf'])->name('admin.solicitudes.verPdf');
+    Route::get('/admin/solicitudes/descargar-pdf/{solicitud}/{compania}', [App\Http\Controllers\SolicitudCompraController::class, 'generarPdfConCompania'])->name('admin.solicitudes.generarPdfConCompania');
+    Route::post('/admin/solicitudes/guardar-cotizacion', [App\Http\Controllers\SolicitudCompraController::class, 'guardarCotizacion'])->name('admin.solicitudes.guardarCotizacion');
 });
 
 //Ruta para notificaciones

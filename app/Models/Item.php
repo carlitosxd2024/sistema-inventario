@@ -86,4 +86,9 @@ class Item extends Model
     {
         return $this->hasMany(SolicitudSuministroDetalle::class, 'item_id');
     }
+
+    public function historialCompras()
+    {
+        return $this->hasMany(CompraCotizacion::class, 'item_id');
+    }
 }
