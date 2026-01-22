@@ -11,7 +11,7 @@ use App\Models\Departamento;
 use App\Models\SolicitudCompra;
 use App\Models\SolicitudSuministro;
 use App\Models\SolicitudTemporal;
-use App\Models\Movimiento;
+use App\Models\Devolucion;
 use App\Models\Transferencia;
 use App\Models\Inventario;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -632,9 +632,130 @@ class ReporteItemController extends Controller
                 Log::warning('⚠️ Error al consultar transferencias: ' . $e->getMessage());
             }
         }
+        // Agregar este bloque DESPUÉS del bloque de Transferencias y ANTES del return final en obtenerMovimientos()
 
+        // 📋 DEV - DEVOLUCIONES
+        $debeTraerDevoluciones = !$request->filled('tipo_documento') ||
+            $request->tipo_documento === 'ALL' ||
+            $request->tipo_documento === 'DEV';
+
+        if ($debeTraerDevoluciones) {
+            try {
+                $query = Devolucion::with([
+                    'usuario.departamento',
+                    'detalles.item.categoria',
+                    'detalles.item.marca',
+                    'detalles.bodegaOrigen'
+                ])
+                    ->whereIn('estado', ['Procesado', 'No Procesado'])
+                    ->whereBetween('updated_at', [$fechaDesde, $fechaHasta]);
+
+                // 🔍 FILTRO POR DEPARTAMENTO
+                if ($request->filled('departamento_id') && $request->departamento_id !== 'ALL') {
+                    $query->whereHas('usuario', function ($q) use ($request) {
+                        $q->where('departamento_id', $request->departamento_id);
+                    });
+                }
+
+                // 🔍 FILTRO POR ITEM
+                if ($request->filled('item_id') && $request->item_id !== 'ALL') {
+                    $query->whereHas('detalles', function ($q) use ($request) {
+                        $q->where('item_id', $request->item_id);
+                    });
+                }
+
+                // 🔍 FILTRO POR BODEGA
+                if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
+                    $query->whereHas('detalles', function ($q) use ($request) {
+                        $q->where('bodega_origen_id', $request->bodega_id);
+                    });
+                }
+
+                // 🔍 FILTRO POR CATEGORÍA
+                if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
+                    $query->whereHas('detalles.item', function ($q) use ($request) {
+                        $q->where('categoria_id', $request->categoria_id);
+                    });
+                }
+
+                // 🔍 FILTRO POR MARCA
+                if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
+                    $query->whereHas('detalles.item', function ($q) use ($request) {
+                        $q->where('marca_id', $request->marca_id);
+                    });
+                }
+
+                $devoluciones = $query->get();
+
+                foreach ($devoluciones as $devolucion) {
+                    foreach ($devolucion->detalles as $detalle) {
+                        // ✅ VALIDAR QUE EL DETALLE CUMPLA CON LOS FILTROS INDIVIDUALES
+
+                        // Filtro por item específico
+                        if ($request->filled('item_id') && $request->item_id !== 'ALL') {
+                            if ($detalle->item_id != $request->item_id) {
+                                continue;
+                            }
+                        }
+
+                        // Filtro por bodega específica
+                        if ($request->filled('bodega_id') && $request->bodega_id !== 'ALL') {
+                            if ($detalle->bodega_origen_id != $request->bodega_id) {
+                                continue;
+                            }
+                        }
+
+                        // Filtro por categoría específica
+                        if ($request->filled('categoria_id') && $request->categoria_id !== 'ALL') {
+                            if ($detalle->item->categoria_id != $request->categoria_id) {
+                                continue;
+                            }
+                        }
+
+                        // Filtro por marca específica
+                        if ($request->filled('marca_id') && $request->marca_id !== 'ALL') {
+                            if ($detalle->item->marca_id != $request->marca_id) {
+                                continue;
+                            }
+                        }
+
+                        $precioUnitario = $detalle->item->precio ?? 0;
+
+                        $movimientos->push([
+                            'fecha_movimiento' => $devolucion->updated_at,
+                            'tipo_documento' => 'DEV',
+                            'numero_documento' => $devolucion->codigo,
+                            'codigo_operacion' => null,
+                            'tipo_movimiento' => 'ENTRADA',
+                            'item_id' => $detalle->item_id,
+                            'item_codigo' => $detalle->item->codigo,
+                            'item_nombre' => $detalle->item->nombre,
+                            'categoria' => $detalle->item->categoria->nombre ?? 'N/A',
+                            'marca' => $detalle->item->marca->nombre ?? 'N/A',
+                            'cantidad' => $detalle->cantidad_devuelta,
+                            'precio_unitario' => $precioUnitario,
+                            'subtotal' => 0,
+                            'stock_anterior' => 0,
+                            'stock_actual' => 0,
+                            'bodega_id' => $detalle->bodega_origen_id,
+                            'bodega' => $detalle->bodegaOrigen->nombre ?? 'N/A',
+                            'departamento' => $devolucion->usuario->departamento->nombre ?? 'N/A',
+                            'usuario' => $devolucion->usuario->name ?? 'N/A',
+                            'observaciones' => $detalle->motivo ?? '',
+                        ]);
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::warning('⚠️ Error al consultar devoluciones: ' . $e->getMessage());
+            }
+        }
         return $movimientos->sortBy('fecha_movimiento')->values();
+
     }
+
+
+
+
 
     public function generarReporte(Request $request)
     {

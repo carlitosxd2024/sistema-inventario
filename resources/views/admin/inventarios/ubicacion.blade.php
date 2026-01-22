@@ -653,20 +653,14 @@
                             data: null,
                             className: 'text-center',
                             render: function(data, type) {
-                                //  CORRECCIÓN: NO restar, solo mostrar ambos valores
                                 let stock = parseInt(data.stock) || 0;
-                                let stockDevolucion = parseInt(data.stock_devolucion) || 0;
 
                                 // Para exportación
                                 if (type === 'export') {
-                                    let texto = `Stock: ${stock}`;
-                                    if (stockDevolucion > 0) {
-                                        texto += ` | Devolución: ${stockDevolucion}`;
-                                    }
-                                    return texto;
+                                    return `Stock: ${stock}`;
                                 }
 
-                                //  Determinar badge según stock NORMAL (sin tocar devolución)
+                                // Determinar clase del badge
                                 let badgeClass = 'badge-success';
                                 if (stock <= 0) {
                                     badgeClass = 'badge-danger';
@@ -674,25 +668,8 @@
                                     badgeClass = 'badge-warning';
                                 }
 
-                                //  HTML de renderizado - MOSTRAR AMBOS POR SEPARADO
-                                let html = `<div class="stock-container">`;
-
-                                // Badge de stock normal
-                                html +=
-                                    `<span class="badge ${badgeClass}" title="Stock normal">${stock}</span>`;
-
-                                // Badge de devolución (si existe)
-                                if (stockDevolucion > 0) {
-                                    html += `
-                <span class="badge badge-warning-devolucion tooltip-devolucion" 
-                      data-tooltip="Items devueltos no procesados">
-                    <i class="fas fa-undo-alt"></i> ${stockDevolucion}
-                </span>
-            `;
-                                }
-
-                                html += `</div>`;
-                                return html;
+                              
+                                return `<span class="badge ${badgeClass}">${stock}</span>`;
                             }
                         },
                         {

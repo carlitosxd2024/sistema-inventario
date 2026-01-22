@@ -5,6 +5,69 @@
 @section('content_header')
     <h1><i class="fas fa-tasks"></i> Revisar Devolución</h1>
 @stop
+@section('content')
+    {{--  MODAL DE AVISO ZONA MERMA --}}
+    @if (session('aviso_zona_merma'))
+        <div class="modal fade" id="modalZonaMerma" tabindex="-1" role="dialog" data-backdrop="static" data-keyboard="false">
+            <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+                <div class="modal-content border-warning shadow-lg">
+                    <div class="modal-header bg-warning text-dark">
+                        <h4 class="modal-title">
+                            <i class="fas fa-exclamation-triangle fa-lg"></i>
+                            <strong>Zona de Merma No Encontrada</strong>
+                        </h4>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="alert alert-warning border-left-warning mb-4" style="border-left: 5px solid #ffc107;">
+                            <h5 class="alert-heading">
+                                <i class="fas fa-info-circle"></i> Configuración Requerida
+                            </h5>
+                            <p class="mb-2">
+                                Para completar esta ejecución, es necesario crear
+                                una ubicación especial llamada <strong class="text-danger">ZONA DE MERMA</strong>
+                                en la <strong>Bodega Matriz</strong>.
+                            </p>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-header bg-light">
+                                <strong><i class="fas fa-list-ol"></i> Pasos para Configurar:</strong>
+                            </div>
+                            <div class="card-body">
+                                <ol class="mb-0 pl-4">
+                                    <li class="mb-2">
+                                        <strong>Ir</strong> a la opción de <strong>Bodegas</strong>.
+                                    </li>
+                                    <li class="mb-2">
+                                       <strong>Elegir</strong> <strong class="text-primary">Bodega Matriz</strong> luego <strong>click</strong> en → <i class="btn btn-info btn-sm"><i class="fas fa-sitemap"></i></i>
+                                    </li>
+                                    <li class="mb-2">
+                                        Crear una <strong>nueva ubicación</strong> con tipo: <span class="badge badge-info">ZONA</span>
+                                    </li>
+                                    <li class="mb-0">
+                                        Nombrarla exactamente como:
+                                        <strong class="bg-light p-1 border">ZONA DE MERMA</strong>
+                                    </li>
+                                </ol>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info mt-3 mb-0">
+                            <i class="fas fa-lightbulb"></i>
+                            <strong>Nota:</strong> Esta zona se utilizará para almacenar todos los items
+                            de devoluciones que no tengan arreglo o sean de daño permanente.
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-primary" onclick="recargarPagina()">
+                            <i class="fas fa-check"></i> Entendido
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
 
 @section('content')
     <div class="row">
@@ -110,7 +173,7 @@
                                             </span>
                                         </td>
                                         <td>
-                                            <small >{{ $detalle->motivo }}</small>
+                                            <small>{{ $detalle->motivo }}</small>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -134,8 +197,7 @@
                         <h5><i class="fas fa-info-circle"></i> Instrucciones:</h5>
                         <ul class="mb-0">
                             <li><strong>PROCESAR:</strong> La devolución es válida, los ítems procederan a gestionarse.</li>
-                            <li><strong>NO PROCESAR:</strong> La devolución no es válida, los ítems se mueven a BODEGA
-                                DEVOLUCIONES.</li>
+                            <li><strong>Mover a Devoluciones:</strong> La devolución no es válida, los ítems se mueven a ZONA DE MERMA.</li>
                         </ul>
                     </div>
 
@@ -145,14 +207,14 @@
                                 <i class="fas fa-check-circle"></i><br>
                                 PROCESAR
                             </button>
-                            <small class="text-muted">Los ítems permanecen en bodega origen</small>
+                            <small class="text-muted">Los ítems se los gestionan</small>
                         </div>
                         <div class="col-md-6 text-center">
-                            <button type="button" class="btn btn-danger btn-lg btn-block" onclick="noProcesarDevolucion()">
-                                <i class="fas fa-times-circle"></i><br>
-                                NO PROCESAR
+                            <button type="button" class="btn btn-warning btn-lg btn-block" onclick="noProcesarDevolucion()">
+                                <i class="fas fa-warning"></i><br>
+                                Mover a Devoluciones
                             </button>
-                            <small class="text-muted">Los ítems se mueven a BODEGA DEVOLUCIONES</small>
+                            <small class="text-muted">Los ítems se mueven a ZONA DE MERMA</small>
                         </div>
                     </div>
                 </div>
@@ -169,6 +231,7 @@
 @section('js')
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
+
     <script>
         function procesarDevolucion() {
             Swal.fire({
@@ -177,8 +240,8 @@
         <div class="text-left mb-3">
             <p>Al confirmar esta acción:</p>
             <ul>
-                <li>La devolución se marcará como <strong>PROCESADO</strong></li>
-                <li>Los ítems <strong>se van a gestionar</strong></li>
+                <li>La devolución se marcará como <strong>PROCESADO</strong>.</li>
+                <li>Los ítems <strong>se van a gestionar</strong>.</li>
            
             </ul>
         </div>
@@ -225,13 +288,13 @@
 
         function noProcesarDevolucion() {
             Swal.fire({
-                title: '¿Marcar como NO PROCESADO?',
+                title: '¿Marcar producto como DEVUELTO POR DAÑO PERMANENTE?',
                 html: `
         <div class="text-left mb-3">
             <p>Al confirmar esta acción:</p>
             <ul>
-                <li>La devolución se marcará como <strong>NO PROCESADO</strong></li>
-                <li>Los ítems se <strong>moverán a BODEGA DEVOLUCIONES</strong></li>
+                <li>Los items se <strong>marcaran</strong> como <strong>DEVUELTO(DAÑO PERMANENTE)</strong>.</li>
+                <li>Los ítems serán <strong>trasladados</strong> a <strong>ZONA DE MERMA</strong>.</li>
              
             </ul>
         </div>
@@ -244,9 +307,9 @@
         `,
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#dc3545',
+                confirmButtonColor: '#ffc107',
                 cancelButtonColor: '#6c757d',
-                confirmButtonText: '<i class="fas fa-times"></i> No Procesar',
+                confirmButtonText: '<i class="fas fa-warning"></i> Mover a Devoluciones',
                 cancelButtonText: 'Cancelar',
                 preConfirm: () => {
                     const observacion = document.getElementById('observacion_no_procesado').value.trim();
@@ -275,5 +338,16 @@
                 }
             });
         }
+
+        function recargarPagina() {
+            window.location.href = '{{ route('admin.devoluciones.revisar', $devolucion->id) }}';
+        }
+
+        // Mostrar modal automáticamente si existe la sesión
+        $(document).ready(function() {
+            @if (session('aviso_zona_merma'))
+                $('#modalZonaMerma').modal('show');
+            @endif
+        });
     </script>
 @stop

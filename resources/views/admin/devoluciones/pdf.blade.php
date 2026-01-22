@@ -164,7 +164,12 @@
         </tr>
         <tr>
             <td class="bg-gray">Estado:</td>
-            <td><strong>{{ strtoupper($devolucion->estado) }}</strong></td>
+            <td> @switch($devolucion->estado)
+                    @case('No Procesado')
+                        <span>En Zona de Merma</span>
+                    @break
+                @endswitch
+            </td>
         </tr>
         @if ($devolucion->responsable)
             <tr>
@@ -226,7 +231,7 @@
             style="margin-top: 15px; padding: 10px; background-color: #f9f9f9; border: 1px solid #ccc; border-radius: 3px;">
             <strong>DEVOLUCIÓN NO PROCESADA</strong><br>
             <span style="font-size: 10px;">
-                Los ítems han sido transferidos a BODEGA DEVOLUCIONES
+                Los ítems han sido transferidos a ZONA DE MERMA.
             </span>
         </div>
     @endif

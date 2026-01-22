@@ -53,8 +53,8 @@
                                         <i class="fas fa-check-circle"></i> Procesado
                                     </span>
                                 @else
-                                    <span class="badge badge-danger">
-                                        <i class="fas fa-times-circle"></i> No Procesado
+                                    <span class="badge badge-warning">
+                                        <i class="fas fa-warning"></i> En Zona de Merma
                                     </span>
                                 @endif
                             </td>

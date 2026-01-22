@@ -79,6 +79,9 @@
                                         <option value="OP">
                                             <span class="badge badge-primary">OP</span> Orden de Producción
                                         </option>
+                                        <option value="DEV">
+                                            <span class="badge badge-dark">DEV</span> Devoluciones
+                                        </option>
 
                                     </select>
                                 </div>
@@ -199,7 +202,7 @@
     <div id="vista-previa-container" style="display: none;">
         <div class="card">
             <div class="card-header bg-info">
-                <h3 class="card-title"><i class="fas fa-eye"></i>  Reporte</h3>
+                <h3 class="card-title"><i class="fas fa-eye"></i> Reporte</h3>
                 <div class="card-tools">
                     <button type="button" class="btn btn-tool" id="btn-cerrar-preview">
                         <i class="fas fa-times"></i>

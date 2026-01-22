@@ -68,7 +68,7 @@
                                 'TRF' => 'badge-info',
                                 'TEMP' => 'badge-secondary',
                                 'OP' => 'badge-primary',
-                                default => 'badge-dark',
+                                default => 'badge-info',
                             };
                         @endphp
 

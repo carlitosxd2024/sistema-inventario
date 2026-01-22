@@ -288,87 +288,82 @@ class DevolucionController extends Controller
         ]);
 
         try {
-            DB::transaction(function () use ($request, $id) {
-                $devolucion = Devolucion::with('detalles')->findOrFail($id);
+            DB::beginTransaction();
 
-                if ($devolucion->estado !== 'En Revisión') {
-                    throw new \Exception('Esta devolución ya fue procesada.');
-                }
+            $devolucion = Devolucion::with('detalles')->findOrFail($id);
 
-                // Devolver items a bodega origen con marcado de devolución
-                foreach ($devolucion->detalles as $detalle) {
-                    // Buscar el inventario en la bodega origen
-                    $inventario = DB::table('inventarios')
-                        ->where('item_id', $detalle->item_id)
-                        ->where('bodega_id', $detalle->bodega_origen_id)
-                        ->first();
+            if ($devolucion->estado !== 'En Revisión') {
+                throw new \Exception('Esta devolución ya fue procesada.');
+            }
 
-                    if ($inventario) {
-                        //  CORRECCIÓN: Calcular primero el nuevo stock_devolucion
-                        $nuevoStockDevolucion = ($inventario->stock_devolucion ?? 0) + $detalle->cantidad_devuelta;
+            // 🔍 BUSCAR ZONA DE MERMA EN BODEGA MATRIZ
+            $zonaMerma = \App\Models\Ubicacion::where('bodega_id', 1)
+                ->where('tipo', 'ZONA')
+                ->where('nombre_principal', 'ZONA DE MERMA')
+                ->where('estado', 1)
+                ->first();
 
-                        //  Luego calcular stock_total = stock + nuevo_stock_devolucion
-                        $nuevoStockTotal = $inventario->stock + $nuevoStockDevolucion;
+            // ⚠️ SI NO EXISTE, RETORNAR CON SESSION ESPECIAL
+            if (!$zonaMerma) {
+                DB::rollBack();
+                return redirect()
+                    ->back()
+                    ->with('aviso_zona_merma', true);
+            }
 
-                        DB::table('inventarios')
-                            ->where('id', $inventario->id)
-                            ->update([
-                                'stock_devolucion' => $nuevoStockDevolucion,
-                                'stock_total' => $nuevoStockTotal,
-                                'updated_at' => now()
-                            ]);
+            // 📦 CREAR NUEVO REGISTRO EN INVENTARIO PARA CADA ITEM
+            foreach ($devolucion->detalles as $detalle) {
 
-                        Log::info(' Devolución agregada al inventario', [
-                            'inventario_id' => $inventario->id,
-                            'item_id' => $detalle->item_id,
-                            'stock_normal' => $inventario->stock,
-                            'stock_devolucion_anterior' => $inventario->stock_devolucion ?? 0,
-                            'cantidad_devuelta' => $detalle->cantidad_devuelta,
-                            'nuevo_stock_devolucion' => $nuevoStockDevolucion,
-                            'nuevo_stock_total' => $nuevoStockTotal,
-                        ]);
-
-                    } else {
-                        //  Si no existe inventario, crear nuevo con solo devolución
-                        DB::table('inventarios')->insert([
-                            'bodega_id' => $detalle->bodega_origen_id,
-                            'item_id' => $detalle->item_id,
-                            'stock' => 0,
-                            'stock_devolucion' => $detalle->cantidad_devuelta,
-                            'stock_total' => $detalle->cantidad_devuelta, // 0 + cantidad_devuelta
-                            'id_auditoria' => Auth::id(),
-                            'estado' => 1,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-
-                        Log::info(' Nuevo inventario creado (solo devolución)', [
-                            'item_id' => $detalle->item_id,
-                            'bodega_id' => $detalle->bodega_origen_id,
-                            'cantidad_devuelta' => $detalle->cantidad_devuelta,
-                        ]);
-                    }
-                }
-
-                $devolucion->update([
-                    'estado' => 'No Procesado',
-                    'observacion' => $request->observacion,
-                    'responsable_id' => Auth::id(),
+                \App\Models\Inventario::create([
+                    'bodega_id' => 1, // Bodega Matriz
+                    'item_id' => $detalle->item_id,
+                    'ubicacion_id' => $zonaMerma->id,
+                    'subdivision_percha_id' => null,
+                    'fila_id' => null,
+                    'cajon_id' => null,
+                    'subdivision' => null,
+                    'stock' => $detalle->cantidad_devuelta,
+                    'stock_devolucion' => 0,
+                    'stock_total' => $detalle->cantidad_devuelta,
+                    'id_auditoria' => Auth::id(),
+                    'estado' => 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
 
-                Log::info('Devolución no procesada - Items devueltos a bodega origen', [
+                Log::info(' Item agregado a ZONA DE MERMA', [
+                    'item_id' => $detalle->item_id,
+                    'item_codigo' => $detalle->item->codigo,
+                    'cantidad' => $detalle->cantidad_devuelta,
+                    'zona_merma_id' => $zonaMerma->id,
                     'devolucion_id' => $id,
-                    'responsable_id' => Auth::id(),
                 ]);
-            });
+            }
+
+            //  ACTUALIZAR ESTADO DE DEVOLUCIÓN
+            $devolucion->update([
+                'estado' => 'No Procesado',
+                'observacion' => $request->observacion,
+                'responsable_id' => Auth::id(),
+            ]);
+
+            DB::commit();
+
+            Log::info(' Devolución no procesada - Items movidos a ZONA DE MERMA', [
+                'devolucion_id' => $id,
+                'responsable_id' => Auth::id(),
+                'total_items' => $devolucion->detalles->count(),
+            ]);
 
             return redirect()
                 ->route('admin.devoluciones.index')
-                ->with('mensaje', 'Devolución no procesada. Los ítems se devolvieron a la bodega origen y se marcaron como devolución.')
+                ->with('mensaje', 'Devolución no procesada. Los ítems fueron movidos a ZONA DE MERMA en Bodega Matriz.')
                 ->with('icono', 'success');
 
         } catch (\Exception $e) {
-            Log::error('Error al no procesar devolución', [
+            DB::rollBack();
+
+            Log::error(' Error al no procesar devolución', [
                 'devolucion_id' => $id,
                 'error' => $e->getMessage(),
             ]);

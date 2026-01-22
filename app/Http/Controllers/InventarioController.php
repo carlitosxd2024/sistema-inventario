@@ -33,7 +33,7 @@ class InventarioController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        // ✅ Resúmenes usando stock (NO stock_total, para no contar devoluciones)
+        //  Resúmenes usando stock (NO stock_total, para no contar devoluciones)
         $totalItems = $inventarios->count();
         $disponibles = $inventarios->where('stock', '>', 10)->count();
         $stockBajo = $inventarios->whereBetween('stock', [1, 10])->count();
@@ -1022,7 +1022,7 @@ class InventarioController extends Controller
      */
     /**
      * API para obtener datos del inventario (DataTable AJAX)
-     * ✅ SIMPLIFICADO: Solo retorna stock y stock_devolucion (NO stock_total)
+     *  SIMPLIFICADO: Solo retorna stock y stock_devolucion (NO stock_total)
      */
     public function getDatos(Request $request)
     {
@@ -1076,13 +1076,13 @@ class InventarioController extends Controller
                     'cajon_id' => $inv->cajon_id,
                     'cajon_nombre' => $inv->cajon->nombre_cajon ?? null,
                     'subdivision' => $inv->subdivision,
-                    'stock' => $inv->stock, // ✅ Stock normal
-                    'stock_devolucion' => $inv->stock_devolucion ?? 0, // ✅ Stock de devolución
+                    'stock' => $inv->stock, //  Stock normal
+                    'stock_devolucion' => $inv->stock_devolucion ?? 0, //  Stock de devolución
                     // ❌ NO retornamos stock_total (solo se usa internamente)
                 ];
             });
 
-            // ✅ Resúmenes basados en stock normal (sin contar devoluciones)
+            //  Resúmenes basados en stock normal (sin contar devoluciones)
             $resumen = [
                 'totalItems' => $inventarios->count(),
                 'disponibles' => $inventarios->where('stock', '>', 10)->count(),

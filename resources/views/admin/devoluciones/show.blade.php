@@ -18,9 +18,9 @@
                     </h3>
 
                     <div>
-                      
 
-                        <a href="{{ route('admin.devoluciones.index') }}"  class="btn btn-secondary btn-sm">
+
+                        <a href="{{ route('admin.devoluciones.index') }}" class="btn btn-secondary btn-sm">
                             <i class="fas fa-arrow-left"></i> Volver
                         </a>
                     </div>
@@ -75,8 +75,8 @@
                                             @break
 
                                             @case('No Procesado')
-                                                <span class="badge badge-danger">
-                                                    <i class="fas fa-times-circle"></i> NO PROCESADO
+                                                <span class="badge badge-warning">
+                                                    <i class="fas fa-warning"></i> En Zona de Merma
                                                 </span>
                                             @break
                                         @endswitch
@@ -123,9 +123,9 @@
                     @endif
 
                     @if ($devolucion->estado === 'No Procesado')
-                        <div class="alert alert-danger mt-3">
-                            <i class="fas fa-warehouse"></i>
-                            Los ítems fueron trasladados a <strong>BODEGA DEVOLUCIONES</strong>.
+                        <div class="alert alert-warning mt-3">
+                            <i class="fas fa-map-marker-alt"></i>
+                            Los ítems fueron trasladados a <strong>ZONA DE MERMA</strong>.
                         </div>
                     @endif
 
