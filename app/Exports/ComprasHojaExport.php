@@ -44,12 +44,17 @@ class ComprasHojaExport implements FromCollection, WithHeadings, WithMapping, Sh
     public function map($solicitud): array
     {
         $this->rows++;
-        $detalles = $solicitud->detalles->map(function ($d) {
+
+        $tieneCotizacion = $solicitud->cotizaciones->isNotEmpty();
+
+        $detalles = $solicitud->detalles->map(function ($d) use ($tieneCotizacion) {
             $nombre = $d->item->nombre ?? 'N/A';
             $marca = $d->item->marca->nombre ?? 'S/M';
             $modelo = $d->item->modelo ?? 'S/M';
 
-            return "{$nombre} - {$marca} - {$modelo} ({$d->cantidad})";
+            $cantidadFinal = $tieneCotizacion ? $d->cantidad_comprada : $d->cantidad;
+
+            return "{$nombre} - {$marca} - {$modelo} ({$cantidadFinal})";
         })->implode(' | ');
 
         return [

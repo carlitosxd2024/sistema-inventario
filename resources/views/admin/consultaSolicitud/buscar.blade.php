@@ -213,6 +213,8 @@
                             // Recorremos el array de productos que enviamos desde el controlador
                             d.productos.forEach(prod => {
 
+                                let cantidadAMostrar = d.tiene_cotizacion ? prod.cantidad_comprada : prod.cantidad;
+
                                 let detallesExtra = `
                                 <br>
                                 <small class="text-muted">
@@ -238,7 +240,7 @@
                                     '';
 
                                 // Color del stock: Rojo si es menor a lo pedido (alerta visual)
-                                let colorStock = (prod.stock_v < prod.cantidad) ?
+                                let colorStock = (prod.stock_v < prod.cantidad_comprada) ?
                                     'text-danger font-weight-bold' : 'text-success';
                                 let columnaStock = esSuministro ?
                                     `<td class="text-center ${colorStock}">${prod.stock_v}</td>` :
@@ -258,7 +260,7 @@
                                         ${columnaBodega}
                                         ${columnaStock}
                                         ${columnaDevolucion}
-                                        <td class="text-center"><b>${prod.cantidad}</b></td>
+                                        <td class="text-center"><b>${cantidadAMostrar}</b></td>
                                     </tr>
                                 `;
                             });

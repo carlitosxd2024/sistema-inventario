@@ -134,6 +134,10 @@
 </head>
 
 <body>
+    @php
+        // Verificamos si existe al menos una cotización registrada
+        $mostrarCompra = $solicitud->cotizaciones->isNotEmpty();
+    @endphp
 
     <div class="codigo-label">ORDEN N°: {{ $solicitud->codigo }}</div>
 
@@ -159,11 +163,13 @@
     <table class="tabla-seccion">
         <thead>
             <tr>
-                <th style="width: 15%;">Código</th>
+                <th style="width: 15%; text-align: center;">Código</th>
                 <th style="width: 35%;">Descripción del Ítem</th>
-                <th style="width: 20%;">Marca/Modelo</th>
+                <th style="width: 20%; text-align: center;">Marca/Modelo</th>
                 <th style="width: 15%; text-align: center;">Cant. Solicitada</th>
-                <th style="width: 15%; text-align: center;">Cant. Comprada</th>
+                @if ($mostrarCompra)
+                    <th style="width: 15%; text-align: center;">Cant. Comprada</th>
+                @endif
             </tr>
         </thead>
         <tbody>
@@ -183,9 +189,11 @@
                     <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
                         <strong>{{ $detalle->cantidad }}</strong>
                     </td>
-                    <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
-                        <strong>{{ $detalle->cantidad_comprada }}</strong>
-                    </td>
+                    @if ($mostrarCompra)
+                        <td style="border: 1px solid #ddd; padding: 10px; text-align: center; font-size: 14px;">
+                            <strong>{{ $detalle->cantidad_comprada }}</strong>
+                        </td>
+                    @endif
                 </tr>
             @endforeach
         </tbody>

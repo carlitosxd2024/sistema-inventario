@@ -20,6 +20,8 @@ class Item extends Model
         'serie',
         'descripcion',
         'precio',
+        'ruc_proveedor',
+        'nombre_proveedor',
         'cantidad',
         'devolucion',
         'autorizaciones',

@@ -94,7 +94,7 @@ class SolicitudCompraController extends Controller
             });
 
             // Para el PDF, asegúrate de cargar la relación 'detalles.item'
-            $solicitud->load(['usuario', 'detalles.item']);
+            $solicitud->load(['usuario', 'detalles.item', 'cotizaciones']);
 
             $pdf = PDF::loadView('admin.solicitudes.compra.pdf', [
                 'solicitud' => $solicitud,
@@ -299,6 +299,7 @@ class SolicitudCompraController extends Controller
 
             foreach ($request->detalles as $det) {
                 $cantidad = intval($det['cantidad']);
+                $precioUnitario = floatval($det['precio']);
 
                 CompraCotizacion::create([
                     'solicitud_id' => $request->solicitud_id,
@@ -306,7 +307,7 @@ class SolicitudCompraController extends Controller
                     'ruc_proveedor' => $det['ruc'],
                     'nombre_proveedor' => $det['proveedor'],
                     'cantidad_comprada' => $cantidad,
-                    'precio_unitario' => $det['precio'],
+                    'precio_unitario' => $precioUnitario,
                     'valor_total' => $det['total'],
                     'auditoria_id' => auth()->id(),
                 ]);
@@ -314,6 +315,15 @@ class SolicitudCompraController extends Controller
                 SolicitudCompraDetalle::where('solicitud_id', $request->solicitud_id)
                     ->where('item_id', $det['item_id'])
                     ->update(['cantidad_comprada' => $cantidad]);
+
+                if ($cantidad > 0) {
+                    Item::where('id', $det['item_id'])->update([
+                        'ruc_proveedor' => $det['ruc'],
+                        'nombre_proveedor' => $det['proveedor'],
+                        'precio' => $precioUnitario,
+                        'id_auditoria' => auth()->id()
+                    ]);
+                }
             }
 
             DB::commit();

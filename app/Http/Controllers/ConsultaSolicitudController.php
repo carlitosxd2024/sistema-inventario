@@ -92,6 +92,7 @@ class ConsultaSolicitudController extends Controller
                 return [
                     'nombre' => $detalle->item->nombre,
                     'cantidad' => $detalle->cantidad,
+                    'cantidad_comprada' => $detalle->cantidad_comprada,
                     'codigo_item' => $detalle->item->codigo,
                     'marca' => $detalle->item->marca,
                     'modelo' => $detalle->item->modelo,
@@ -99,6 +100,8 @@ class ConsultaSolicitudController extends Controller
                     'ubicacion' => $ubicacionTexto
                 ];
             });
+
+            $tieneCotizacion = $solicitud->cotizaciones()->exists();
 
             return response()->json([
                 'success' => true,
@@ -109,6 +112,7 @@ class ConsultaSolicitudController extends Controller
                     'usuario' => $solicitud->usuario->name,
                     'departamento' => $solicitud->usuario->departamento->nombre ?? 'N/A',
                     'productos' => $listaProductos,
+                    'tiene_cotizacion' => $tieneCotizacion,
                     'fecha' => date('d/m/Y', strtotime($solicitud->fecha_solicitud)),
                     'descripcion' => $solicitud->descripcion,
                     'observacion' => $solicitud->observacion_revision,
@@ -298,7 +302,7 @@ class ConsultaSolicitudController extends Controller
 
                 if ($inventario) {
                     // Si existe, sumamos el stock
-                    $inventario->increment('stock', $detalle->cantidad);
+                    $inventario->increment('stock', $detalle->cantidad_comprada);
                 }
 
             }

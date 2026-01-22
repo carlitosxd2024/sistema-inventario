@@ -46,10 +46,18 @@
                                     <td>
                                         <div class="btn-group">
 
-                                            <button type="button" class="btn btn-info btn-sm mr-1"
-                                                onclick="verDetalleSolicitud('{{ $solicitud->codigo }}', '{{ $solicitud->compania_id }}', '{{ $solicitud->usuario->name }}', '{{ $solicitud->usuario->departamento->nombre ?? 'N/A' }}', '{{ $solicitud->updated_at->format('d/m/Y H:i') }}', '{{ $solicitud->id }}', {{ $solicitud->detalles->load('item.marca') }}, {{ $solicitud->cotizaciones }})">
-                                                <i class="fas fa-eye"></i>
-                                            </button>
+                                            @if ($solicitud->estado !== 'Recibido')
+                                                <button type="button" class="btn btn-info btn-sm mr-1"
+                                                    onclick="verDetalleSolicitud('{{ $solicitud->codigo }}', '{{ $solicitud->compania_id }}', '{{ $solicitud->usuario->name }}', '{{ $solicitud->usuario->departamento->nombre ?? 'N/A' }}', '{{ $solicitud->updated_at->format('d/m/Y H:i') }}', '{{ $solicitud->id }}', {{ $solicitud->detalles->load('item.marca') }}, {{ $solicitud->cotizaciones }})"
+                                                    title="Editar Cotización">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            @else
+                                                <button type="button" class="btn btn-secondary btn-sm mr-1" disabled
+                                                    title="Solicitud ya recibida en bodega">
+                                                    <i class="fas fa-lock"></i>
+                                                </button>
+                                            @endif
 
                                             @if ($solicitud->cotizaciones->isNotEmpty())
                                                 <a href="{{ route('admin.solicitudes.verPdf', $solicitud->id) }}"
@@ -321,7 +329,7 @@
                         <td><input type="text" class="form-control form-control-sm input-proveedor" value="${prov}" ${disabled}></td>
                         <td>
                             <input type="number" class="form-control form-control-sm text-center input-cantidad" 
-                                value="${cantCompra}" min="0" oninput="controlarFila(this)">
+                                value="${cantCompra}" min="0" max="${det.cantidad}" oninput="controlarFila(this)">
                         </td>
                         <td>
                             <div class="input-group input-group-sm">
@@ -397,14 +405,37 @@
 
         function controlarFila(input) {
             let fila = $(input).closest('tr');
-            let cantidad = parseInt($(input).val());
+            let cantidadIngresada = parseInt($(input).val());
 
-            if (cantidad === 0 || isNaN(cantidad)) {
+            let cantidadSolicitada = parseInt(fila.find('td:nth-child(2)').text());
+
+            if (cantidadIngresada < 0) {
+                $(input).val(0);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Cantidad no válida',
+                    text: 'No puedes ingresar valores negativos.'
+                });
+                cantidadIngresada = 0;
+            }
+
+            if (cantidadIngresada > cantidadSolicitada) {
+                $(input).val(cantidadSolicitada); // Restauramos al máximo permitido
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Límite excedido',
+                    text: `La cantidad comprada (${cantidadIngresada}) no puede ser mayor a la solicitada (${cantidadSolicitada}).`
+                });
+                cantidadIngresada = cantidadSolicitada;
+            }
+
+            if (cantidadIngresada === 0 || isNaN(cantidadIngresada)) {
                 fila.find('.input-ruc, .input-proveedor, .input-precio').val('').prop('disabled', true).removeClass(
                     'is-invalid');
                 fila.find('.input-total').val('0.00');
             } else {
                 fila.find('.input-ruc, .input-proveedor, .input-precio').prop('disabled', false);
+                // Recalculamos el total con la cantidad final validada
                 calcularTotal(fila.find('.input-precio'));
             }
         }
