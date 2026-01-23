@@ -190,18 +190,6 @@
             </td>
         </tr>
     </table>
-    <table class="tabla-datos">
-        <tr>
-            <td class="bg-label">Solicitado por:</td>
-            <td>{{ $solicitud->usuario->name }}</td>
-            <td class="bg-label">Fecha Solicitud:</td>
-            <td>{{ date('d/m/Y', strtotime($solicitud->fecha_solicitud)) }}</td>
-        </tr>
-        <tr>
-            <td class="bg-label">Departamento:</td>
-            <td colspan="3">{{ $solicitud->usuario->departamento->nombre ?? 'General' }}</td>
-        </tr>
-    </table>
 
     <div class="descripcion-titulo">DETALLES DEL PRODUCTO</div>
     <table class="tabla-seccion">
@@ -242,8 +230,9 @@
     @endif
 
     <div class="footer">
-        Generado por Sistema de Inventarios | Compañía: {{ $compania->nombre }} | RUC: {{ $compania->ruc }}<br>
-        Fecha de impresión: {{ date('d/m/Y H:i:s') }}
+        <div style="margin-top: 3px; font-weight: bold;">
+            Created By SOFTENTERPRISE CÍA. LTDA. 2026
+        </div>
     </div>
 
 </body>

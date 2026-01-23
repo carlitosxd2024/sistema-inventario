@@ -9,126 +9,21 @@
 
 @section('content')
     <div class="container-fluid">
-        <div class="row">
+        {{-- Dashboard para Admin o Bodega --}}
+        @hasanyrole('ADMIN|BODEGA')
+            @include('admin.dashboards._admin_bodega')
+        @endhasanyrole
 
-            {{-- Caja de Productos --}}
-            {{-- <div class="col-lg-3 col-12">
-                <div class="small-box bg-info shadow">
-                    <div class="inner">
-                        <h3>{{ $total_items }}</h3>
-                        <p>Productos Registrados</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-box-open"></i>
-                    </div>
-                    <a href="{{ route('admin.Item.index') }}" class="small-box-footer">
-                        Ver Inventario <i class="fas fa-arrow-circle-right"></i>
-                    </a>
-                </div>
-            </div> --}}
+        {{-- Dashboard para Supervisor --}}
+        @role('SUPERVISOR')
+            @include('admin.dashboards._supervisor')
+        @endrole
 
-            {{-- Caja de Bodegas --}}
-            {{-- <div class="col-lg-3 col-12">
-                <div class="small-box bg-success shadow">
-                    <div class="inner">
-                        <h3>{{ $total_bodegas }}</h3>
-                        <p>Bodegas Activas</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-warehouse"></i>
-                    </div>
-                    <a href="{{ route('admin.bodegas.index') }}" class="small-box-footer">
-                        Gestionar Bodegas <i class="fas fa-arrow-circle-right"></i>
-                    </a>
-                </div>
-            </div> --}}
-
-            {{-- Caja de Compras Pendientes --}}
-            {{-- <div class="col-lg-3 col-12">
-                <div class="small-box bg-warning shadow">
-                    <div class="inner">
-                        <h3>{{ $compras_pendientes }}</h3>
-                        <p>Compras Pendientes</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-shopping-cart"></i>
-                    </div>
-                    <a href="{{ route('admin.solicitudes.index') }}" class="small-box-footer">
-                        Revisar Solicitudes <i class="fas fa-arrow-circle-right"></i>
-                    </a>
-                </div>
-            </div> --}}
-
-            {{-- Caja de Suministros Pendientes --}}
-            {{-- <div class="col-lg-3 col-12">
-                <div class="small-box bg-teal shadow" style="background-color: #17A2B8 !important; color:white;">
-                    <div class="inner">
-                        <h3>{{ $suministros_pendientes }}</h3>
-                        <p>Suministros por Despachar</p>
-                    </div>
-                    <div class="icon">
-                        <i class="fas fa-truck-loading"></i>
-                    </div>
-                    <a href="{{ route('admin.solicitudes.index') }}" class="small-box-footer">
-                        Revisar Solicitudes <i class="fas fa-arrow-circle-right"></i>
-                    </a>
-                </div>
-            </div> --}}
-
-        </div>
-
-        <div class="row">
-            {{-- 1. Gráfico de Bodegas (Pastel/Doughnut) --}}
-            {{-- <div class="col-lg-4 col-md-12">
-                <div class="card card-outline card-primary shadow">
-                    <div class="card-header border-0">
-                        <h3 class="card-title font-weight-bold">
-                            <i class="fas fa-boxes mr-1"></i> Variedad por Bodega
-                        </h3>
-                    </div>
-                    <div class="card-body">
-                        <div style="height: 300px;">
-                            <canvas id="itemsBodegaChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-            </div> --}}
-
-            {{-- 2. Gráfico de Compras (Barras Horizontales) --}}
-            {{-- <div class="col-lg-4 col-md-12">
-                <div class="card card-outline card-info shadow">
-                    <div class="card-header border-0">
-                        <h3 class="card-title font-weight-bold">
-                            <i class="fas fa-shopping-cart mr-1"></i> Solicitudes de Compras
-                        </h3>
-                    </div>
-                    <div class="card-body">
-                        <div style="height: 300px;">
-                            <canvas id="comprasEstadoChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div> --}}
-
-            {{-- 3. Gráfico de Suministros (Líneas) --}}
-            {{-- <div class="col-lg-4 col-md-12">
-                <div class="card card-outline card-success shadow">
-                    <div class="card-header border-0">
-                        <h3 class="card-title font-weight-bold">
-                            <i class="fas fa-truck-loading mr-1"></i> Solicitudes de Suministros
-                        </h3>
-                    </div>
-                    <div class="card-body">
-                        <div style="height: 300px;">
-                            <canvas id="suministrosLineChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div> --}}
-        </div>
-
+        @hasanyrole('PERSONAL|COMPRAS|ASISTENTE')
+            @include('admin.dashboards._personal_compras_asistente')
+        @endrole
     </div>
+
 @stop
 
 @section('css')
@@ -169,8 +64,8 @@
 @stop
 
 @if (session('force_password_change'))
-    <div class="modal fade" id="passwordChangeModal" tabindex="-1" role="dialog"
-        aria-labelledby="passwordChangeModalLabel" aria-hidden="true">
+    <div class="modal fade" id="passwordChangeModal" tabindex="-1" role="dialog" aria-labelledby="passwordChangeModalLabel"
+        aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" role="document">
             <div class="modal-content custom-modal">
 
@@ -276,113 +171,12 @@
         });
     </script>
 
-    <script>
-        $(function() {
-            var ctx = document.getElementById('itemsBodegaChart').getContext('2d');
-            var myChart = new Chart(ctx, {
-                type: 'doughnut', // Puedes cambiar a 'bar' si prefieres barras
-                data: {
-                    labels: {!! json_encode($labels) !!},
-                    datasets: [{
-                        data: {!! json_encode($counts) !!},
-                        backgroundColor: ['#17A2B8', '#28A745', '#FFC107', '#DC3545', '#6C757D'],
-                        borderWidth: 1,
-                        hoverOffset: 10
-                    }]
-                },
-                options: {
-                    maintainAspectRatio: false,
-                    responsive: true,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                        }
-                    }
-                }
-            });
-        });
+    {{-- CARGA DE GRÁFICOS DINÁMICA --}}
+    @hasanyrole('ADMIN|BODEGA|SUPERVISOR')
+        @include('admin.dashboards.scripts._admin_bodega_supervisorjs')
+    @endhasanyrole
 
-        var ctxCompra = document.getElementById('comprasEstadoChart').getContext('2d');
-        var comprasChart = new Chart(ctxCompra, {
-            type: 'bar',
-            data: {
-                labels: {!! json_encode($estadosCompra) !!},
-                datasets: [{
-                    label: 'Cantidad de Solicitudes',
-                    data: {!! json_encode($countsCompra) !!},
-                    backgroundColor: [
-                        '#BDBDBD', // Pendiente - Gris
-                        '#8BC34A', // Aprobado - Verde Lima
-                        '#F88379', // Rechazado - Coral
-                        '#90CAF9' // Recibido - Celeste
-                    ],
-                    borderRadius: 5
-                }]
-            },
-            options: {
-                indexAxis: 'y', // <--- convierte las barras en horizontales
-                maintainAspectRatio: false,
-                responsive: true,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                },
-                scales: {
-                    x: {
-                        beginAtZero: true,
-                        ticks: {
-                            stepSize: 1
-                        }
-                    },
-                    y: {
-                        grid: {
-                            display: false
-                        }
-                    }
-                }
-            }
-        });
-
-        var ctxSuministro = document.getElementById('suministrosLineChart').getContext('2d');
-        var suministrosChart = new Chart(ctxSuministro, {
-            type: 'line', // Cambio de radar a línea
-            data: {
-                labels: {!! json_encode($estadosSuministro) !!},
-                datasets: [{
-                    label: 'Solicitudes',
-                    data: {!! json_encode($countsSuministro) !!},
-                    borderColor: '#28A745', // Verde
-                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
-                    fill: true,
-                    tension: 0.4, // Esto hace que la línea sea curva y suave
-                    pointRadius: 5,
-                    pointBackgroundColor: '#28A745'
-                }]
-            },
-            options: {
-                maintainAspectRatio: false,
-                responsive: true,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        ticks: {
-                            stepSize: 1
-                        }
-                    },
-                    x: {
-                        grid: {
-                            display: false
-                        }
-                    }
-                }
-            }
-        });
-    </script>
-
+    @hasanyrole('PERSONAL|COMPRAS|ASISTENTE')
+        @include('admin.dashboards.scripts._personal_compras__asistente_js')
+    @endrole
 @stop

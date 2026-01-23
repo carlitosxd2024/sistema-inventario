@@ -156,7 +156,7 @@
                 </div>
                 <div class="modal-footer justify-content-between">
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
-                    <button type="button" class="btn btn-success" onclick="registrarCotizacion()">
+                    <button type="button" id="btnRegistrarCompra" class="btn btn-success" onclick="registrarCotizacion()">
                         <i class="fas fa-save"></i> Registrar Compra
                     </button>
                 </div>
@@ -289,11 +289,11 @@
             $('#m_departamento').text(departamento);
             $('#m_fecha').text(fecha);
 
-            if (companiaId && companiaId !== '') {
-                // Asignamos el valor al select
+            if (companiaId && companiaId !== '' && companiaId !== 'null') {
+                $('#btnRegistrarCompra').show();
                 $('#compania_id').val(companiaId).trigger('change');
             } else {
-                // Si no tiene compañía, lo reseteamos a la opción por defecto
+                $('#btnRegistrarCompra').hide();
                 $('#compania_id').val('').trigger('change');
             }
 
