@@ -654,10 +654,15 @@
                             className: 'text-center',
                             render: function(data, type) {
                                 let stock = parseInt(data.stock) || 0;
+                                let esZonaMerma = data.es_zona_merma || false;
 
                                 // Para exportación
                                 if (type === 'export') {
-                                    return `Stock: ${stock}`;
+                                    let texto = `Stock: ${stock}`;
+                                    if (esZonaMerma) {
+                                        texto += ' (Devolución)';
+                                    }
+                                    return texto;
                                 }
 
                                 // Determinar clase del badge
@@ -668,8 +673,16 @@
                                     badgeClass = 'badge-warning';
                                 }
 
-                              
-                                return `<span class="badge ${badgeClass}">${stock}</span>`;
+                                // 🎯 Si es Zona de Merma, agregar indicador visual
+                                let html = `<span class="badge ${badgeClass}">${stock}</span>`;
+
+                                if (esZonaMerma) {
+                                    html += `<br><small class="badge badge-info mt-1">
+                        <i class="fas fa-undo"></i> Devolución
+                     </small>`;
+                                }
+
+                                return html;
                             }
                         },
                         {

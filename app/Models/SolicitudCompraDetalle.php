@@ -15,7 +15,8 @@ class SolicitudCompraDetalle extends Model
         'solicitud_id',
         'item_id',
         'cantidad',
-        'cantidad_comprada'
+        'cantidad_comprada',
+        'bodega_id'
     ];
 
     // Relación con la cabecera
@@ -28,5 +29,11 @@ class SolicitudCompraDetalle extends Model
     public function item()
     {
         return $this->belongsTo(Item::class, 'item_id');
+    }
+
+    // ✅ Relación con bodega
+    public function bodega()
+    {
+        return $this->belongsTo(Bodega::class, 'bodega_id');
     }
 }

@@ -25,6 +25,18 @@
             font-size: 0.9rem;
             padding: 0.4rem 0.8rem;
         }
+
+        /*  CENTRAR FOOTER DE ADMINLTE */
+        .main-footer {
+            text-align: center !important;
+            padding: 160px !important;
+           
+        }
+
+        .main-footer strong,
+        .main-footer div {
+            display: inline !important;
+        }
     </style>
 @stop
 
@@ -79,9 +91,9 @@
                                         <option value="OP">
                                             <span class="badge badge-primary">OP</span> Orden de Producción
                                         </option>
-                                        <option value="DEV">
-                                            <span class="badge badge-dark">DEV</span> Devoluciones
-                                        </option>
+                                        @role(['BODEGA', 'SUPERVISOR'])
+                                            <option value="DEV">DEV Devoluciones</option>
+                                        @endrole
 
                                     </select>
                                 </div>
@@ -363,4 +375,5 @@
             });
         });
     </script>
+
 @stop

@@ -80,6 +80,16 @@
             border-color: #007bff;
             background-color: #e7f3ff;
         }
+
+        /* 🔥 SCROLL EN SELECT2 */
+        .select2-container--bootstrap4 .select2-results__options {
+            max-height: 300px !important;
+            overflow-y: auto !important;
+        }
+
+        .select2-container--bootstrap4 .select2-selection {
+            min-height: 38px !important;
+        }
     </style>
 @stop
 

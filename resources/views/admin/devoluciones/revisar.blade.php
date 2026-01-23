@@ -39,10 +39,13 @@
                                         <strong>Ir</strong> a la opción de <strong>Bodegas</strong>.
                                     </li>
                                     <li class="mb-2">
-                                       <strong>Elegir</strong> <strong class="text-primary">Bodega Matriz</strong> luego <strong>click</strong> en → <i class="btn btn-info btn-sm"><i class="fas fa-sitemap"></i></i>
+                                        <strong>Elegir</strong> <strong class="text-primary">Bodega Matriz</strong> luego
+                                        <strong>click</strong> en → <i class="btn btn-info btn-sm"><i
+                                                class="fas fa-sitemap"></i></i>
                                     </li>
                                     <li class="mb-2">
-                                        Crear una <strong>nueva ubicación</strong> con tipo: <span class="badge badge-info">ZONA</span>
+                                        Crear una <strong>nueva ubicación</strong> con tipo: <span
+                                            class="badge badge-info">ZONA</span>
                                     </li>
                                     <li class="mb-0">
                                         Nombrarla exactamente como:
@@ -197,7 +200,8 @@
                         <h5><i class="fas fa-info-circle"></i> Instrucciones:</h5>
                         <ul class="mb-0">
                             <li><strong>PROCESAR:</strong> La devolución es válida, los ítems procederan a gestionarse.</li>
-                            <li><strong>Mover a Devoluciones:</strong> La devolución no es válida, los ítems se mueven a ZONA DE MERMA.</li>
+                            <li><strong>Mover a Devoluciones:</strong> La devolución no es válida, los ítems se mueven a
+                                ZONA DE MERMA.</li>
                         </ul>
                     </div>
 
@@ -210,7 +214,8 @@
                             <small class="text-muted">Los ítems se los gestionan</small>
                         </div>
                         <div class="col-md-6 text-center">
-                            <button type="button" class="btn btn-warning btn-lg btn-block" onclick="noProcesarDevolucion()">
+                            <button type="button" class="btn btn-warning btn-lg btn-block"
+                                onclick="noProcesarDevolucion()">
                                 <i class="fas fa-warning"></i><br>
                                 Mover a Devoluciones
                             </button>

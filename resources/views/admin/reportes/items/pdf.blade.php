@@ -169,21 +169,20 @@
             <tr>
                 <th style="width: 5%;">FECHA MOV.</th>
                 <th style="width: 4%;">TIPO</th>
-                <th style="width: 5%;">N° DOC.</th>
-                <th style="width: 4%;">CÓD.</th>
-                <th style="width: 11%;">NOMBRE ITEM</th>
-                <th style="width: 6%;">CATEGORÍA</th>
-                <th style="width: 6%;">MARCA</th>
-                <th style="width: 7%;">BOD. ORI.</th>
-                <th style="width: 7%;">BOD. DEST.</th>
-                <th style="width: 5%;">TIPO MOV.</th>
-                <th style="width: 3%;">CANT.</th>
-                <th style="width: 4%;">ST.ANT</th>
-                <th style="width: 4%;">ST.ACT</th>
-                <th style="width: 4%;">P.UNIT</th>
-                <th style="width: 5%;">INV_TOT</th>
+                <th style="width: 6%;">N° DOC.</th>
+                <th style="width: 5%;">CÓD.</th>
+                <th style="width: 12%;">NOMBRE ITEM</th>
+                <th style="width: 7%;">CATEGORÍA</th>
+                <th style="width: 7%;">MARCA</th>
+                <th style="width: 8%;">BOD. ORI.</th>
+                <th style="width: 8%;">BOD. DEST.</th>
+                <th style="width: 4%;">CANT.</th>
+                <th style="width: 5%;">ST.ANT</th>
+                <th style="width: 5%;">ST.ACT</th>
+                <th style="width: 5%;">P.UNIT</th>
+                <th style="width: 6%;">INV_TOT</th>
                 <th style="width: 7%;">DEPTO.</th>
-                <th style="width: 5%;">USUARIO</th>
+                <th style="width: 6%;">USUARIO</th>
                 <th style="width: 8%;">OBSERV.</th>
             </tr>
         </thead>
@@ -202,9 +201,11 @@
                         $mov = $grupo;
                     }
 
+                    // Determinar tipo de documento
                     $esTransferencia = ($mov['tipo_documento'] ?? '') === 'TRF';
                     $mostrarStock = ($mov['tipo_documento'] ?? '') !== 'TEMP';
                     $esOP = ($mov['tipo_documento'] ?? '') === 'OP';
+                    $esDEV = ($mov['tipo_documento'] ?? '') === 'DEV';
 
                     // Calcular INV_TOTAL = PRECIO UNITARIO × STOCK ACTUAL
                     $precioUnitario = floatval($mov['precio_unitario'] ?? 0);
@@ -215,6 +216,19 @@
                     $numeroDocumento = $mov['numero_documento'] ?? '';
                     if ($esOP && !empty($mov['codigo_operacion'])) {
                         $numeroDocumento .= ' - OP: ' . $mov['codigo_operacion'];
+                    }
+
+                    // BODEGA ORIGEN y DESTINO: Lógica actualizada
+                    $bodegaOrigen = $mov['bodega'] ?? '';
+                    $bodegaDestino = 'N/A';
+
+                    if ($esDEV && isset($mov['es_zona_merma']) && $mov['es_zona_merma']) {
+                        // Para DEV en zona de merma: mostrar "ZONA DE MERMA" en origen
+                        $bodegaOrigen = 'ZONA DE MERMA';
+                        $bodegaDestino = 'N/A';
+                    } elseif ($esTransferencia) {
+                        // Para transferencias: mostrar bodega destino
+                        $bodegaDestino = $mov['bodega_destino'] ?? 'N/A';
                     }
 
                     // Acumular totales
@@ -235,16 +249,9 @@
                     <td class="text-center">
                         @php
                             $tipoDoc = $mov['tipo_documento'] ?? 'N/A';
-                            $badgeClass = match ($tipoDoc) {
-                                'REQC' => 'badge-info',
-                                'REQI' => 'badge-info',
-                                'OP' => 'badge-primary',
-                                'TRF' => 'badge-warning',
-                                'TEMP' => 'badge-secondary',
-                                default => 'badge-secondary',
-                            };
+                           
                         @endphp
-                        <span class="badge {{ $badgeClass }}">{{ $tipoDoc }}</span>
+                        <span >{{ $tipoDoc }}</span>
                     </td>
 
                     {{-- N° Documento (con código OP si aplica) --}}
@@ -270,24 +277,13 @@
 
                     {{-- Bodega Origen --}}
                     <td>
-                        @if (isset($mov['bodega']))
-                            {{ strlen($mov['bodega']) > 12 ? substr($mov['bodega'], 0, 12) . '...' : $mov['bodega'] }}
-                        @else
-                            N/A
-                        @endif
+                        {{ strlen($bodegaOrigen) > 12 ? substr($bodegaOrigen, 0, 12) . '...' : $bodegaOrigen }}
                     </td>
 
                     {{-- Bodega Destino --}}
                     <td>
-                        @if ($esTransferencia && isset($mov['bodega_destino']))
-                            {{ strlen($mov['bodega_destino']) > 12 ? substr($mov['bodega_destino'], 0, 12) . '...' : $mov['bodega_destino'] }}
-                        @else
-                            N/A
-                        @endif
+                        {{ strlen($bodegaDestino) > 12 ? substr($bodegaDestino, 0, 12) . '...' : $bodegaDestino }}
                     </td>
-
-                    {{-- Tipo Movimiento --}}
-                    <td class="text-center">{{ strtoupper($mov['tipo_movimiento'] ?? '') }}</td>
 
                     {{-- Cantidad --}}
                     <td class="text-right">{{ number_format($mov['cantidad'] ?? 0, 0) }}</td>
@@ -304,15 +300,8 @@
                     {{-- Stock Actual --}}
                     <td class="text-center">
                         @if ($mostrarStock && isset($mov['stock_actual']))
-                            @php
-                                $stockClass =
-                                    $stockActual <= 0
-                                        ? 'badge-danger'
-                                        : ($stockActual < 10
-                                            ? 'badge-warning'
-                                            : 'badge-success');
-                            @endphp
-                            <span class="badge {{ $stockClass }}">{{ number_format($stockActual, 0) }}</span>
+                          
+                            <span>{{ number_format($stockActual, 0) }}</span>
                         @else
                             <span class="text-muted">-</span>
                         @endif
@@ -342,7 +331,7 @@
         </tbody>
         <tfoot class="totales">
             <tr>
-                <td colspan="10" class="text-right"><strong>TOTALES:</strong></td>
+                <td colspan="9" class="text-right"><strong>TOTALES:</strong></td>
                 <td class="text-right"><strong>{{ number_format($totalCantidad, 0) }}</strong></td>
                 <td colspan="3"></td>
                 <td class="text-right"><strong>${{ number_format($totalInvTotal, 2) }}</strong></td>

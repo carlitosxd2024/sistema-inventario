@@ -51,7 +51,6 @@ class MovimientosExport implements
             'MARCA',
             'BODEGA ORIGEN',
             'BODEGA DESTINO',
-            'TIPO MOVIMIENTO',
             'CANTIDAD',
             'STOCK ANTERIOR',
             'STOCK ACTUAL',
@@ -64,10 +63,11 @@ class MovimientosExport implements
     }
     public function map($movimiento): array
     {
-        // Determinar si es transferencia
+        // Determinar tipo de documento
         $esTransferencia = ($movimiento['tipo_documento'] ?? '') === 'TRF';
         $mostrarStock = ($movimiento['tipo_documento'] ?? '') !== 'TEMP';
         $esOP = ($movimiento['tipo_documento'] ?? '') === 'OP';
+        $esDEV = ($movimiento['tipo_documento'] ?? '') === 'DEV';
 
         // 🔥 CALCULAR INV_TOTAL = PRECIO UNITARIO × STOCK ACTUAL
         $precioUnitario = floatval($movimiento['precio_unitario'] ?? 0);
@@ -78,6 +78,19 @@ class MovimientosExport implements
         $numeroDocumento = $movimiento['numero_documento'] ?? '';
         if ($esOP && !empty($movimiento['codigo_operacion'])) {
             $numeroDocumento .= ' - OP: ' . $movimiento['codigo_operacion'];
+        }
+
+        // 🎯 BODEGA ORIGEN y DESTINO: Lógica actualizada
+        $bodegaOrigen = $movimiento['bodega'] ?? '';
+        $bodegaDestino = 'N/A';
+
+        if ($esDEV && isset($movimiento['es_zona_merma']) && $movimiento['es_zona_merma']) {
+            // Para DEV en zona de merma: mostrar "ZONA DE MERMA" en origen
+            $bodegaOrigen = 'ZONA DE MERMA';
+            $bodegaDestino = 'N/A';
+        } elseif ($esTransferencia) {
+            // Para transferencias: mostrar bodega destino
+            $bodegaDestino = $movimiento['bodega_destino'] ?? 'N/A';
         }
 
         return [
@@ -105,14 +118,11 @@ class MovimientosExport implements
             // Marca
             $movimiento['marca'] ?? 'Sin marca',
 
-            // Bodega Origen (siempre la bodega principal)
-            $movimiento['bodega'] ?? '',
+            // Bodega Origen (ZONA DE MERMA si aplica)
+            $bodegaOrigen,
 
-            // Bodega Destino (solo para transferencias)
-            $esTransferencia ? ($movimiento['bodega_destino'] ?? 'N/A') : 'N/A',
-
-            // Tipo Movimiento
-            strtoupper($movimiento['tipo_movimiento'] ?? ''),
+            // Bodega Destino (con lógica para TRF)
+            $bodegaDestino,
 
             // Cantidad
             $movimiento['cantidad'] ?? 0,
@@ -153,15 +163,14 @@ class MovimientosExport implements
             'G' => 18,  // MARCA
             'H' => 25,  // BODEGA ORIGEN
             'I' => 25,  // BODEGA DESTINO
-            'J' => 20,  // TIPO MOVIMIENTO
-            'K' => 12,  // CANTIDAD
-            'L' => 14,  // STOCK ANTERIOR
-            'M' => 14,  // STOCK ACTUAL
-            'N' => 16,  // PRECIO UNITARIO
-            'O' => 16,  // SUBTOTAL
-            'P' => 25,  // DEPARTAMENTO
-            'Q' => 20,  // USUARIO
-            'R' => 35,  // OBSERVACIONES
+            'J' => 12,  // CANTIDAD
+            'K' => 14,  // STOCK ANTERIOR
+            'L' => 14,  // STOCK ACTUAL
+            'M' => 16,  // PRECIO UNITARIO
+            'N' => 16,  // INV_TOTAL
+            'O' => 25,  // DEPARTAMENTO
+            'P' => 20,  // USUARIO
+            'Q' => 35,  // OBSERVACIONES
         ];
     }
 
@@ -205,55 +214,50 @@ class MovimientosExport implements
                 // Aplicar bordes a todas las celdas con datos
                 $sheet->getStyle('A1:' . $highestColumn . $highestRow)
                     ->applyFromArray([
-                            'borders' => [
-                                'allBorders' => [
-                                    'borderStyle' => Border::BORDER_THIN,
-                                    'color' => ['rgb' => 'CCCCCC'],
-                                ],
+                        'borders' => [
+                            'allBorders' => [
+                                'borderStyle' => Border::BORDER_THIN,
+                                'color' => ['rgb' => 'CCCCCC'],
                             ],
-                        ]);
+                        ],
+                    ]);
 
                 // Alineación general del contenido
                 $sheet->getStyle('A2:' . $highestColumn . $highestRow)
                     ->applyFromArray([
-                            'alignment' => [
-                                'vertical' => Alignment::VERTICAL_CENTER,
-                                'wrapText' => true,
-                            ],
-                        ]);
+                        'alignment' => [
+                            'vertical' => Alignment::VERTICAL_CENTER,
+                            'wrapText' => true,
+                        ],
+                    ]);
 
-                // Alineación específica por columnas
                 // Centrar fechas
                 $sheet->getStyle('A2:A' . $highestRow)
                     ->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-                // Centrar tipo documento y tipo movimiento
+                // Centrar tipo documento
                 $sheet->getStyle('B2:B' . $highestRow)
                     ->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
-                $sheet->getStyle('J2:J' . $highestRow)
-                    ->getAlignment()
-                    ->setHorizontal(Alignment::HORIZONTAL_CENTER);
-
-                // Alinear números a la derecha
-                $sheet->getStyle('K2:O' . $highestRow)
+                // Alinear números a la derecha (J a N ahora)
+                $sheet->getStyle('J2:N' . $highestRow)
                     ->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_RIGHT);
 
-                // Formato de moneda para precios y subtotales
-                $sheet->getStyle('N2:O' . $highestRow)
+                // Formato de moneda para precios (M y N ahora)
+                $sheet->getStyle('M2:N' . $highestRow)
                     ->getNumberFormat()
                     ->setFormatCode('$#,##0.00');
 
                 // Formato numérico para cantidad
-                $sheet->getStyle('K2:K' . $highestRow)
+                $sheet->getStyle('J2:J' . $highestRow)
                     ->getNumberFormat()
-                    ->setFormatCode('#,##0.00');
+                    ->setFormatCode('#,##0');
 
-                // Formato numérico para stocks (sin decimales)
-                $sheet->getStyle('L2:M' . $highestRow)
+                // Formato numérico para stocks (K y L ahora)
+                $sheet->getStyle('K2:L' . $highestRow)
                     ->getNumberFormat()
                     ->setFormatCode('#,##0');
 
@@ -269,7 +273,7 @@ class MovimientosExport implements
                 // Aplicar filtros automáticos
                 $sheet->setAutoFilter('A1:' . $highestColumn . '1');
 
-                // Alternar colores de filas para mejor lectura
+                // Alternar colores de filas
                 for ($row = 2; $row <= $highestRow; $row++) {
                     if ($row % 2 == 0) {
                         $sheet->getStyle('A' . $row . ':' . $highestColumn . $row)
@@ -280,45 +284,40 @@ class MovimientosExport implements
                     }
                 }
 
-                // Aplicar colores condicionales a Stock Actual
+                // Aplicar colores a Stock Actual (columna L ahora)
                 for ($row = 2; $row <= $highestRow; $row++) {
-                    $stockActual = $sheet->getCell('M' . $row)->getValue();
+                    $stockActual = $sheet->getCell('L' . $row)->getValue();
 
-                    // Solo aplicar color si no es "-"
                     if ($stockActual !== '-' && is_numeric($stockActual)) {
                         if ($stockActual <= 0) {
-                            // Rojo para stock 0 o negativo
-                            $sheet->getStyle('M' . $row)
+                            $sheet->getStyle('L' . $row)
                                 ->getFill()
                                 ->setFillType(Fill::FILL_SOLID)
                                 ->getStartColor()
                                 ->setRGB('FF6B6B');
-                            $sheet->getStyle('M' . $row)
+                            $sheet->getStyle('L' . $row)
                                 ->getFont()
                                 ->getColor()
                                 ->setRGB('FFFFFF');
                         } elseif ($stockActual < 10) {
-                            // Amarillo para stock bajo
-                            $sheet->getStyle('M' . $row)
+                            $sheet->getStyle('L' . $row)
                                 ->getFill()
                                 ->setFillType(Fill::FILL_SOLID)
                                 ->getStartColor()
                                 ->setRGB('FFD93D');
                         } else {
-                            // Verde para stock normal
-                            $sheet->getStyle('M' . $row)
+                            $sheet->getStyle('L' . $row)
                                 ->getFill()
                                 ->setFillType(Fill::FILL_SOLID)
                                 ->getStartColor()
                                 ->setRGB('6BCB77');
-                            $sheet->getStyle('M' . $row)
+                            $sheet->getStyle('L' . $row)
                                 ->getFont()
                                 ->getColor()
                                 ->setRGB('FFFFFF');
                         }
 
-                        // Negrita para stocks
-                        $sheet->getStyle('M' . $row)
+                        $sheet->getStyle('L' . $row)
                             ->getFont()
                             ->setBold(true);
                     }

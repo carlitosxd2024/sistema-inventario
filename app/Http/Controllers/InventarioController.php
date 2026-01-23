@@ -18,6 +18,9 @@ class InventarioController extends Controller
     /**
      * Mostrar listado de inventario con filtros y resumen
      */
+
+
+
     public function ubicacion(Request $request)
     {
         $bodegas = Bodega::where('estado', 1)->orderBy('nombre')->get();
@@ -1061,6 +1064,15 @@ class InventarioController extends Controller
             $inventarios = $query->orderBy('created_at', 'desc')->get();
 
             $data = $inventarios->map(function ($inv) {
+                // 🎯 LÓGICA CLAVE: Determinar qué stock mostrar
+                $esZonaMerma = (
+                    strtoupper($inv->ubicacion->tipo ?? '') === 'ZONA' &&
+                    strtoupper($inv->ubicacion->nombre_principal ?? '') === 'ZONA DE MERMA'
+                );
+
+                // Si es Zona de Merma, usar stock_devolucion, sino usar stock normal
+                $stockAMostrar = $esZonaMerma ? ($inv->stock_devolucion ?? 0) : $inv->stock;
+
                 return [
                     'id' => $inv->id,
                     'item_codigo' => $inv->item->codigo ?? 'N/A',
@@ -1076,13 +1088,12 @@ class InventarioController extends Controller
                     'cajon_id' => $inv->cajon_id,
                     'cajon_nombre' => $inv->cajon->nombre_cajon ?? null,
                     'subdivision' => $inv->subdivision,
-                    'stock' => $inv->stock, //  Stock normal
-                    'stock_devolucion' => $inv->stock_devolucion ?? 0, //  Stock de devolución
-                    // ❌ NO retornamos stock_total (solo se usa internamente)
+                    'stock' => $stockAMostrar, // 🎯 Stock correcto según ubicación
+                    'es_zona_merma' => $esZonaMerma, // 🎯 Flag para el frontend
                 ];
             });
 
-            //  Resúmenes basados en stock normal (sin contar devoluciones)
+            // Resúmenes basados en stock normal (sin contar devoluciones)
             $resumen = [
                 'totalItems' => $inventarios->count(),
                 'disponibles' => $inventarios->where('stock', '>', 10)->count(),
@@ -1111,4 +1122,50 @@ class InventarioController extends Controller
             ], 500);
         }
     }
+    public function get_detalle($id)
+    {
+        try {
+            Log::info('🔍 Consultando inventario para item_id: ' . $id);
+
+            $inventarios = Inventario::with(['bodega', 'ubicacion'])
+                ->where('item_id', $id)
+                ->where('estado', 1)
+                // ✅ EXCLUIR stock en 0 o negativo
+                ->where('stock', '>', 0)
+                // ✅ EXCLUIR registros sin bodega asignada
+                ->whereHas('bodega')
+                // ✅ EXCLUIR registros en ZONA DE MERMA
+                ->where(function ($query) {
+                    $query->whereDoesntHave('ubicacion', function ($ubicacionQuery) {
+                        $ubicacionQuery->where('tipo', 'ZONA')
+                            ->where('nombre_principal', 'ZONA DE MERMA');
+                    })
+                        ->orWhereNull('ubicacion_id');
+                })
+                ->get();
+
+            Log::info('✅ Registros encontrados: ' . $inventarios->count());
+
+            foreach ($inventarios as $inv) {
+                Log::info('📦 Bodega: ' . ($inv->bodega->nombre ?? 'NULL') .
+                    ' | Stock: ' . $inv->stock .
+                    ' | Ubicación: ' . ($inv->ubicacion->nombre_principal ?? 'Sin ubicación'));
+            }
+
+            return response()->json($inventarios);
+
+        } catch (\Exception $e) {
+            Log::error('❌ Error en get_detalle inventario', [
+                'item_id' => $id,
+                'error' => $e->getMessage(),
+                'linea' => $e->getLine(),
+                'archivo' => $e->getFile()
+            ]);
+
+            return response()->json([
+                'error' => 'Error al consultar el inventario'
+            ], 500);
+        }
+    }
+
 }

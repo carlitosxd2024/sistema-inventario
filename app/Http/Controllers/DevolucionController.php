@@ -25,6 +25,7 @@ class DevolucionController extends Controller
             'responsable',
             'detalles.item'
         ])
+            ->where('user_id', Auth::id())
             ->latest()
             ->get();
 
@@ -290,20 +291,32 @@ class DevolucionController extends Controller
         try {
             DB::beginTransaction();
 
-            $devolucion = Devolucion::with('detalles')->findOrFail($id);
+            $devolucion = Devolucion::with('detalles.item')->findOrFail($id);
 
             if ($devolucion->estado !== 'En Revisión') {
                 throw new \Exception('Esta devolución ya fue procesada.');
             }
 
+            // 🔒 CONSTANTE: SIEMPRE BODEGA MATRIZ
+            $BODEGA_MATRIZ_ID = 1;
+
+            // 🔍 VALIDAR QUE BODEGA MATRIZ EXISTE
+            $bodegaMatriz = \App\Models\Bodega::find($BODEGA_MATRIZ_ID);
+            if (!$bodegaMatriz) {
+                DB::rollBack();
+                Log::error('❌ BODEGA MATRIZ NO EXISTE', ['bodega_id' => $BODEGA_MATRIZ_ID]);
+                throw new \Exception('Error crítico: No se encontró la Bodega Matriz en el sistema.');
+            }
+
             // 🔍 BUSCAR ZONA DE MERMA EN BODEGA MATRIZ
-            $zonaMerma = \App\Models\Ubicacion::where('bodega_id', 1)
+            $zonaMerma = \App\Models\Ubicacion::where('bodega_id', $BODEGA_MATRIZ_ID)
                 ->where('tipo', 'ZONA')
                 ->where('nombre_principal', 'ZONA DE MERMA')
                 ->where('estado', 1)
                 ->first();
 
-            // ⚠️ SI NO EXISTE, RETORNAR CON SESSION ESPECIAL
+          
+            //  SI NO EXISTE, RETORNAR CON SESSION ESPECIAL
             if (!$zonaMerma) {
                 DB::rollBack();
                 return redirect()
@@ -311,33 +324,72 @@ class DevolucionController extends Controller
                     ->with('aviso_zona_merma', true);
             }
 
-            // 📦 CREAR NUEVO REGISTRO EN INVENTARIO PARA CADA ITEM
+            //  PROCESAR CADA ITEM DE LA DEVOLUCIÓN
             foreach ($devolucion->detalles as $detalle) {
 
-                \App\Models\Inventario::create([
-                    'bodega_id' => 1, // Bodega Matriz
-                    'item_id' => $detalle->item_id,
-                    'ubicacion_id' => $zonaMerma->id,
-                    'subdivision_percha_id' => null,
-                    'fila_id' => null,
-                    'cajon_id' => null,
-                    'subdivision' => null,
-                    'stock' => $detalle->cantidad_devuelta,
-                    'stock_devolucion' => 0,
-                    'stock_total' => $detalle->cantidad_devuelta,
-                    'id_auditoria' => Auth::id(),
-                    'estado' => 1,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                // 🔍 Buscar si ya existe un registro para este item en ZONA DE MERMA de BODEGA MATRIZ
+                $inventarioExistente = \App\Models\Inventario::where('bodega_id', $BODEGA_MATRIZ_ID)
+                    ->where('item_id', $detalle->item_id)
+                    ->where('ubicacion_id', $zonaMerma->id)
+                    ->where('estado', 1)
+                    ->first();
 
-                Log::info(' Item agregado a ZONA DE MERMA', [
-                    'item_id' => $detalle->item_id,
-                    'item_codigo' => $detalle->item->codigo,
-                    'cantidad' => $detalle->cantidad_devuelta,
-                    'zona_merma_id' => $zonaMerma->id,
-                    'devolucion_id' => $id,
-                ]);
+                if ($inventarioExistente) {
+                    //  SI EXISTE: ACTUALIZAR stock_devolucion
+                    $stockDevolucionAnterior = $inventarioExistente->stock_devolucion;
+                    $nuevoStockDevolucion = $stockDevolucionAnterior + $detalle->cantidad_devuelta;
+                    $nuevoStockTotal = $inventarioExistente->stock + $nuevoStockDevolucion;
+
+                    $inventarioExistente->update([
+                        'stock_devolucion' => $nuevoStockDevolucion,
+                        'stock_total' => $nuevoStockTotal,
+                        'id_auditoria' => Auth::id(),
+                        'updated_at' => now(),
+                    ]);
+
+                    Log::info(' Stock de devolución actualizado en ZONA DE MERMA', [
+                        'bodega_id' => $BODEGA_MATRIZ_ID,
+                        'bodega_nombre' => $bodegaMatriz->nombre,
+                        'item_id' => $detalle->item_id,
+                        'item_codigo' => $detalle->item->codigo,
+                        'cantidad_agregada' => $detalle->cantidad_devuelta,
+                        'stock_devolucion_anterior' => $stockDevolucionAnterior,
+                        'stock_devolucion_nuevo' => $nuevoStockDevolucion,
+                        'stock_total_nuevo' => $nuevoStockTotal,
+                        'inventario_id' => $inventarioExistente->id,
+                        'zona_merma_id' => $zonaMerma->id,
+                    ]);
+
+                } else {
+                    //  SI NO EXISTE: CREAR NUEVO REGISTRO
+                    $nuevoInventario = \App\Models\Inventario::create([
+                        'bodega_id' => $BODEGA_MATRIZ_ID, // 🔒 SIEMPRE BODEGA MATRIZ
+                        'item_id' => $detalle->item_id,
+                        'ubicacion_id' => $zonaMerma->id,
+                        'subdivision_percha_id' => null,
+                        'fila_id' => null,
+                        'cajon_id' => null,
+                        'subdivision' => null,
+                        'stock' => 0, //  Stock normal en 0
+                        'stock_devolucion' => $detalle->cantidad_devuelta, //  Todo va a stock_devolucion
+                        'stock_total' => $detalle->cantidad_devuelta, //  Total = 0 + stock_devolucion
+                        'id_auditoria' => Auth::id(),
+                        'estado' => 1,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    Log::info(' Nuevo item agregado a ZONA DE MERMA', [
+                        'bodega_id' => $BODEGA_MATRIZ_ID,
+                        'bodega_nombre' => $bodegaMatriz->nombre,
+                        'item_id' => $detalle->item_id,
+                        'item_codigo' => $detalle->item->codigo,
+                        'cantidad_devuelta' => $detalle->cantidad_devuelta,
+                        'zona_merma_id' => $zonaMerma->id,
+                        'inventario_id' => $nuevoInventario->id,
+                        'devolucion_id' => $id,
+                    ]);
+                }
             }
 
             //  ACTUALIZAR ESTADO DE DEVOLUCIÓN
@@ -351,26 +403,35 @@ class DevolucionController extends Controller
 
             Log::info(' Devolución no procesada - Items movidos a ZONA DE MERMA', [
                 'devolucion_id' => $id,
+                'codigo_devolucion' => $devolucion->codigo,
                 'responsable_id' => Auth::id(),
+                'responsable_nombre' => Auth::user()->name,
+                'bodega_destino_id' => $BODEGA_MATRIZ_ID,
+                'bodega_destino_nombre' => $bodegaMatriz->nombre,
+                'ubicacion_destino' => 'ZONA DE MERMA',
                 'total_items' => $devolucion->detalles->count(),
             ]);
 
             return redirect()
                 ->route('admin.devoluciones.index')
-                ->with('mensaje', 'Devolución no procesada. Los ítems fueron movidos a ZONA DE MERMA en Bodega Matriz.')
+                ->with('mensaje', 'Devolución no procesada. Los ítems fueron movidos a ZONA DE MERMA en ' . $bodegaMatriz->nombre . '.')
                 ->with('icono', 'success');
 
         } catch (\Exception $e) {
             DB::rollBack();
 
-            Log::error(' Error al no procesar devolución', [
+            Log::error('❌ Error al no procesar devolución', [
                 'devolucion_id' => $id,
+                'usuario_id' => Auth::id(),
                 'error' => $e->getMessage(),
+                'archivo' => $e->getFile(),
+                'linea' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return redirect()
                 ->back()
-                ->with('mensaje', 'Error: ' . $e->getMessage())
+                ->with('mensaje', 'Error al procesar: ' . $e->getMessage())
                 ->with('icono', 'error');
         }
     }
