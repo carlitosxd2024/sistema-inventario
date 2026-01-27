@@ -367,6 +367,12 @@ return [
             'icon' => 'fas fa-industry',
             'can' => 'Ver compañias',
         ],
+        [
+            'text' => 'Proveedores',
+            'url' => 'admin/proveedores',
+            'icon' => 'fas fa-truck',
+            'can' => 'Ver proveedores',
+        ],
 
         ['header' => 'PROCESOS DEL SISTEMA'],
         [

@@ -197,13 +197,22 @@ Route::middleware(['auth', 'can:Ver Descargas solicitudes'])->group(function () 
     Route::get('admin/descargas/pdf/{tipo}/{id}', [App\Http\Controllers\DescargaSolicitudController::class, 'generarPdf'])->name('admin.descargas.pdf');
 });
 
-//Ruta para Roles
+//Ruta para Compañias
 Route::middleware(['auth', 'can:Ver compañias'])->group(function () {
     Route::get('/admin/companias', [App\Http\Controllers\CompaniaController::class, 'index'])->name('admin.companias.index');
     Route::get('/admin/companias/create', [App\Http\Controllers\CompaniaController::class, 'create'])->name('admin.companias.create');
     Route::post('/admin/companias/create', [App\Http\Controllers\CompaniaController::class, 'store'])->name('admin.companias.store');
     Route::get('/admin/companias/{id}/edit', [App\Http\Controllers\CompaniaController::class, 'edit'])->name('admin.companias.edit');
     Route::put('/admin/companias/{id}', [App\Http\Controllers\CompaniaController::class, 'update'])->name('admin.companias.update');
+});
+
+//Ruta para Proveedores
+Route::middleware(['auth', 'can:Ver proveedores'])->group(function () {
+    Route::get('/admin/proveedores', [App\Http\Controllers\ProveedorController::class, 'index'])->name('admin.proveedores.index');
+    Route::get('/admin/proveedores/create', [App\Http\Controllers\ProveedorController::class, 'create'])->name('admin.proveedores.create');
+    Route::post('/admin/proveedores/create', [App\Http\Controllers\ProveedorController::class, 'store'])->name('admin.proveedores.store');
+    Route::get('/admin/proveedores/{id}/edit', [App\Http\Controllers\ProveedorController::class, 'edit'])->name('admin.proveedores.edit');
+    Route::put('/admin/proveedores/{id}', [App\Http\Controllers\ProveedorController::class, 'update'])->name('admin.proveedores.update');
 });
 
 //==========================================
