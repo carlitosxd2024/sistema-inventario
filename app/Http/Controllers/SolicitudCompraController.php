@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Compania;
 use App\Models\CompraCotizacion;
 use App\Models\Item;
+use App\Models\Proveedor;
 use App\Models\SolicitudCompra;
 use App\Models\SolicitudCompraDetalle;
 use Illuminate\Http\Request;
@@ -199,8 +200,9 @@ class SolicitudCompraController extends Controller
             ->get();
 
         $companias = Compania::where('estado', 1)->get();
+        $proveedores = Proveedor::where('estado', '1')->orderBy('nombre', 'asc')->get();
 
-        return view('admin.solicitudes.compra.aprobadas', compact('solicitudes_compra', 'companias'));
+        return view('admin.solicitudes.compra.aprobadas', compact('solicitudes_compra', 'companias', 'proveedores'));
     }
 
     public function verPdf($id)
@@ -300,12 +302,12 @@ class SolicitudCompraController extends Controller
             foreach ($request->detalles as $det) {
                 $cantidad = intval($det['cantidad']);
                 $precioUnitario = floatval($det['precio']);
+                $proveedorId = !empty($det['proveedor_id']) ? $det['proveedor_id'] : null;
 
                 CompraCotizacion::create([
                     'solicitud_id' => $request->solicitud_id,
                     'item_id' => $det['item_id'],
-                    'ruc_proveedor' => $det['ruc'],
-                    'nombre_proveedor' => $det['proveedor'],
+                    'proveedor_id' => $proveedorId,
                     'cantidad_comprada' => $cantidad,
                     'precio_unitario' => $precioUnitario,
                     'valor_total' => $det['total'],
@@ -318,8 +320,7 @@ class SolicitudCompraController extends Controller
 
                 if ($cantidad > 0) {
                     Item::where('id', $det['item_id'])->update([
-                        'ruc_proveedor' => $det['ruc'],
-                        'nombre_proveedor' => $det['proveedor'],
+                        'proveedor_id' => $proveedorId,
                         'precio' => $precioUnitario,
                         'id_auditoria' => auth()->id()
                     ]);

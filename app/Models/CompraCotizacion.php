@@ -14,8 +14,7 @@ class CompraCotizacion extends Model
     protected $fillable = [
         'solicitud_id',
         'item_id',
-        'ruc_proveedor',
-        'nombre_proveedor',
+        'proveedor_id',
         'cantidad_comprada',
         'precio_unitario',
         'valor_total',
@@ -35,5 +34,10 @@ class CompraCotizacion extends Model
     public function auditor()
     {
         return $this->belongsTo(User::class, 'auditoria_id');
+    }
+
+    public function proveedor()
+    {
+        return $this->belongsTo(Proveedor::class, 'proveedor_id');
     }
 }

@@ -93,4 +93,9 @@ class Item extends Model
     {
         return $this->hasMany(CompraCotizacion::class, 'item_id');
     }
+
+    public function proveedor()
+    {
+        return $this->belongsTo(Proveedor::class, 'proveedor_id');
+    }
 }

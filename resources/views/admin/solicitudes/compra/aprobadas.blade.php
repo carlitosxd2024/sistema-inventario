@@ -1,5 +1,7 @@
 @extends('adminlte::page')
 
+@section('plugins.Select2', true)
+
 @section('content_header')
     <h1><b>Listado de Compras Aprobadas</b></h1>
     <hr>
@@ -78,12 +80,11 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalDetalleSolicitud" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel"
-        aria-hidden="true">
+    <div class="modal fade" id="modalDetalleSolicitud" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-xl" role="document">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title" id="exampleModalLabel"><i class="fas fa-shopping-cart"></i> Detalle de Orden de
+                    <h5 class="modal-title"><i class="fas fa-shopping-cart"></i> Detalle de Orden de
                         Compra</h5>
                     <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
@@ -112,7 +113,7 @@
                             <label for="compania_id"><i class="fas fa-file-signature"></i> Seleccione la Compañía para el
                                 Reporte:</label>
                             <div class="input-group">
-                                <select name="compania_id" id="compania_id" class="form-control select2">
+                                <select id="compania_id" class="form-control select2-compania">
                                     <option value="">-- Seleccionar Compañía Activa --</option>
                                     @foreach ($companias as $compania)
                                         <option value="{{ $compania->id }}">{{ $compania->nombre }}
@@ -138,11 +139,10 @@
                                 <table class="table table-sm table-bordered table-striped" id="tabla_detalles_modal">
                                     <thead class="bg-dark text-white">
                                         <tr>
-                                            <th style="width: 20%; text-align: center;">Producto</th>
-                                            <th style="width: 5%; text-align: center;">Cant. Sol.</th>
-                                            <th style="width: 12%; text-align: center;">RUC Prov.</th>
-                                            <th style="width: 20%; text-align: center;">Nombre Proveedor</th>
-                                            <th style="width: 8%; text-align: center;">Cant. Compra</th>
+                                            <th style="width: 30%; text-align: center;">Producto</th>
+                                            <th style="width: 10%; text-align: center;">Cant. Sol.</th>
+                                            <th style="width: 30%; text-align: center;">Proveedor</th>
+                                            <th style="width: 10%; text-align: center;">Cant. Compra</th>
                                             <th style="width: 10%; text-align: center;">P. Unitario</th>
                                             <th style="width: 10%; text-align: center;">Total</th>
                                         </tr>
@@ -168,52 +168,44 @@
 
 @section('css')
     <style>
-        /* Fondo transparente y sin borde en el contenedor */
+        .select2-container--bootstrap4 .select2-selection--single {
+            height: calc(1.8125rem + 2px) !important;
+        }
+
         #example1_wrapper .dt-buttons {
-            background-color: transparent;
-            box-shadow: none;
-            border: none;
             display: flex;
             justify-content: center;
-            /* Centrar los botones */
             gap: 10px;
-            /* Espaciado entre botones */
             margin-bottom: 15px;
-            /* Separar botones de la tabla */
         }
 
-        /* Estilo personalizado para los botones */
-        #example1_wrapper .btn {
-            color: #fff;
-            /* Color del texto en blanco */
-            border-radius: 4px;
-            /* Bordes redondeados */
-            padding: 5px 15px;
-            /* Espaciado interno */
-            font-size: 14px;
-            /* Tamaño de fuente */
+        .select2-container--bootstrap4 .select2-search--dropdown .select2-search__field {
+            margin: 5px 0;
         }
 
-        /* Colores por tipo de botón */
-        .btn-danger {
-            background-color: #dc3545;
-            border: none;
+        .select2-container--bootstrap4 .select2-selection--single {
+            height: calc(2.25rem + 2px) !important;
+            border: 1px solid #ced4da !important;
         }
 
-        .btn-success {
-            background-color: #28a745;
-            border: none;
+        /* Mover la X de 'allowClear' a la derecha */
+        .select2-container--bootstrap4 .select2-selection--single .select2-selection__clear {
+            float: right !important;
+            margin-right: 10px !important;
+            margin-left: 0 !important;
+            position: relative !important;
         }
 
-        .btn-info {
-            background-color: #17a2b8;
-            border: none;
+        /* Quitar el borde azul por defecto y usar el de AdminLTE */
+        .select2-container--bootstrap4.select2-container--focus .select2-selection {
+            border-color: #80bdff !important;
+            box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25) !important;
         }
 
-        .btn-warning {
-            background-color: #ffc107;
-            color: #212529;
-            border: none;
+        .select2-results__options {
+            max-height: 150px;
+            /* Altura máxima antes de mostrar scroll */
+            overflow-y: auto;
         }
     </style>
 @stop
@@ -281,6 +273,7 @@
         });
 
         let idSolicitudActual = null;
+        const listaProveedores = @json($proveedores);
 
         function verDetalleSolicitud(codigo, companiaId, solicitante, departamento, fecha, id, detalles, cotizaciones) {
             idSolicitudActual = id;
@@ -298,6 +291,7 @@
             }
 
             let htmlFilas = '';
+            const proveedores = @json($proveedores);
             $('#detalles_body').empty();
 
             detalles.forEach(det => {
@@ -308,12 +302,17 @@
                 let cot = cotizaciones.find(c => c.item_id === det.item_id);
 
                 // Si existe, usamos sus datos; si no, valores por defecto
-                let ruc = (cot && cot.ruc_proveedor) ? cot.ruc_proveedor : '';
-                let prov = (cot && cot.nombre_proveedor) ? cot.nombre_proveedor : '';
+                let proveedorIdGuardado = cot ? cot.proveedor_id : '';
                 let cantCompra = cot ? cot.cantidad_comprada : det.cantidad; // Por defecto la cant. solicitada
                 let precio = cot ? parseFloat(cot.precio_unitario).toFixed(2) : '';
                 let total = cot ? parseFloat(cot.valor_total).toFixed(2) : '0.00';
                 let disabled = (cot && cot.cantidad_comprada == 0) ? 'disabled' : '';
+
+                let opcionesProv = '<option value="">-- Seleccionar --</option>';
+                proveedores.forEach(p => {
+                    let selected = (p.id == proveedorIdGuardado) ? 'selected' : '';
+                    opcionesProv += `<option value="${p.id}" ${selected}>${p.nombre}</option>`;
+                });
 
                 htmlFilas += `
                     <tr class="fila-detalle" data-item-id="${det.item_id}">
@@ -323,10 +322,10 @@
                         </td>
                         <td class="text-center" style="vertical-align: middle;"><b>${det.cantidad}</b></td>
                         <td>
-                            <input type="text" class="form-control form-control-sm input-ruc" maxlength="13" 
-                                value="${ruc}" ${disabled} onkeypress="return soloNumeros(event)" onblur="validarLargoRuc(this)">
+                            <select class="form-control form-control-sm select2-prov" style="width: 100%" ${disabled}>
+                                ${opcionesProv}
+                            </select>
                         </td>
-                        <td><input type="text" class="form-control form-control-sm input-proveedor" value="${prov}" ${disabled}></td>
                         <td>
                             <input type="number" class="form-control form-control-sm text-center input-cantidad" 
                                 value="${cantCompra}" min="0" max="${det.cantidad}" oninput="controlarFila(this)">
@@ -344,8 +343,21 @@
                 `;
             });
 
-            $('#detalles_body').append(htmlFilas);
+            $('#detalles_body').html(htmlFilas);
+
             $('#modalDetalleSolicitud').modal('show');
+
+            // Usamos un pequeño timeout para asegurar que el DOM del modal esté listo
+            setTimeout(function() {
+                $('.select2-prov').select2({
+                    theme: 'bootstrap4',
+                    dropdownParent: $('#modalDetalleSolicitud'),
+                    placeholder: "-- Seleccionar Proveedor --",
+                    allowClear: true,
+                    width: '100%',
+                    minimumResultsForSearch: 5
+                });
+            }, 200);
         }
 
         // Función simple para calcular el total por fila
@@ -354,7 +366,7 @@
             let cantidad = parseFloat(fila.find('.input-cantidad').val()) || 0;
             let precio = parseFloat($(input).val()) || 0;
             let total = (cantidad * precio).toFixed(2);
-            fila.find('td:nth-child(7) input').val(total);
+            fila.find('td:last-child input').val(total);
         }
 
         $('#btnDescargarPdf').on('click', function() {
@@ -379,33 +391,9 @@
             }, 3000);
         });
 
-        function soloNumeros(e) {
-            let key = e.keyCode || e.which;
-            let teclado = String.fromCharCode(key);
-            let numeros = "0123456789";
-            if (numeros.indexOf(teclado) == -1 && key != 8) {
-                return false;
-            }
-        }
-
-        function validarLargoRuc(input) {
-            let valor = input.value;
-            if (valor.length > 0 && valor.length !== 13) {
-                $(input).addClass('is-invalid'); // Pone el borde rojo de Bootstrap
-                Swal.fire({
-                    icon: 'error',
-                    title: 'RUC Inválido',
-                    text: 'El RUC debe tener exactamente 13 dígitos.',
-                    confirmButtonColor: '#dc3545'
-                });
-            } else {
-                $(input).removeClass('is-invalid').addClass('is-valid');
-            }
-        }
-
         function controlarFila(input) {
             let fila = $(input).closest('tr');
-            let cantidadIngresada = parseInt($(input).val());
+            let cantidadIngresada = parseInt($(input).val()) || 0;
 
             let cantidadSolicitada = parseInt(fila.find('td:nth-child(2)').text());
 
@@ -429,13 +417,11 @@
                 cantidadIngresada = cantidadSolicitada;
             }
 
-            if (cantidadIngresada === 0 || isNaN(cantidadIngresada)) {
-                fila.find('.input-ruc, .input-proveedor, .input-precio').val('').prop('disabled', true).removeClass(
-                    'is-invalid');
+            if (cantidadIngresada === 0) {
+                fila.find('.select2-prov, .input-precio').prop('disabled', true);
                 fila.find('.input-total').val('0.00');
             } else {
-                fila.find('.input-ruc, .input-proveedor, .input-precio').prop('disabled', false);
-                // Recalculamos el total con la cantidad final validada
+                fila.find('.select2-prov, .input-precio').prop('disabled', false);
                 calcularTotal(fila.find('.input-precio'));
             }
         }
@@ -447,24 +433,16 @@
             $('.fila-detalle').each(function() {
                 let fila = $(this);
                 let cantidad = parseInt(fila.find('.input-cantidad').val()) || 0;
-                let ruc = fila.find('.input-ruc');
-                let proveedor = fila.find('.input-proveedor');
+                let provId = fila.find('.select2-prov').val();
                 let precio = fila.find('.input-precio');
                 let total = fila.find('.input-total').val();
 
                 if (cantidad > 0) {
-                    if (ruc.val().length !== 13) {
-                        ruc.addClass('is-invalid');
+                    if (!provId) {
+                        fila.find('.select2-container').css('border', '1px solid red');
                         errores++;
                     } else {
-                        ruc.removeClass('is-invalid');
-                    }
-
-                    if (proveedor.val().trim() === "") {
-                        proveedor.addClass('is-invalid');
-                        errores++;
-                    } else {
-                        proveedor.removeClass('is-invalid');
+                        fila.find('.select2-container').css('border', 'none');
                     }
 
                     if (precio.val() <= 0 || precio.val() === "") {
@@ -477,8 +455,7 @@
 
                 datosCotizacion.push({
                     item_id: fila.data('item-id'),
-                    ruc: ruc.val(),
-                    proveedor: proveedor.val(),
+                    proveedor_id: provId,
                     cantidad: cantidad,
                     precio: precio.val() || 0,
                     total: total || 0

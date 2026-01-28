@@ -17,4 +17,14 @@ class Proveedor extends Model
         'direccion',
         'estado'
     ];
+
+    public function cotizaciones()
+    {
+        return $this->hasMany(CompraCotizacion::class, 'proveedor_id');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(Item::class, 'proveedor_id');
+    }
 }
