@@ -30,7 +30,7 @@
         .main-footer {
             text-align: center !important;
             padding: 160px !important;
-           
+
         }
 
         .main-footer strong,
@@ -122,7 +122,7 @@
                                 <div class="form-group">
                                     <label>Bodega</label>
                                     <select name="bodega_id" class="form-control">
-                                        <option value="">-- Seleccione una opción --</option>
+                                        <option value="ALL">-- Seleccione una opción --</option>
                                         <option value="ALL">Todas las Bodegas</option>
                                         @foreach ($bodegas as $bodega)
                                             <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
