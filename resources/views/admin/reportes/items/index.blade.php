@@ -26,17 +26,6 @@
             padding: 0.4rem 0.8rem;
         }
 
-        /*  CENTRAR FOOTER DE ADMINLTE */
-        .main-footer {
-            text-align: center !important;
-            padding: 160px !important;
-
-        }
-
-        .main-footer strong,
-        .main-footer div {
-            display: inline !important;
-        }
     </style>
 @stop
 
@@ -175,39 +164,29 @@
                         </div>
 
                         {{-- Leyenda informativa --}}
-                        {{-- <div class="alert alert-info">
-                            <h5><i class="icon fas fa-info-circle"></i> Información:</h5>
-                            <ul class="mb-0">
-                                <li><strong>REQC:</strong> Solicitudes de Compra (Entradas al inventario)</li>
-                                <li><strong>REQI:</strong> Solicitudes de Suministro (Salidas del inventario)</li>
-                                <li><strong>TEMP:</strong> Solicitudes Temporales (No afectan inventario, solo proceso
-                                    administrativo)</li>
-                                <li><strong>TRF:</strong> Transferencias de items entre ubicaciones o bodegas</li>
-                            </ul>
-                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
         {{-- Botones de Acción --}}
-                        <div class="row">
-                            <div class="col-md-12">
-                                <div class="card">
-                                    <div class="card-body text-center">
-                                        <button type="button" class="btn btn-info btn-lg" id="btn-vista-previa">
-                                            <i class="fas fa-search"></i> Buscar
-                                        </button>
-                                        <button type="button" class="btn btn-danger btn-lg ml-2" id="btn-pdf">
-                                            <i class="fas fa-file-pdf"></i> Generar PDF
-                                        </button>
-                                        <button type="button" class="btn btn-success btn-lg ml-2" id="btn-excel">
-                                            <i class="fas fa-file-excel"></i> Generar Excel
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <button type="button" class="btn btn-info btn-lg" id="btn-vista-previa">
+                            <i class="fas fa-search"></i> Buscar
+                        </button>
+                        <button type="button" class="btn btn-danger btn-lg ml-2" id="btn-pdf">
+                            <i class="fas fa-file-pdf"></i> Generar PDF
+                        </button>
+                        <button type="button" class="btn btn-success btn-lg ml-2" id="btn-excel">
+                            <i class="fas fa-file-excel"></i> Generar Excel
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </form>
 
     {{-- Área de Vista Previa --}}
