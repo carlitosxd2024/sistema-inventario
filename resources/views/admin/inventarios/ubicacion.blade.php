@@ -221,12 +221,12 @@
                             </td>
                             <td class="text-center">{{ $inv->bodega->nombre }}</td>
                             <td class="text-center">
-                                {{ $inv->ubicacion->tipo ?? 'N/A' }} - {{ $inv->ubicacion->nombre_principal ?? 'N/A' }}
+                                {{ $inv->ubicacion->tipo ?? '-' }} - {{ $inv->ubicacion->nombre_principal ?? '-' }}
                             </td>
 
                             {{-- SUBDIVISIÓN PERCHA --}}
                             <td class="text-center">
-                                {{ $inv->subdivisionPercha?->nombre ?? 'N/A' }}
+                                {{ $inv->subdivisionPercha?->nombre ?? '-' }}
                             </td>
 
                             {{-- FILA -  --}}
@@ -445,14 +445,23 @@
             height: 30px !important;
         }
 
-        .dt-buttons .btn {
-            margin-right: 8px;
+        /* Mantener botones Excel y PDF compactos aunque se agreguen más controles */
+        .dt-buttons {
+            display: inline-flex !important;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap !important;
+            width: auto !important;
         }
 
-        .form-control-sm {
-            height: calc(1.5em + .5rem + 2px) !important;
-            padding: .25rem .5rem !important;
-            font-size: .875rem !important;
+        /* Evitar que Excel y PDF se estiren */
+        .dt-buttons .btn {
+            width: auto !important;
+            min-width: auto !important;
+            white-space: nowrap !important;
+            padding: 0.375rem 0.75rem !important;
+            display: inline-flex !important;
+            align-items: center;
         }
 
         .small-box {
@@ -609,13 +618,13 @@
                             data: null,
                             className: 'text-center',
                             render: function(data) {
-                                return `${data.ubicacion_tipo || 'N/A'} - ${data.ubicacion_nombre || 'N/A'}`;
+                                return `${data.ubicacion_tipo || '-'} - ${data.ubicacion_nombre || '-'}`;
                             }
                         },
                         {
                             data: 'subdivision_percha_nombre',
                             className: 'text-center',
-                            defaultContent: 'N/A'
+                            defaultContent: '-'
                         },
                         {
                             data: null,
@@ -667,7 +676,7 @@
 
                                 // Determinar clase del badge
                                 let badgeClass = 'badge-success';
-                                if (stock <= 0) {
+                                if (stock <= 5) {
                                     badgeClass = 'badge-danger';
                                 } else if (stock <= 10) {
                                     badgeClass = 'badge-warning';
@@ -774,6 +783,9 @@
                     <option value="{{ $bodega->id }}">{{ $bodega->nombre }}</option>
                 @endforeach
             </select>
+            <button type="button" class="btn btn-info btn-sm ml-2" id="btnVerResumen">
+                <i class="fas fa-chart-bar"></i> Ver Resumen General
+            </button>
         </div>
     `;
 
@@ -1613,7 +1625,9 @@
                 });
             });
 
-
+            $('#btnVerResumen').on('click', function() {
+                window.location.href = '{{ route('admin.inventarios.resumen') }}';
+            });
 
         });
     </script>

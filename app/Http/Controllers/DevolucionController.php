@@ -17,17 +17,25 @@ class DevolucionController extends Controller
     /**
      * Mostrar listado de devoluciones
      */
+    /**
+     * Mostrar listado de devoluciones
+     */
     public function index()
     {
-        $devoluciones = Devolucion::with([
+        $query = Devolucion::with([
             'solicitudSuministro',
             'usuario.departamento',
             'responsable',
             'detalles.item'
-        ])
-            ->where('user_id', Auth::id())
-            ->latest()
-            ->get();
+        ]);
+
+        // Si el usuario NO tiene rol BODEGA, solo mostrar sus propias devoluciones
+        if (!auth()->user()->hasRole('BODEGA')) {
+            $query->where('user_id', Auth::id());
+        }
+        // Si tiene rol BODEGA, ve todas las devoluciones (no se agrega filtro)
+
+        $devoluciones = $query->latest()->get();
 
         return view('admin.devoluciones.index', compact('devoluciones'));
     }
@@ -315,7 +323,7 @@ class DevolucionController extends Controller
                 ->where('estado', 1)
                 ->first();
 
-          
+
             //  SI NO EXISTE, RETORNAR CON SESSION ESPECIAL
             if (!$zonaMerma) {
                 DB::rollBack();
@@ -414,7 +422,7 @@ class DevolucionController extends Controller
 
             return redirect()
                 ->route('admin.devoluciones.index')
-                ->with('mensaje', 'Devolución no procesada. Los ítems fueron movidos a ZONA DE MERMA en ' . $bodegaMatriz->nombre . '.')
+                ->with('mensaje', 'Los ítems fueron movidos a ZONA DE MERMA en ' . $bodegaMatriz->nombre . '.')
                 ->with('icono', 'success');
 
         } catch (\Exception $e) {

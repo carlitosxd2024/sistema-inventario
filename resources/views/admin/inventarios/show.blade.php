@@ -145,7 +145,7 @@
                             <div class="row">
                                 {{-- STOCK ACTUAL --}}
                                 <div class="col-md-3 text-center">
-                                    <h5>Stock Actual</h5>
+                                    <h5>Stock Disponible</h5>
                                     @php
                                         $stockTotal = $inventario->stock;
                                         $stockDevolucion = $inventario->stock_devolucion ?? 0;
@@ -177,9 +177,7 @@
                                                 <i class="fas fa-undo-alt"></i> {{ $stockDevolucion }} devueltos
                                             </span>
                                         </div>
-                                        <small class="text-muted d-block mt-1">
-                                            Stock total en bodega: {{ $stockTotal }}
-                                        </small>
+                                       
                                     @endif
                                 </div>
 
@@ -236,7 +234,7 @@
                                                 <li><strong>Stock Disponible:</strong> {{ $stockReal }} unidades</li>
                                                 <li><strong>Stock de Devolución:</strong> {{ $stockDevolucion }} unidades
                                                     <small class="text-muted">(pendientes de revisión)</small></li>
-                                                <li><strong>Stock Total en Bodega:</strong> {{ $stockTotal }} unidades
+                                                <li><strong>Stock Total en Bodega:</strong> {{ $stockReal + $stockDevolucion }} unidades
                                                 </li>
                                             </ul>
                                         </div>

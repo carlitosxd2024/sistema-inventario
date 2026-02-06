@@ -8,6 +8,8 @@ use App\Models\Ubicacion;
 use App\Models\PerchaFila;
 use App\Models\PerchaCajon;
 use App\Models\Item;
+use App\Models\Categoria;
+use App\Models\Marca;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -1075,15 +1077,15 @@ class InventarioController extends Controller
 
                 return [
                     'id' => $inv->id,
-                    'item_codigo' => $inv->item->codigo ?? 'N/A',
-                    'item_nombre' => $inv->item->nombre ?? 'N/A',
+                    'item_codigo' => $inv->item->codigo ?? '-',
+                    'item_nombre' => $inv->item->nombre ?? '-',
                     'bodega_id' => $inv->bodega_id,
-                    'bodega_nombre' => $inv->bodega->nombre ?? 'N/A',
+                    'bodega_nombre' => $inv->bodega->nombre ?? '-',
                     'ubicacion_id' => $inv->ubicacion_id,
                     'ubicacion_tipo' => $inv->ubicacion->tipo ?? null,
                     'ubicacion_nombre' => $inv->ubicacion->nombre_principal ?? null,
                     'subdivision_percha_id' => $inv->subdivision_percha_id,
-                    'subdivision_percha_nombre' => $inv->subdivisionPercha->nombre ?? 'N/A',
+                    'subdivision_percha_nombre' => $inv->subdivisionPercha->nombre ?? '-',
                     'fila_id' => $inv->fila_id,
                     'cajon_id' => $inv->cajon_id,
                     'cajon_nombre' => $inv->cajon->nombre_cajon ?? null,
@@ -1168,4 +1170,152 @@ class InventarioController extends Controller
         }
     }
 
+    /**
+     * Vista de resumen general de inventario
+     */
+    public function resumen()
+    {
+        $bodegas = Bodega::where('estado', 1)->orderBy('nombre')->get();
+
+
+        $categorias = Categoria::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+
+        $marcas = Marca::where('estado', 1)
+            ->orderBy('nombre')
+            ->get();
+
+        return view('admin.inventarios.resumen', compact('bodegas', 'categorias', 'marcas'));
+    }
+
+    /**
+     * API para obtener datos del resumen
+     */
+    // En InventarioController.php, método getResumenDatos()
+
+    public function getResumenDatos(Request $request)
+    {
+        try {
+            if (!$request->filled('item_id')) {
+                return response()->json([
+                    'data' => [],
+                    'message' => 'Debe seleccionar un producto o TODOS',
+                    'timestamp' => now()->toDateTimeString()
+                ], 400);
+            }
+
+            $query = DB::table('inventarios as inv')
+                ->join('items as i', 'inv.item_id', '=', 'i.id')
+                ->join('bodegas as b', 'inv.bodega_id', '=', 'b.id')
+                ->leftJoin('categorias as c', 'i.categoria_id', '=', 'c.id')
+                ->leftJoin('marcas as m', 'i.marca_id', '=', 'm.id')
+                ->where('inv.estado', 1)
+                ->where(function ($q) {
+                    $q->where('inv.stock', '>=', 0)
+                        ->orWhere('inv.stock_devolucion', '>=', 0);
+                })
+                ->whereNotNull('inv.bodega_id');
+
+            if ($request->item_id !== 'ALL') {
+                $query->where('inv.item_id', $request->item_id);
+            }
+
+            if ($request->filled('bodega_id') && $request->bodega_id !== '') {
+                $query->where('inv.bodega_id', $request->bodega_id);
+            }
+
+            if ($request->filled('categoria_id') && $request->categoria_id !== '') {
+                $query->where('i.categoria_id', $request->categoria_id);
+            }
+
+            if ($request->filled('marca_id') && $request->marca_id !== '') {
+                $query->where('i.marca_id', $request->marca_id);
+            }
+            if ($request->filled('estado_stock') && $request->estado_stock !== '') {
+                switch ($request->estado_stock) {
+                    case 'ALTO':
+                        $query->havingRaw('(COALESCE(SUM(inv.stock), 0) + COALESCE(SUM(inv.stock_devolucion), 0)) > 10');
+                        break;
+                    case 'MEDIO':
+                        $query->havingRaw('(COALESCE(SUM(inv.stock), 0) + COALESCE(SUM(inv.stock_devolucion), 0)) BETWEEN 6 AND 10');
+                        break;
+                    case 'BAJO':
+                        $query->havingRaw('(COALESCE(SUM(inv.stock), 0) + COALESCE(SUM(inv.stock_devolucion), 0)) BETWEEN 1 AND 5');
+                        break;
+                    case 'CERO':
+                        $query->havingRaw('(COALESCE(SUM(inv.stock), 0) + COALESCE(SUM(inv.stock_devolucion), 0)) = 0');
+                        break;
+                }
+            }
+
+            $resumen = $query->select(
+                'i.id as item_id',
+                'i.codigo',
+                'i.nombre',
+                'c.nombre as categoria',
+                'm.nombre as marca',
+                'b.id as bodega_id',
+                'b.nombre as bodega_nombre',
+                'b.direccion as bodega_direccion',
+                // 🔥 CORRECCIÓN: Asegurar que suma correctamente
+                DB::raw('COALESCE(SUM(inv.stock), 0) as stock'),
+                DB::raw('COALESCE(SUM(inv.stock_devolucion), 0) as stock_devolucion'),
+                DB::raw('COALESCE(SUM(inv.stock), 0) + COALESCE(SUM(inv.stock_devolucion), 0) as stock_total')
+            )
+                ->groupBy('i.id', 'i.codigo', 'i.nombre', 'c.nombre', 'm.nombre', 'b.id', 'b.nombre', 'b.direccion')
+                ->orderBy('i.codigo', 'asc')
+                ->orderBy('stock_total', 'desc')
+                ->get();
+
+            if ($resumen->isEmpty()) {
+                return response()->json([
+                    'data' => [],
+                    'message' => 'No se encontró stock para los filtros seleccionados',
+                    'timestamp' => now()->toDateTimeString()
+                ]);
+            }
+
+            $userRole = auth()->user()->getRoleNames();
+            $mostrarStockCompleto = auth()->user()->hasAnyRole([
+                'BODEGA',
+                'SUPERVISOR'
+            ]);
+
+            $totalStock = $mostrarStockCompleto
+                ? $resumen->sum('stock_total')
+                : $resumen->sum('stock');
+
+            $totalBodegas = ($request->item_id === 'ALL')
+                ? $resumen->unique('bodega_id')->count()
+                : $resumen->count();
+
+            Log::info('🔍 Datos de resumen calculados', [
+                'user_id' => auth()->id(),
+                'roles' => $userRole,
+                'mostrar_stock_completo' => $mostrarStockCompleto,
+                'total_stock' => $totalStock,
+                'primer_registro' => $resumen->first()
+            ]);
+
+            return response()->json([
+                'data' => $resumen,
+                'total_stock' => $totalStock,
+                'total_bodegas' => $totalBodegas,
+                'user_roles' => $userRole,
+                'mostrar_stock_completo' => $mostrarStockCompleto,
+                'timestamp' => now()->toDateTimeString()
+            ]);
+
+        } catch (\Exception $e) {
+            Log::error('❌ Error en getResumenDatos: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
+
+            return response()->json([
+                'data' => [],
+                'error' => 'Error al cargar resumen: ' . $e->getMessage()
+            ], 500);
+        }
+    }
 }

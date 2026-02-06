@@ -227,6 +227,9 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventarios/ubicacion',
         [App\Http\Controllers\InventarioController::class, 'ubicacion']
     )->name('admin.inventarios.ubicacion');
+    // Dentro del grupo de rutas de inventarios
+    Route::get('/inventarios/resumen', [App\Http\Controllers\InventarioController::class, 'resumen'])->name('admin.inventarios.resumen');
+    Route::get('/inventarios/resumen/datos', [App\Http\Controllers\InventarioController::class, 'getResumenDatos'])->name('admin.inventarios.resumen.datos');
 
     // ==============================
     // API PARA SELECTS (CAMBIA URL)
@@ -279,6 +282,8 @@ Route::middleware(['auth'])->group(function () {
         '/admin/inventario/get_detalle/{id}',
         [App\Http\Controllers\InventarioController::class, 'getDetalleStock']
     )->name('admin.inventario.get_detalle');
+
+
     // ==============================
     // ACCIONES
     // ==============================
