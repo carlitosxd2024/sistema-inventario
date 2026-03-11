@@ -338,6 +338,12 @@ return [
             'can' => 'Ver items',
         ],
         [
+            'text' => 'Importar Items',
+            'url' => 'admin/Item/importar',
+            'icon' => 'fas fa-file-import',
+            'can' => 'Ver importacion',
+        ],
+        [
             'text' => 'Unidades de medidas',
             'url' => 'admin/unidad_medida',
             'icon' => 'fas fa-ruler',

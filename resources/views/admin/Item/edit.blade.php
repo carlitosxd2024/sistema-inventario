@@ -110,12 +110,12 @@
 
                     <div class="col-md-4">
                         <div class="form-group">
-                            <label>Serie</label>
+                            <label>Serie <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <div class="input-group-prepend">
                                     <span class="input-group-text"><i class="fas fa-barcode"></i></span>
                                 </div>
-                                <input type="text" name="serie"
+                                <input type="text" name="serie" required
                                     class="form-control @error('serie') is-invalid @enderror"
                                     value="{{ old('serie', $item->serie) }}" maxlength="50">
                             </div>

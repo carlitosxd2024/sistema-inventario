@@ -99,6 +99,10 @@ Route::middleware(['auth', 'can:Ver items'])->group(function () {
     Route::get('/admin/Item/{item}/edit', [App\Http\Controllers\ItemController::class, 'edit'])->name('admin.Item.edit');
     Route::put('/admin/Item/{item}', [App\Http\Controllers\ItemController::class, 'update'])->name('admin.Item.update');
     Route::post('admin/item/{item}/solicitar-autorizacion', [App\Http\Controllers\ItemController::class, 'solicitarAutorizacion'])->name('admin.Item.solicitar.autorizacion');
+
+    // Importación de items
+    Route::get('/admin/Item/importar', [App\Http\Controllers\ImportarItemsController::class, 'index'])->name('admin.Item.importar');
+    Route::post('/admin/Item/importar/store', [App\Http\Controllers\ImportarItemsController::class, 'store'])->name('admin.Item.importar.store');
 });
 
 //Ruta para Bodegas
